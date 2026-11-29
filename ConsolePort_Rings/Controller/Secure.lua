@@ -7,6 +7,7 @@ Secure:Execute(([[
 	DATA = newtable()
 	META = newtable()
 	SWAP = newtable()
+	MENU = newtable() -- keys bound to the game menu
 	TYPE = '%s';
 ]]):format(CPAPI.ActionTypeRelease))
 
@@ -108,6 +109,7 @@ Secure:CreateEnvironment({
 		self:SetAttribute(trigger, nil)
 		self::SetRemoveBinding(true)
 		self::SetAcceptBinding(true, button)
+		self::SetCancelBinding()
 
 		self::SetContextAttribute('state', set)
 		self::SetContextAttribute(pressAndHold, false)
@@ -178,6 +180,25 @@ Secure:CreateEnvironment({
 			end
 		end
 	]]):format(env.Attributes.AcceptButton, env.Attributes.AcceptBlocked);
+	-- Claimed wherever the accept button is, and overrides the trigger
+	-- on purpose, so the cancel button closes no matter what opened the ring.
+	SetCancelBinding = ([[
+		local name = self:GetName();
+		local target = self:GetFrameRef('Cancel'):GetName();
+		local cancel = self:GetAttribute(%q)
+		local keys = newtable();
+		for _, key in ipairs(MENU) do
+			keys[#keys + 1] = key;
+		end
+		if cancel and cancel ~= self:GetAttribute(%q) and cancel ~= self:GetAttribute(%q) then
+			keys[#keys + 1] = cancel;
+		end
+		for _, key in ipairs(keys) do
+			for _, binding in ipairs({ self::GetBindingsForButton(key) }) do
+				layers::Claim(name, 'MODAL', binding, 'click', target)
+			end
+		end
+	]]):format(env.Attributes.CancelButton, env.Attributes.AcceptButton, env.Attributes.RemoveButton);
 	-----------------------------------------------------------
 	-- Sticky index
 	-----------------------------------------------------------
@@ -227,6 +248,7 @@ Secure:CreateEnvironment({
 
 		if not pressAndHold then
 			self::SetAcceptBinding(true, button)
+			self::SetCancelBinding()
 		end
 	]];
 	Disable = [[
@@ -301,6 +323,16 @@ Secure:Hook(Secure.Remove, 'OnClick', [[
 		return control:::OnStickyIndexChanged()
 	end
 	return control::ClearStickyIndex()
+]])
+
+---------------------------------------------------------------
+-- Cancel
+---------------------------------------------------------------
+-- Fires on release: the disable drops the claim, and a release
+-- landing on the trigger's own binding would reopen the ring.
+Secure:SetFrameRef('Cancel', Secure.Cancel)
+Secure:Hook(Secure.Cancel, 'OnClick', [[
+	control::Disable()
 ]])
 
 ---------------------------------------------------------------
@@ -433,6 +465,18 @@ function Secure:OnRemoveButtonChanged()
 	self:SetAttribute(env.Attributes.RemoveButton, db('ringRemoveButton'))
 end
 
+function Secure:OnCancelButtonChanged()
+	self:SetAttribute(env.Attributes.CancelButton, db('ringCancelButton'))
+end
+
+function Secure:OnMenuBindingChanged()
+	local body = 'wipe(MENU)';
+	for _, key in ipairs({ GetBindingKey('TOGGLEGAMEMENU') }) do
+		body = ('%s\nMENU[#MENU + 1] = %q;'):format(body, key)
+	end
+	self:Execute(body)
+end
+
 function Secure:OnPressAndHoldChanged()
 	self.pressAndHold = db('ringPressAndHold')
 	self:SetAttribute(env.Attributes.PressAndHold, self.pressAndHold)
@@ -451,6 +495,8 @@ db:RegisterSafeCallbacks(Secure.OnPrimaryStickChanged, Secure,
 db:RegisterSafeCallback('Settings/ringPosition', Secure.OnPositionChanged, Secure)
 db:RegisterSafeCallback('Settings/ringRemoveButton',   Secure.OnRemoveButtonChanged,  Secure)
 db:RegisterSafeCallback('Settings/ringAcceptButton',   Secure.OnAcceptButtonChanged,  Secure)
+db:RegisterSafeCallback('Settings/ringCancelButton',   Secure.OnCancelButtonChanged,  Secure)
+db:RegisterSafeCallback('OnNewBindings',               Secure.OnMenuBindingChanged,   Secure)
 db:RegisterSafeCallback('Settings/ringPressAndHold',   Secure.OnPressAndHoldChanged,  Secure)
 db:RegisterSafeCallback('Settings/ringStickySelect',   Secure.OnStickySelectChanged,  Secure)
 
@@ -478,6 +524,8 @@ env:AddLoader(function(self)
 	});
 
 	self:OnAcceptButtonChanged()
+	self:OnCancelButtonChanged()
+	self:OnMenuBindingChanged()
 	self:OnPositionChanged()
 	self:OnRemoveButtonChanged()
 	self:OnAxisInversionChanged()
