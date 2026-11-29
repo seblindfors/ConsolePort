@@ -393,7 +393,7 @@ ToggleFader:SetScript('OnUpdate', updateToggleFades)
 
 local function setToggleGlowAlpha(glow, show, instant)
 	local from, to = glow:GetAlpha(), show and 1 or 0;
-	if ( instant or from == to ) then
+	if ( instant or CPAPI.IsSecret(from) or from == to ) then
 		ToggleFader.glows[glow] = nil;
 		glow:SetAlpha(to)
 		glow:SetShown(show)
