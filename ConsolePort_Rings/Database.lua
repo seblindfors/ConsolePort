@@ -51,6 +51,11 @@ env.Variables = {
 		name = 'Remove Button';
 		desc = 'Button used to remove a selected item from an editable ring.';
 	};
+	ringCancelButton = _{Data.Button('PAD2');
+		name = 'Cancel Button';
+		desc = 'Button used to close a ring without using anything. The game menu key also closes the ring.';
+		note = 'Used when Press and Hold is disabled, and in nested rings.';
+	};
 };
 
 ConsolePort:AddVariables(env.Variables)
@@ -69,6 +74,7 @@ env.Attributes = {
 	PressAndHold   = 'pressAndHold';
 	AcceptButton   = 'acceptButton';
 	RemoveButton   = 'removeButton';
+	CancelButton   = 'cancelButton';
 	AcceptBlocked  = 'acceptButtonBlocked';
 	RemoveBlocked  = 'removeButtonBlocked';
 	TriggerButton  = 'trigger';
