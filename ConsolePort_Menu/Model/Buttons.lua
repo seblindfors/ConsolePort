@@ -45,7 +45,13 @@ env.Buttons = {}; _ = function(data) tinsert(env.Buttons, data) end;
 ---------------------------------------------------------------
 	text  = CHARACTER_BUTTON;
 	ref   = IsRetailVersion and CharacterMicroButton;
-	click = (IsClassicGameVersion or CPAPI.IsCamelotVersion) and GenerateFlatClosure(ToggleCharacter, 'PaperDollFrame');
+	click = IsClassicGameVersion and GenerateFlatClosure(ToggleCharacter, 'PaperDollFrame')
+		or CPAPI.IsCamelotVersion and function()
+			if CharacterFrame:IsShown() then
+				return HideUIPanel(CharacterFrame);
+			end
+			ShowUIPanel(CharacterFrame)
+		end;
 	OnLoad = function(self)
 		self:RegisterEvent('PLAYER_ENTERING_WORLD')
 		self:RegisterEvent('PLAYER_LEVEL_UP')
