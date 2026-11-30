@@ -76,14 +76,6 @@ function env.UIHandler:HideBlizzard()
 	end
 
 	---------------------------------------------------------------
-	-- Action bars
-	for bar, setting in pairs(env.OptionalBlizzardBars) do
-		if env(setting) then
-			self:HideMultiBar(bar)
-		end
-	end
-
-	---------------------------------------------------------------
 	-- HUD frames
 	for frame, clearEvents in pairs({
 		BagsBar                  = CPAPI.IsCamelotVersion;

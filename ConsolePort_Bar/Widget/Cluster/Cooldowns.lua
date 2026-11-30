@@ -580,7 +580,9 @@ if SWING_TYPES then
 		local covered = button.cooldown.clusterCasting or isCooldownShown(button.cooldown)
 			or isCooldownShown(button.lossOfControlCooldown) or isCooldownShown(button.chargeCooldown);
 		local alpha = covered and 0 or 1;
-		if ( cooldown:GetAlpha() == alpha ) then return end;
+		-- The frame's alpha can be secret.
+		if ( cooldown.swingAlpha == alpha ) then return end;
+		cooldown.swingAlpha = alpha;
 		cooldown:SetAlpha(alpha)
 		button.cooldown:UpdateModifierIcons()
 	end
@@ -810,7 +812,7 @@ function Cooldowns:HasVisibleCooldownNumbers()
 	else
 		enabled = GetCVarBool('countdownForCooldowns');
 	end
-	return enabled and ( isCooldownShown(normal) or ( isCooldownShown(swing) and swing:GetAlpha() > 0 ) );
+	return enabled and ( isCooldownShown(normal) or ( isCooldownShown(swing) and swing.swingAlpha == 1 ) );
 end
 
 function Cooldowns:GetCooldownWithoutGCD()
