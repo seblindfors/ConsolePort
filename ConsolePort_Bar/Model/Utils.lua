@@ -21,14 +21,26 @@ env.OptionalBlizzardBars = {
 UIHandler:Hide()
 function UIHandler:OnDataLoaded()
 	self:HideBlizzard()
-	env.Manager:CacheActionButtons(self)
 	env:TriggerEvent('OnEnvLoaded')
+	self:HideOptionalBars()
+	env.Manager:CacheActionButtons(self)
 	for bar, setting in pairs(env.OptionalBlizzardBars) do
 		env:RegisterSafeCallback('Settings/'..setting, function(handler, hidden)
-			if hidden then handler:HideMultiBar(bar) end
+			if hidden then
+				handler:HideMultiBar(bar)
+				env.Manager:CacheActionButtons(handler)
+			end
 		end, self)
 	end
 	return CPAPI.BurnAfterReading;
+end
+
+function UIHandler:HideOptionalBars()
+	for bar, setting in pairs(env.OptionalBlizzardBars) do
+		if env(setting) then
+			self:HideMultiBar(bar)
+		end
+	end
 end
 
 function UIHandler:PLAYER_REGEN_DISABLED()

@@ -6,6 +6,7 @@
 		</Anchors>
 		<Frames>
 			<Button parentKey="Remove" name="$parentRemove" registerForClicks="AnyDown" inherits="SecureActionButtonTemplate"/>
+			<Button parentKey="Cancel" name="$parentCancel" registerForClicks="AnyUp" inherits="SecureActionButtonTemplate"/>
 		</Frames>
 		<Layers>
 			<Layer level="ARTWORK" textureSubLevel="1">
