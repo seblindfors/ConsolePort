@@ -208,6 +208,9 @@ UH:Wrap('PreClick', [[
 UH:Hook(Input, 'PreClick', [[
 	self:SetAttribute('macrotext', nil)
 	if down then
+		if useAim then
+			owner:CallMethod('EndAim')
+		end
 		local command = owner::Input(button)
 		if command then
 			self:SetAttribute('macrotext', command)
@@ -230,10 +233,13 @@ end
 -- Reticle aiming
 ---------------------------------------------------------------
 function UH:StartAim()
+	self.aiming = true;
 	db.AimTargeting:Begin()
 end
 
 function UH:EndAim()
+	if not self.aiming then return end;
+	self.aiming = nil;
 	db.AimTargeting:End()
 end
 
