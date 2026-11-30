@@ -773,7 +773,7 @@ do -- Focus handling
 	});
 end
 
-if CPAPI.IsRetailVersion then -- Raid target marker handling
+if ( CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion ) then -- Raid target marker handling
 	local function SetRaidTarget(description, unit, marker)
 		description:SetAttribute(CPAPI.ActionTypeRelease, 'raidtarget')
 		description:SetAttribute('unit', unit)
