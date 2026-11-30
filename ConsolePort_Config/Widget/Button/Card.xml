@@ -184,6 +184,13 @@
 	<CheckButton name="CPCardLoadoutTemplate" virtual="true" inherits="CPCardSmallTemplate">
 		<Size x="290" y="48"/>
 		<Layers>
+			<Layer level="ARTWORK" textureSubLevel="7">
+				<FontString parentKey="Page" inherits="GameFontNormalTiny" justifyH="RIGHT">
+					<Anchors>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.Icon" relativePoint="BOTTOMRIGHT"/>
+					</Anchors>
+				</FontString>
+			</Layer>
 			<Layer level="ARTWORK" textureSubLevel="5">
 				<Texture parentKey="Icon" file="Interface\AddOns\ConsolePort\Assets\Textures\Button\EmptyIcon">
 					<Size x="36" y="36"/>
@@ -233,15 +240,6 @@
 	</CheckButton>
 
 	<CheckButton name="CPActionBarMapper" virtual="true" inherits="CPCardLoadoutTemplate">
-		<Layers>
-			<Layer level="ARTWORK" textureSubLevel="7">
-				<FontString parentKey="Page" inherits="GameFontNormalTiny" justifyH="RIGHT">
-					<Anchors>
-						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.Icon" relativePoint="BOTTOMRIGHT"/>
-					</Anchors>
-				</FontString>
-			</Layer>
-		</Layers>
 		<Frames>
 			<Frame parentKey="Info">
 				<Anchors>
