@@ -300,9 +300,12 @@ function Cvar:Init(elementData)
 		newObj     = true;
 		callbackID = data.varID;
 		callbackFn = function(value)
+			local changed = ( self:Get() ~= value );
 			self:SetRaw(self.variableID, value, self.variableID)
 			self:OnValueChanged(value)
-			db:TriggerEvent(self.variableID, value)
+			if changed then
+				db:TriggerEvent(self.variableID, value)
+			end
 		end;
 	})
 end
