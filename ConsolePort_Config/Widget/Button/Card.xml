@@ -229,11 +229,6 @@
 					</Anchors>
 				</FontString>
 			</Layer>
-		</Layers>
-	</CheckButton>
-
-	<CheckButton name="CPActionBarMapper" virtual="true" inherits="CPCardLoadoutTemplate">
-		<Layers>
 			<Layer level="ARTWORK" textureSubLevel="7">
 				<FontString parentKey="Page" inherits="GameFontNormalTiny" justifyH="RIGHT">
 					<Anchors>
@@ -242,6 +237,9 @@
 				</FontString>
 			</Layer>
 		</Layers>
+	</CheckButton>
+
+	<CheckButton name="CPActionBarMapper" virtual="true" inherits="CPCardLoadoutTemplate">
 		<Frames>
 			<Frame parentKey="Info">
 				<Anchors>

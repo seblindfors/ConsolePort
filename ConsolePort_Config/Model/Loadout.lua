@@ -437,6 +437,11 @@ function LoadoutInfo:RefreshCollections(flatten)
 	local COMPANION_MOUNT  = 'MOUNT';
 
 	-- Spells
+	local HAS_RANKS = CPAPI.IsCamelotVersion or CPAPI.IsClassicVersion or CPAPI.IsClassicEraVersion or CPAPI.IsAnniVersion;
+	local function GetRank(_, subName)
+		return HAS_RANKS and subName and subName:match('%d+') or '';
+	end
+
 	do  local spellBook, flyouts, flyoutNames = collect(self.Collectors.SpellBook,
 			flatten, BOOKTYPE_SPELL, SKILLTYPE_SPELL, SKILLTYPE_FLYOUT
 		);
@@ -456,7 +461,8 @@ function LoadoutInfo:RefreshCollections(flatten)
 					pickup  = function(id) CPAPI.PickupSpellBookItem(id, BOOKTYPE_SPELL) end;
 					tooltip = function(tooltip, id) tooltip:SetSpellBookItem(id, BOOKTYPE_SPELL) end;
 					texture = function(id) return CPAPI.GetSpellBookItemTexture(id, BOOKTYPE_SPELL) end;
-					title   = function(id) return CPAPI.GetSpellBookItemName(id, BOOKTYPE_SPELL) end;
+					title   = function(id) return (CPAPI.GetSpellBookItemName(id, BOOKTYPE_SPELL)) end;
+					rank    = function(id) return GetRank(CPAPI.GetSpellBookItemName(id, BOOKTYPE_SPELL)) end;
 					map     = function(map, id) return map.spellID(CPAPI.GetSpellBookItemInfo(id, BOOKTYPE_SPELL).spellID) end;
 					header  = ABILITIES;
 				})
@@ -491,7 +497,8 @@ function LoadoutInfo:RefreshCollections(flatten)
 				pickup  = function(id) CPAPI.PickupSpellBookItem(id, BOOKTYPE_PET) end;
 				tooltip = function(tooltip, id) tooltip:SetSpellBookItem(id, BOOKTYPE_PET) end;
 				texture = function(id) return CPAPI.GetSpellBookItemTexture(id, BOOKTYPE_PET) end;
-				title   = function(id) return CPAPI.GetSpellBookItemName(id, BOOKTYPE_PET) end;
+				title   = function(id) return (CPAPI.GetSpellBookItemName(id, BOOKTYPE_PET)) end;
+				rank    = function(id) return GetRank(CPAPI.GetSpellBookItemName(id, BOOKTYPE_PET)) end;
 				map     = function(map, id) return map.spellID(CPAPI.GetSpellBookItemInfo(id, BOOKTYPE_PET).spellID) end;
 				header  = ABILITIES;
 			})

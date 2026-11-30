@@ -282,12 +282,12 @@ function Targeting:UpdateTooltip()
 			self:RequestTooltipUpdate()
 		end)
 	end
-	local shown = Active.source;
-	if ( source and shown and source.unit == shown.unit and guid == Active.guid ) then
+	local shown, showing = Active.source, IsShowingActive() or focusTimer;
+	if ( showing and source and shown and source.unit == shown.unit and guid == Active.guid ) then
 		Active.source = source;
 		return;
 	end
-	if ( source == shown and guid == Active.guid ) then return end;
+	if ( showing and source == shown and guid == Active.guid ) then return end;
 	if focusTimer then
 		focusTimer = focusTimer:Cancel()
 	end
@@ -321,7 +321,7 @@ end)
 GameTooltip:HookScript('OnHide', function()
 	if isPlacing then return end;
 	Detach()
-	if isWaiting then
+	if ( isWaiting or Active.source ) then
 		Targeting:RequestTooltipUpdate()
 	end
 end)
