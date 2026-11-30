@@ -541,6 +541,7 @@ function LoadoutEntry:Init(elementData)
 	local id, funcs = info.id, info.funcs;
 	local texture = funcs.texture(self.UnpackID(id))
 	self.Name:SetText(funcs.title(self.UnpackID(id)))
+	self.Page:SetText(funcs.rank and funcs.rank(self.UnpackID(id)) or '')
 	self.Icon:SetTexture(texture)
 	self:SetChecked(self:ShouldBeChecked(info))
 end
