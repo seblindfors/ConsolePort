@@ -277,7 +277,11 @@ do local tracked, visible, buffer, hooks, watchers, obstructors = {}, {}, {}, {}
 
 	local function CatchNewFrame(frame)
 		if TryDiscoverFrame(Stack, frame) then
-			Stack:UpdateFrames()
+			return Stack:UpdateFrames()
+		end
+		local widget = GetFrameWidget(frame)
+		if ( widget and tracked[widget] ) then
+			scheduleVisibilityUpdate(widget)
 		end
 	end
 
