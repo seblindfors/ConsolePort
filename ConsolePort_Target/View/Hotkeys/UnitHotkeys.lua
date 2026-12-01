@@ -155,7 +155,7 @@ UH:CreateEnvironment({
 
 	SetTarget = [[
 		local macrotext, unit = self::GetCommand()
-		if not useInstant then
+		if ( not useInstant or ( useAim and unit ) ) then
 			self:SetAttribute('macrotext', macrotext)
 		end
 		self:::FinalizeBindings(unit)
@@ -189,10 +189,16 @@ UH:Wrap('PreClick', [[
 		if defaultToScan then
 			self:::EndTargetScan()
 		end
+		if useAim then
+			self:::EndAim()
+		end
 		return self::SetTarget()
 	elseif defaultToScan then
 		self:::StartTargetScan()
 		self:SetAttribute('macrotext', '/targetenemy')
+	end
+	if useAim then
+		self:::StartAim()
 	end
 
 	self::SetBindings()
@@ -202,6 +208,9 @@ UH:Wrap('PreClick', [[
 UH:Hook(Input, 'PreClick', [[
 	self:SetAttribute('macrotext', nil)
 	if down then
+		if useAim then
+			owner:CallMethod('EndAim')
+		end
 		local command = owner::Input(button)
 		if command then
 			self:SetAttribute('macrotext', command)
@@ -218,6 +227,20 @@ end
 
 function UH:EndTargetScan()
 	TargetPriorityHighlightEnd()
+end
+
+---------------------------------------------------------------
+-- Reticle aiming
+---------------------------------------------------------------
+function UH:StartAim()
+	self.aiming = true;
+	db.AimTargeting:Begin()
+end
+
+function UH:EndAim()
+	if not self.aiming then return end;
+	self.aiming = nil;
+	db.AimTargeting:End()
 end
 
 ---------------------------------------------------------------
@@ -251,12 +274,14 @@ function UH:OnModifiersChanged()
 end
 
 function UH:OnTargetSettingsChanged()
-	for key, varID in pairs({
-		useFocus      = 'unitHotkeyFocusMode';
-		useInstant    = 'unitHotkeyInstantMode';
-		defaultToScan = 'unitHotkeyDefaultMode';
+	local defaultAction = db('unitHotkeyDefaultAction')
+	for key, value in pairs({
+		useFocus      = db('unitHotkeyFocusMode');
+		useInstant    = db('unitHotkeyInstantMode');
+		defaultToScan = defaultAction == 1;
+		useAim        = defaultAction == 2 and db.AimTargeting ~= nil;
 	}) do
-		self:SetAttribute(key, db(varID))
+		self:SetAttribute(key, value)
 		self:Run([[%s = self:GetAttribute(%q)]], key, key)
 	end
 end
@@ -284,7 +309,7 @@ end
 ---------------------------------------------------------------
 db:RegisterSafeCallbacks(UH.OnTargetSettingsChanged, UH,
 	'Settings/unitHotkeyFocusMode',
-	'Settings/unitHotkeyDefaultMode',
+	'Settings/unitHotkeyDefaultAction',
 	'Settings/unitHotkeyInstantMode'
 );
 db:RegisterSafeCallbacks(UH.OnModifiersChanged, UH,

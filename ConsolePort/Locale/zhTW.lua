@@ -583,6 +583,7 @@ L['Add the interact binding to the interact tooltip.'] = '在互動提示框中�
 L['Add to %s'] = '添加到 %s';
 L['Add, remove or reset a frame from cursor stack.'] = '从光標堆栈添加、删除或重置框架。';
 L['Affects both mouse and gamepad.'] = '影響鼠標和手柄。';
+L['Aim With Reticle'] = '使用準星瞄準';
 L['Alignment'] = '對齐';
 L['Alignment of the counter text on buttons.'] = '按鈕上計數器文本的對齐方式。';
 L['Alignment of the hotkey text on buttons.'] = '按鈕上快捷鍵文本的對齐方式。';
@@ -860,6 +861,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = '在截获摇杆�
 L['Decrease'] = '减少';
 L['Decrease lightness'] = '减少亮度';
 L['Decrease opacity'] = '减少不透明度';
+L['Default Action'] = '預設動作';
 L['Default to '] = '默認為 ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = '脱離戰斗後重新激活界面光標的延迟，以秒為單位。';
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = '摄像機控製空闲時開始調整角度的延迟，以秒為單位。';
@@ -920,6 +922,7 @@ L['E.g. '] = '例如 ';
 L['Edit Binding'] = '编辑快捷鍵';
 L['Edit Mode'] = '編輯模式';
 L['Edit Slot'] = '编辑插槽';
+L['What the binding does when no hotkey prompt is selected.'] = '未選擇任何熱鍵提示時該綁定的行為。';
 L['empty'] = '空';
 L['Emulate '] = '模擬 ';
 L['Emulate P1 '] = '模拟 P1 ';
@@ -1950,6 +1953,7 @@ L['Takes the format of...\n|cff0070dd[condition] angle; nil|r\n...where each con
 L['Takes the format of...\n|cff0070dd[condition] bindingID; nil|r\n...where each condition/binding is separated by a semicolon, and "nil" clears the override.'] = [[格式為...
 |cff0070dd[條件] bindingID; nil|r
 ...其中每組條件/綁定以分號分隔，「nil」會清除覆蓋。]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r 在放開時選取準星下的單位，除非按下了熱鍵。';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r 是目前正在檢查的框架。
 |cff0070ddunit|r 是該框架目前的單位 ID。]];
 ---------------------------------------------------------------

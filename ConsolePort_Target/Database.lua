@@ -147,9 +147,14 @@ env.Variables = {
 		name = 'Use Static Mode';
 		desc = 'Hotkeys always target the same unit.';
 	};
-	unitHotkeyDefaultMode = _{Data.Bool(true);
-		name = 'Default to '..BLUE(GetBindingName('TARGETSCANENEMY'));
-		desc = 'Hotkeys use '..BLUE(GetBindingName('TARGETSCANENEMY'))..' when no target is selected.';
+	unitHotkeyDefaultAction = _{Data.Map(1, {
+			[0] = NONE;
+			[1] = GetBindingName('TARGETSCANENEMY');
+			[2] = C_GamepadTargeting and 'Aim With Reticle' or nil;
+		});
+		name = 'Default Action';
+		desc = 'What the binding does when no hotkey prompt is selected.';
+		note = BLUE'L[Aim With Reticle]'..' targets the unit under the reticle on release, unless a hotkey was pressed.';
 	};
 	unitHotkeyNamePlates = _{Data.Bool(true);
 		name = 'Show on Name Plates';

@@ -594,6 +594,7 @@ L['Add the interact binding to the interact tooltip.'] = 'Fügt dem Interaktions
 L['Add to %s'] = 'Zu %s hinzufügen';
 L['Add, remove or reset a frame from cursor stack.'] = 'Ein Fenster vom Cursor-Stapel hinzufügen, entfernen oder zurücksetzen.';
 L['Affects both mouse and gamepad.'] = 'Wirkt sich auf Maus und Gamepad aus.';
+L['Aim With Reticle'] = 'Mit Fadenkreuz zielen';
 L['Alignment'] = 'Ausrichtung';
 L['Alignment of the counter text on buttons.'] = 'Ausrichtung des Zählertextes auf den Tasten.';
 L['Alignment of the hotkey text on buttons.'] = 'Ausrichtung des Hotkey-Textes auf den Tasten.';
@@ -863,6 +864,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = 'Deadzone zum Lö
 L['Decrease'] = 'Verringern';
 L['Decrease lightness'] = 'Helligkeit verringern';
 L['Decrease opacity'] = 'Deckkraft verringern';
+L['Default Action'] = 'Standardaktion';
 L['Default to '] = 'Standardmäßig ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = 'Verzögerung, bevor der Interface-Cursor nach Verlassen des Kampfes reaktiviert wird, in Sekunden.';
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = 'Verzögerung vor dem Justieren des Winkels bei inaktiver Kamerasteuerung, in Sekunden.';
@@ -919,6 +921,7 @@ L['E.g. '] = 'z. B. ';
 L['Edit Binding'] = 'Belegung bearbeiten';
 L['Edit Mode'] = 'Bearbeitungsmodus';
 L['Edit Slot'] = 'Platz bearbeiten';
+L['What the binding does when no hotkey prompt is selected.'] = 'Was die Belegung tut, wenn keine Hotkey-Anzeige ausgewählt ist.';
 L['empty'] = 'leer';
 L['Emulate '] = 'Emulieren ';
 L['Emulate P1 '] = 'P1 emulieren ';
@@ -1953,6 +1956,7 @@ L['Takes the format of...\n|cff0070dd[condition] bindingID; nil|r\n...where each
 ...wobei jedes Paar aus Bedingung/Belegung durch ein Semikolon getrennt wird und „nil“ die Überschreibung aufhebt.]];
 L['Vertex color condition of the texture. Accepts pairs of a macro condition and a hexadecimal color, or a single color.'] = [[Vertexfarben-Bedingung der Textur. Akzeptiert Paare aus einer Makro-Bedingung und einer hexadezimalen Farbe oder eine einzelne Farbe.]];
 L['Visibility condition of the element. Accepts pairs of a macro condition and a visibility state, or a single visibility state.'] = [[Sichtbarkeits-Bedingung des Elements. Akzeptiert Paare aus einer Makro-Bedingung und einem Sichtbarkeitszustand oder einen einzelnen Sichtbarkeitszustand.]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r visiert beim Loslassen die Einheit unter dem Fadenkreuz an, sofern kein Hotkey gedrückt wurde.';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r ist das aktuell geprüfte Fenster.
 |cff0070ddunit|r ist die aktuelle Einheiten-ID des Fensters.]];
 ---------------------------------------------------------------

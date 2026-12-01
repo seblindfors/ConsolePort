@@ -585,6 +585,7 @@ L['Add the interact binding to the interact tooltip.'] = '상호작용 툴팁에
 L['Add to %s'] = '%s에 추가';
 L['Add, remove or reset a frame from cursor stack.'] = '커서 스택에서 프레임 추가, 제거 또는 재설정.';
 L['Affects both mouse and gamepad.'] = '마우스와 게임패드 모두에 영향을 줍니다.';
+L['Aim With Reticle'] = '조준선으로 조준';
 L['Alignment'] = '정렬';
 L['Alignment of the counter text on buttons.'] = '버튼의 카운터 텍스트 정렬.';
 L['Alignment of the hotkey text on buttons.'] = '버튼의 단축키 텍스트 정렬.';
@@ -862,6 +863,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = '스틱 입력 �
 L['Decrease'] = '감소';
 L['Decrease lightness'] = '밝기 감소';
 L['Decrease opacity'] = '투명도 감소';
+L['Default Action'] = '기본 동작';
 L['Default to '] = '기본값: ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = '전투에서 벗어난 후 인터페이스 커서를 다시 활성화하기 전 지연(초).';
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = '카메라 제어가 유휴 상태일 때 각도 조정을 시작하기 전 지연(초).';
@@ -921,6 +923,7 @@ L['E.g. '] = '예: ';
 L['Edit Binding'] = '단축키 편집';
 L['Edit Mode'] = '편집 모드';
 L['Edit Slot'] = '슬롯 편집';
+L['What the binding does when no hotkey prompt is selected.'] = '선택된 단축키 표시가 없을 때 이 단축키가 하는 동작입니다.';
 L['empty'] = '비어 있음';
 L['Emulate '] = '에뮬레이션 ';
 L['Emulate P1 '] = 'P1 에뮬레이트 ';
@@ -1951,6 +1954,7 @@ L['Takes the format of...\n|cff0070dd[condition] angle; nil|r\n...where each con
 L['Takes the format of...\n|cff0070dd[condition] bindingID; nil|r\n...where each condition/binding is separated by a semicolon, and "nil" clears the override.'] = [[다음 형식을 사용합니다...
 |cff0070dd[조건] bindingID; nil|r
 ...각 조건/단축키는 세미콜론으로 구분하며, "nil"은 재정의를 해제합니다.]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r은(는) 단축키를 누르지 않았다면 놓을 때 조준선 아래의 유닛을 대상으로 지정합니다.';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r: 현재 검사 중인 프레임입니다.
 |cff0070ddunit|r: 해당 프레임의 현재 유닛 ID입니다.]];
 ---------------------------------------------------------------
