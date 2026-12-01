@@ -255,18 +255,6 @@ Bindings.Targeting = {
 	{ binding = 'TARGETPREVIOUSFRIEND' };
 	{ binding = 'TARGETNEAREST' };
 	{ binding = 'TARGETPREVIOUS' };
-	{ binding = 'TARGETSELF' };
-	{ binding = 'TARGETLASTTARGET' };
-	{ binding = 'TARGETLASTHOSTILE' };
-	{ binding = 'TARGETFOCUS' };
-	{ binding = 'FOCUSTARGET' };
-	{ binding = 'INTERACTMOUSEOVER' };
-	{ binding = 'ASSISTTARGET' };
-	{ binding = 'STARTATTACK' };
-	{ binding = 'ATTACKTARGET' };
-	{ binding = 'NAMEPLATES' };
-	{ binding = 'FRIENDNAMEPLATES' };
-	{ binding = 'ALLNAMEPLATES' };
 };
 
 for i = #Bindings.Targeting, 1, -1 do
