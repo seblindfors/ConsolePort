@@ -1592,6 +1592,7 @@ L['Type of LED color to use for the touchpad.'] = '用於觸摸板的 LED 颜色
 L['Types are PlayStation, Xbox, or Generic.'] = '類型為 PlayStation、Xbox 或通用。';
 L['Unit Hotkeys'] = '單位快捷鍵';
 L['Unit Pool'] = '單位池';
+L['Unit Targeting'] = '單位選擇';
 L['Unit Tooltips on Name Plate'] = '姓名板上的單位提示框';
 L['Units to watch, as lists of unit tokens selected by macro conditions. Use [] for the unconditional fallback.'] = '要監視的單位，以巨集條件選擇的單位標記列表形式。使用 [] 作為無條件回退。';
 L['Unknown device selected.'] = '選擇了未知設備。';

@@ -50,37 +50,6 @@ end
 do local function hold(binding) return L.FORMAT_HOLD_BINDING:format(binding) end;
 
 	Bindings.Special = {
-		---------------------------------------------------------------
-		-- Targeting
-		---------------------------------------------------------------
-		{	binding = Bindings.Custom.EasyMotion;
-			name    = L.NAME_EASY_MOTION;
-			desc    = L.DESC_EASY_MOTION;
-			image = {
-				file  = CPAPI.GetAsset([[Tutorial\UnitHotkey]]);
-				width = 256;
-				height = 256;
-			};
-		};
-		{	binding = Bindings.Custom.RaidCursorToggle;
-			name    = L.NAME_RAID_CURSOR_TOGGLE;
-			desc    = L.DESC_RAID_CURSOR;
-			image = {
-				file  = CPAPI.GetAsset([[Tutorial\RaidCursor]]);
-				width = 256;
-				height = 256;
-			};
-		};
-		{	binding = Bindings.Custom.RaidCursorFocus;
-			name    = L.NAME_RAID_CURSOR_FOCUS;
-		};
-		{	binding = Bindings.Custom.RaidCursorTarget;
-			name    = L.NAME_RAID_CURSOR_TARGET;
-		};
-		{	binding = Bindings.Custom.TargetRing;
-			name    = L.NAME_RING_TARGET;
-			desc    = L.DESC_RING_TARGET;
-		};
 		{	binding = Bindings.Custom.UnitMenu;
 			name    = ('%s: %s'):format(PLAYER_OPTIONS_LABEL, DYNAMIC);
 			unit    = function()
@@ -182,28 +151,6 @@ Bindings.Primary = {
 		desc    = L.DESC_KEY_BUTTON2;
 	};
 	---------------------------------------------------------------
-	-- Targeting
-	---------------------------------------------------------------
-	{	binding = Bindings.Proxied.InteractTarget;
-		desc    = L.DESC_INTERACTTARGET;
-	};
-	{	binding = Bindings.Proxied.TargetScan;
-		desc    = L.DESC_TARGETSCANENEMY;
-		image = {
-			file  = CPAPI.GetAsset([[Tutorial\TargetScan]]);
-			width = 512 * 0.65;
-			height = 256 * 0.65;
-		};
-	};
-	{	binding = Bindings.Proxied.TargetNearest;
-		desc    = L.DESC_TARGETNEARESTENEMY;
-		image = {
-			file  = CPAPI.GetAsset([[Tutorial\TargetNearest]]);
-			width = 512 * 0.65;
-			height = 256 * 0.65;
-		};
-	};
-	---------------------------------------------------------------
 	-- Movement keys
 	---------------------------------------------------------------
 	{	binding = Bindings.Proxied.Jump;
@@ -246,6 +193,90 @@ for i, set in ipairs(Bindings.Primary) do
 	set.name = set.name or GetBindingName(set.binding)
 end
 
+---------------------------------------------------------------
+-- Targeting bindings provider
+---------------------------------------------------------------
+Bindings.Targeting = {
+	---------------------------------------------------------------
+	-- ConsolePort
+	---------------------------------------------------------------
+	{	binding = Bindings.Custom.EasyMotion;
+		name    = L.NAME_EASY_MOTION;
+		desc    = L.DESC_EASY_MOTION;
+		image = {
+			file  = CPAPI.GetAsset([[Tutorial\UnitHotkey]]);
+			width = 256;
+			height = 256;
+		};
+	};
+	{	binding = Bindings.Custom.RaidCursorToggle;
+		name    = L.NAME_RAID_CURSOR_TOGGLE;
+		desc    = L.DESC_RAID_CURSOR;
+		image = {
+			file  = CPAPI.GetAsset([[Tutorial\RaidCursor]]);
+			width = 256;
+			height = 256;
+		};
+	};
+	{	binding = Bindings.Custom.RaidCursorFocus;
+		name    = L.NAME_RAID_CURSOR_FOCUS;
+	};
+	{	binding = Bindings.Custom.RaidCursorTarget;
+		name    = L.NAME_RAID_CURSOR_TARGET;
+	};
+	{	binding = Bindings.Custom.TargetRing;
+		name    = L.NAME_RING_TARGET;
+		desc    = L.DESC_RING_TARGET;
+	};
+	---------------------------------------------------------------
+	-- Native
+	---------------------------------------------------------------
+	{	binding = Bindings.Proxied.InteractTarget;
+		desc    = L.DESC_INTERACTTARGET;
+	};
+	{	binding = Bindings.Proxied.TargetScan;
+		desc    = L.DESC_TARGETSCANENEMY;
+		image = {
+			file  = CPAPI.GetAsset([[Tutorial\TargetScan]]);
+			width = 512 * 0.65;
+			height = 256 * 0.65;
+		};
+	};
+	{	binding = Bindings.Proxied.TargetNearest;
+		desc    = L.DESC_TARGETNEARESTENEMY;
+		image = {
+			file  = CPAPI.GetAsset([[Tutorial\TargetNearest]]);
+			width = 512 * 0.65;
+			height = 256 * 0.65;
+		};
+	};
+	{ binding = Bindings.Proxied.TargetPrevious };
+	{ binding = 'TARGETNEARESTFRIEND' };
+	{ binding = 'TARGETPREVIOUSFRIEND' };
+	{ binding = 'TARGETNEAREST' };
+	{ binding = 'TARGETPREVIOUS' };
+	{ binding = 'TARGETSELF' };
+	{ binding = 'TARGETLASTTARGET' };
+	{ binding = 'TARGETLASTHOSTILE' };
+	{ binding = 'TARGETFOCUS' };
+	{ binding = 'FOCUSTARGET' };
+	{ binding = 'INTERACTMOUSEOVER' };
+	{ binding = 'ASSISTTARGET' };
+	{ binding = 'STARTATTACK' };
+	{ binding = 'ATTACKTARGET' };
+	{ binding = 'NAMEPLATES' };
+	{ binding = 'FRIENDNAMEPLATES' };
+	{ binding = 'ALLNAMEPLATES' };
+};
+
+for i = #Bindings.Targeting, 1, -1 do
+	local set = Bindings.Targeting[i];
+	set.name = set.name or GetBindingName(set.binding)
+	if ( set.name == set.binding ) then
+		tremove(Bindings.Targeting, i)
+	end
+end
+
 if CPAPI.IsCamelotVersion then
 	-- Blizzard's gamepad bar keeps Interact and Inspect on reserved
 	-- buttons; ConsolePort binds them by clicking those buttons.
@@ -267,37 +298,41 @@ if CPAPI.IsCamelotVersion then
 	Bindings.Macroable.Interact    = true;
 	Bindings.Macroable.Inspect     = true;
 
-	for _, set in ipairs({
-		{	binding = Bindings.Custom.Interact;
-			name    = L.NAME_INTERACT;
-			desc    = L.DESC_INTERACT;
-		};
-		{	binding = Bindings.Custom.Inspect;
-			name    = L.NAME_INSPECT;
-			desc    = L.DESC_INSPECT;
-		};
-	}) do tinsert(Bindings.Special, set) end
+	tinsert(Bindings.Special, {
+		binding = Bindings.Custom.Inspect;
+		name    = L.NAME_INSPECT;
+		desc    = L.DESC_INSPECT;
+	})
 
-	for index, set in ipairs(Bindings.Primary) do
-		if ( set.binding == Bindings.Proxied.TargetNearest ) then
-			tinsert(Bindings.Primary, index + 1, {
-				binding = Bindings.Custom.TargetFriendly;
-				name    = L.NAME_TARGET_FRIENDLY;
-				desc    = L.DESC_TARGET_FRIENDLY;
-			})
-			tinsert(Bindings.Primary, index + 2, {
-				binding = Bindings.Custom.TargetHostile;
-				name    = L.NAME_TARGET_HOSTILE;
-				desc    = L.DESC_TARGET_HOSTILE;
-			})
-			tinsert(Bindings.Primary, index + 3, {
-				binding = Bindings.Custom.TargetAny;
-				name    = L.NAME_TARGET_ANY;
-				desc    = L.DESC_TARGET_ANY;
-			})
-			break;
+	local function InsertAfter(proxied, ...)
+		for index, set in ipairs(Bindings.Targeting) do
+			if ( set.binding == proxied ) then
+				for i = 1, select('#', ...) do
+					tinsert(Bindings.Targeting, index + i, (select(i, ...)))
+				end
+				return;
+			end
 		end
 	end
+
+	InsertAfter(Bindings.Proxied.InteractTarget, {
+		binding = Bindings.Custom.Interact;
+		name    = L.NAME_INTERACT;
+		desc    = L.DESC_INTERACT;
+	})
+	InsertAfter(Bindings.Proxied.TargetNearest, {
+		binding = Bindings.Custom.TargetFriendly;
+		name    = L.NAME_TARGET_FRIENDLY;
+		desc    = L.DESC_TARGET_FRIENDLY;
+	}, {
+		binding = Bindings.Custom.TargetHostile;
+		name    = L.NAME_TARGET_HOSTILE;
+		desc    = L.DESC_TARGET_HOSTILE;
+	}, {
+		binding = Bindings.Custom.TargetAny;
+		name    = L.NAME_TARGET_ANY;
+		desc    = L.DESC_TARGET_ANY;
+	})
 end
 
 Bindings.Dynamic = {
@@ -347,6 +382,7 @@ do -- Handle custom rings
 	function Bindings:GetCustomBindingInfo(binding)
 		return FindBindingInCollection(binding, self.Special)
 			or FindBindingInCollection(binding, self.Primary)
+			or FindBindingInCollection(binding, self.Targeting)
 			or FindBindingInCollection(binding, self.Dynamic)
 	end
 

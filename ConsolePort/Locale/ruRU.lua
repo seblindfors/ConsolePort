@@ -1587,6 +1587,7 @@ L['Type of LED color to use for the touchpad.'] = 'Тип цвета свето�
 L['Types are PlayStation, Xbox, or Generic.'] = 'Типы: PlayStation, Xbox или Общий.';
 L['Unit Hotkeys'] = 'Горячие клавиши персонажей';
 L['Unit Pool'] = 'Пул персонажей';
+L['Unit Targeting'] = 'Выбор юнитов';
 L['Unit Tooltips on Name Plate'] = 'Подсказки существ на табличке имени';
 L['Units to watch, as lists of unit tokens selected by macro conditions. Use [] for the unconditional fallback.'] = 'Отслеживаемые персонажи в виде списков токенов, выбираемых условиями макросов. [] — безусловный вариант.';
 L['Unknown device selected.'] = 'Выбрано неизвестное устройство.';

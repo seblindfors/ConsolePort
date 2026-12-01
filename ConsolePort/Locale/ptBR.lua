@@ -1585,6 +1585,7 @@ L['Type of LED color to use for the touchpad.'] = 'Tipo de cor LED para usar no 
 L['Types are PlayStation, Xbox, or Generic.'] = 'Os tipos são PlayStation, Xbox ou Genérico.';
 L['Unit Hotkeys'] = 'Teclas rápidas de unidade';
 L['Unit Pool'] = 'Pool de unidades';
+L['Unit Targeting'] = 'Seleção de unidades';
 L['Unit Tooltips on Name Plate'] = 'Dicas de ferramenta de unidade em placa de nome';
 L['Units to watch, as lists of unit tokens selected by macro conditions. Use [] for the unconditional fallback.'] = 'Unidades a observar, como listas de tokens selecionadas por condições de macro. Use [] como alternativa incondicional.';
 L['Unknown device selected.'] = 'Dispositivo desconhecido selecionado.';

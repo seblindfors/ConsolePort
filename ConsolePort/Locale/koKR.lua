@@ -1593,6 +1593,7 @@ L['Type of LED color to use for the touchpad.'] = '터치패드에 사용할 LED
 L['Types are PlayStation, Xbox, or Generic.'] = '유형은 PlayStation, Xbox 또는 일반입니다.';
 L['Unit Hotkeys'] = '유닛 단축키';
 L['Unit Pool'] = '유닛 풀';
+L['Unit Targeting'] = '유닛 대상 지정';
 L['Unit Tooltips on Name Plate'] = '이름판에 유닛 툴팁';
 L['Units to watch, as lists of unit tokens selected by macro conditions. Use [] for the unconditional fallback.'] = '매크로 조건으로 선택되는 유닛 토큰 목록으로 감시할 유닛을 지정합니다. 무조건 대체값에는 []를 사용하세요.';
 L['Unknown device selected.'] = '알 수 없는 장치가 선택되었습니다.';
