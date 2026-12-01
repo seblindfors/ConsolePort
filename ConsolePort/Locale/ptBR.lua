@@ -598,6 +598,7 @@ L['Add the interact binding to the interact tooltip.'] = 'Adiciona a tecla de in
 L['Add to %s'] = 'Adicionar a %s';
 L['Add, remove or reset a frame from cursor stack.'] = 'Adicione, remova ou redefina um quadro da pilha do cursor.';
 L['Affects both mouse and gamepad.'] = 'Afeta tanto o mouse quanto o controle.';
+L['Aim With Reticle'] = 'Mirar com retícula';
 L['Alignment'] = 'Alinhamento';
 L['Alignment of the counter text on buttons.'] = 'Alinhamento do texto do contador nos botões.';
 L['Alignment of the hotkey text on buttons.'] = 'Alinhamento do texto da tecla rápida nos botões.';
@@ -867,6 +868,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = 'Zona morta para 
 L['Decrease'] = 'Diminuir';
 L['Decrease lightness'] = 'Diminuir luminosidade';
 L['Decrease opacity'] = 'Diminuir opacidade';
+L['Default Action'] = 'Ação padrão';
 L['Default to '] = 'Padrão para ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = 'Atraso antes de reativar o cursor de interface após sair de combate, em segundos.';
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = 'Atraso antes de começar a ajustar o ângulo quando o controle de câmera está ocioso, em segundos.';
@@ -924,6 +926,7 @@ L['E.g. '] = 'P. ex. ';
 L['Edit Binding'] = 'Editar ligação';
 L['Edit Mode'] = 'Modo de edição';
 L['Edit Slot'] = 'Editar slot';
+L['What the binding does when no hotkey prompt is selected.'] = 'O que a atribuição faz quando nenhum indicador de tecla de atalho está selecionado.';
 L['empty'] = 'vazia';
 L['Emulate '] = 'Emular ';
 L['Emulate P1 '] = 'Emular P1 ';
@@ -1959,6 +1962,7 @@ L['Takes the format of...\n|cff0070dd[condition] bindingID; nil|r\n...where each
 |cff0070dd[condição] bindingID; nil|r
 ...onde cada condição/ligação é separada por ponto e vírgula, e "nil" limpa a substituição.]];
 L['Visibility condition of the element. Accepts pairs of a macro condition and a visibility state, or a single visibility state.'] = [[Condição de visibilidade do elemento. Aceita pares de uma condição de macro e um estado de visibilidade, ou um único estado de visibilidade.]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r seleciona a unidade sob a retícula ao soltar, a menos que uma tecla de atalho tenha sido pressionada.';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r é o quadro atualmente em análise.
 |cff0070ddunit|r é o ID de unidade atual do quadro.]];
 ---------------------------------------------------------------

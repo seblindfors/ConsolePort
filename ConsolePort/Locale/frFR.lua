@@ -598,6 +598,7 @@ L['Add the interact binding to the interact tooltip.'] = "Ajoute la touche d'int
 L['Add to %s'] = 'Ajouter à %s';
 L['Add, remove or reset a frame from cursor stack.'] = 'Ajoute, supprime ou réinitialise un cadre de la pile de curseur.';
 L['Affects both mouse and gamepad.'] = 'Affecte à la fois la souris et la manette.';
+L['Aim With Reticle'] = 'Viser avec le réticule';
 L['Alignment'] = 'Alignement';
 L['Alignment of the counter text on buttons.'] = 'Alignement du texte de compteur sur les boutons.';
 L['Alignment of the hotkey text on buttons.'] = 'Alignement du texte de raccourci sur les boutons.';
@@ -864,6 +865,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = "Zone morte pour 
 L['Decrease'] = 'Diminuer';
 L['Decrease lightness'] = 'Diminuer la luminosité';
 L['Decrease opacity'] = "Diminuer l'opacité";
+L['Default Action'] = 'Action par défaut';
 L['Default to '] = 'Par défaut sur ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = "Délai avant la réactivation du curseur d'interface après être sorti de combat, en secondes.";
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = "Délai avant le début de l'ajustement de l'angle lorsque le contrôle de la caméra est inactif, en secondes.";
@@ -920,6 +922,7 @@ L['E.g. '] = 'P. ex. ';
 L['Edit Binding'] = 'Modifier le raccourci';
 L['Edit Mode'] = 'Mode édition';
 L['Edit Slot'] = "Modifier l'emplacement";
+L['What the binding does when no hotkey prompt is selected.'] = 'Ce que fait l\'assignation quand aucune touche rapide n\'est sélectionnée.';
 L['empty'] = 'vide';
 L['Emulate '] = 'Émuler ';
 L['Emulate P1 '] = 'Émuler P1 ';
@@ -1959,6 +1962,7 @@ L['Takes the format of...\n|cff0070dd[condition] bindingID; nil|r\n...where each
 L['Vertex color condition of the texture. Accepts pairs of a macro condition and a hexadecimal color, or a single color.'] = [[Condition de couleur de sommet de la texture. Accepte des paires composées d'une condition de macro et d'une couleur hexadécimale, ou une seule couleur.]];
 L['Visibility condition of the element. Accepts pairs of a macro condition and a visibility state, or a single visibility state.'] = [[Condition de visibilité de l'élément. Accepte des paires composées d'une condition de macro et d'un état de visibilité, ou un seul état de visibilité.]];
 L['Width condition of the texture. Accepts pairs of a macro condition and a width, or a single width.'] = [[Condition de largeur de la texture. Accepte des paires composées d'une condition de macro et d'une largeur, ou une seule largeur.]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r cible l\'unité sous le réticule au relâchement, sauf si une touche rapide a été pressée.';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r est le cadre en cours d'examen.
 |cff0070ddunit|r est l'ID d'unité actuel du cadre.]];
 ---------------------------------------------------------------

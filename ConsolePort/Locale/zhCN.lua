@@ -583,6 +583,7 @@ L['Add the interact binding to the interact tooltip.'] = '在互动提示框中�
 L['Add to %s'] = '添加到 %s';
 L['Add, remove or reset a frame from cursor stack.'] = '从光标堆栈添加、删除或重置框架。';
 L['Affects both mouse and gamepad.'] = '影响鼠标和手柄。';
+L['Aim With Reticle'] = '使用准星瞄准';
 L['Alignment'] = '对齐';
 L['Alignment of the counter text on buttons.'] = '按钮上计数器文本的对齐方式。';
 L['Alignment of the hotkey text on buttons.'] = '按钮上快捷键文本的对齐方式。';
@@ -860,6 +861,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = '在截获摇杆�
 L['Decrease'] = '减少';
 L['Decrease lightness'] = '减少亮度';
 L['Decrease opacity'] = '减少不透明度';
+L['Default Action'] = '默认动作';
 L['Default to '] = '默认为 ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = '脱离战斗后重新激活界面光标的延迟，以秒为单位。';
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = '摄像机控制空闲时开始调整角度的延迟，以秒为单位。';
@@ -920,6 +922,7 @@ L['E.g. '] = '例如 ';
 L['Edit Binding'] = '编辑快捷键';
 L['Edit Mode'] = '编辑模式';
 L['Edit Slot'] = '编辑插槽';
+L['What the binding does when no hotkey prompt is selected.'] = '未选择任何热键提示时该绑定的行为。';
 L['empty'] = '空';
 L['Emulate '] = '模拟 ';
 L['Emulate P1 '] = '模拟 P1 ';
@@ -1959,6 +1962,7 @@ L['Takes the format of...\n|cFF3FC7EB[condition] Preset Name; nil|r\n\nAuto-save
 自动保存的预设命名为“角色（专精）服务器”，在经典版本中使用职业代替专精。
 
 条件满足时，预设会在战斗外加载。角色预设优先于设备预设。]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r 在松开时选中准星下的单位，除非按下了热键。';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r 是当前正在检查的框架。
 |cff0070ddunit|r 是该框架当前的单位标识。]];
 

@@ -598,6 +598,7 @@ L['Add the interact binding to the interact tooltip.'] = 'Добавляет к�
 L['Add to %s'] = 'Добавить в %s';
 L['Add, remove or reset a frame from cursor stack.'] = 'Добавить, удалить или сбросить рамку из стека курсора.';
 L['Affects both mouse and gamepad.'] = 'Влияет как на мышь, так и на геймпад.';
+L['Aim With Reticle'] = 'Прицеливание по сетке';
 L['Alignment'] = 'Выравнивание';
 L['Alignment of the counter text on buttons.'] = 'Выравнивание текста счётчика на кнопках.';
 L['Alignment of the hotkey text on buttons.'] = 'Выравнивание текста горячей клавиши на кнопках.';
@@ -867,6 +868,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = 'Мёртвая �
 L['Decrease'] = 'Уменьшить';
 L['Decrease lightness'] = 'Уменьшить яркость';
 L['Decrease opacity'] = 'Уменьшить непрозрачность';
+L['Default Action'] = 'Действие по умолчанию';
 L['Default to '] = 'По умолчанию ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = 'Задержка перед повторной активацией курсора интерфейса после выхода из боя, в секундах.';
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = 'Задержка перед началом регулировки угла, когда управление камерой бездействует, в секундах.';
@@ -925,6 +927,7 @@ L['E.g. '] = 'Напр., ';
 L['Edit Binding'] = 'Редактировать привязку';
 L['Edit Mode'] = 'Режим редактирования';
 L['Edit Slot'] = 'Редактировать слот';
+L['What the binding does when no hotkey prompt is selected.'] = 'Что делает привязка, когда не выбрана ни одна подсказка горячей клавиши.';
 L['empty'] = 'пусто';
 L['Emulate '] = 'Эмулировать ';
 L['Emulate P1 '] = 'Эмулировать P1 ';
@@ -1964,6 +1967,7 @@ L['Takes the format of...\n|cff0070dd[condition] angle; nil|r\n...where each con
 L['Takes the format of...\n|cff0070dd[condition] bindingID; nil|r\n...where each condition/binding is separated by a semicolon, and "nil" clears the override.'] = [[Используется формат...
 |cff0070dd[условие] bindingID; nil|r
 ...где каждая пара условие/привязка отделяется точкой с запятой, а «nil» снимает переопределение.]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r при отпускании выбирает цель под прицелом, если не была нажата горячая клавиша.';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r — текущий проверяемый фрейм.
 |cff0070ddunit|r — текущий идентификатор персонажа для этого фрейма.]];
 ---------------------------------------------------------------
