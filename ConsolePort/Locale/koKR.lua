@@ -21,7 +21,7 @@ L.FORMAT_HOLD_BINDING         = '%s (누름)'; -- en:c3ecd1b3
 L.FORMAT_RING_NUMERICAL       = '원형 메뉴 |cFF00FFFF%s|r'; -- en:68d18518
 L.NAME_EASY_MOTION            = '유닛 프레임 대상 지정 (누름)'; -- en:e6f0c131
 L.NAME_INSPECT                = '살펴보기'; -- en:18ca87af
-L.NAME_INTERACT               = '상호작용'; -- en:53deafc6
+L.NAME_INTERACT               = '스마트 상호작용'; -- en:482c925f
 L.NAME_QUICK_MENU             = '빠른 메뉴'; -- en:ed9a0668
 L.NAME_RAID_CURSOR_FOCUS      = '공격대 커서 (주시 대상)'; -- en:d350d370
 L.NAME_RAID_CURSOR_TARGET     = '공격대 커서 (대상)'; -- en:8182d5d5
@@ -585,6 +585,7 @@ L['Add the interact binding to the interact tooltip.'] = '상호작용 툴팁에
 L['Add to %s'] = '%s에 추가';
 L['Add, remove or reset a frame from cursor stack.'] = '커서 스택에서 프레임 추가, 제거 또는 재설정.';
 L['Affects both mouse and gamepad.'] = '마우스와 게임패드 모두에 영향을 줍니다.';
+L['Aim With Reticle'] = '조준선으로 조준';
 L['Alignment'] = '정렬';
 L['Alignment of the counter text on buttons.'] = '버튼의 카운터 텍스트 정렬.';
 L['Alignment of the hotkey text on buttons.'] = '버튼의 단축키 텍스트 정렬.';
@@ -862,6 +863,7 @@ L['Deadzone to clear focus after intercepting stick input.'] = '스틱 입력 �
 L['Decrease'] = '감소';
 L['Decrease lightness'] = '밝기 감소';
 L['Decrease opacity'] = '투명도 감소';
+L['Default Action'] = '기본 동작';
 L['Default to '] = '기본값: ';
 L['Delay before reactivating interface cursor after leaving combat, in seconds.'] = '전투에서 벗어난 후 인터페이스 커서를 다시 활성화하기 전 지연(초).';
 L['Delay before starting to adjust angle when camera control is idle, in seconds.'] = '카메라 제어가 유휴 상태일 때 각도 조정을 시작하기 전 지연(초).';
@@ -921,6 +923,7 @@ L['E.g. '] = '예: ';
 L['Edit Binding'] = '단축키 편집';
 L['Edit Mode'] = '편집 모드';
 L['Edit Slot'] = '슬롯 편집';
+L['What the binding does when no hotkey prompt is selected.'] = '선택된 단축키 표시가 없을 때 이 단축키가 하는 동작입니다.';
 L['empty'] = '비어 있음';
 L['Emulate '] = '에뮬레이션 ';
 L['Emulate P1 '] = 'P1 에뮬레이트 ';
@@ -1593,6 +1596,7 @@ L['Type of LED color to use for the touchpad.'] = '터치패드에 사용할 LED
 L['Types are PlayStation, Xbox, or Generic.'] = '유형은 PlayStation, Xbox 또는 일반입니다.';
 L['Unit Hotkeys'] = '유닛 단축키';
 L['Unit Pool'] = '유닛 풀';
+L['Unit Targeting'] = '유닛 대상 지정';
 L['Unit Tooltips on Name Plate'] = '이름판에 유닛 툴팁';
 L['Units to watch, as lists of unit tokens selected by macro conditions. Use [] for the unconditional fallback.'] = '매크로 조건으로 선택되는 유닛 토큰 목록으로 감시할 유닛을 지정합니다. 무조건 대체값에는 []를 사용하세요.';
 L['Unknown device selected.'] = '알 수 없는 장치가 선택되었습니다.';
@@ -1950,6 +1954,7 @@ L['Takes the format of...\n|cff0070dd[condition] angle; nil|r\n...where each con
 L['Takes the format of...\n|cff0070dd[condition] bindingID; nil|r\n...where each condition/binding is separated by a semicolon, and "nil" clears the override.'] = [[다음 형식을 사용합니다...
 |cff0070dd[조건] bindingID; nil|r
 ...각 조건/단축키는 세미콜론으로 구분하며, "nil"은 재정의를 해제합니다.]];
+L['|cff0070ddL[Aim With Reticle]|r targets the unit under the reticle on release, unless a hotkey was pressed.'] = '|cff0070ddL[Aim With Reticle]|r은(는) 단축키를 누르지 않았다면 놓을 때 조준선 아래의 유닛을 대상으로 지정합니다.';
 L['|cff0070ddnode|r is the current frame under scrutinization.\n|cff0070ddunit|r is the current unit ID for the frame.'] = [[|cff0070ddnode|r: 현재 검사 중인 프레임입니다.
 |cff0070ddunit|r: 해당 프레임의 현재 유닛 ID입니다.]];
 ---------------------------------------------------------------
