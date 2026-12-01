@@ -274,20 +274,16 @@ function UH:OnModifiersChanged()
 end
 
 function UH:OnTargetSettingsChanged()
-	for key, varID in pairs({
-		useFocus      = 'unitHotkeyFocusMode';
-		useInstant    = 'unitHotkeyInstantMode';
-		defaultToScan = 'unitHotkeyDefaultMode';
+	local defaultAction = db('unitHotkeyDefaultAction')
+	for key, value in pairs({
+		useFocus      = db('unitHotkeyFocusMode');
+		useInstant    = db('unitHotkeyInstantMode');
+		defaultToScan = defaultAction == 1;
+		useAim        = defaultAction == 2 and db.AimTargeting ~= nil;
 	}) do
-		self:SetAttribute(key, db(varID))
+		self:SetAttribute(key, value)
 		self:Run([[%s = self:GetAttribute(%q)]], key, key)
 	end
-	local useAim = db('unitHotkeyAimMode') and db.AimTargeting ~= nil;
-	self:SetAttribute('useAim', useAim)
-	self:Run([[
-		useAim = self:GetAttribute('useAim')
-		defaultToScan = defaultToScan and not useAim;
-	]])
 end
 
 function UH:OnHotkeySetChanged()
@@ -313,9 +309,8 @@ end
 ---------------------------------------------------------------
 db:RegisterSafeCallbacks(UH.OnTargetSettingsChanged, UH,
 	'Settings/unitHotkeyFocusMode',
-	'Settings/unitHotkeyDefaultMode',
-	'Settings/unitHotkeyInstantMode',
-	'Settings/unitHotkeyAimMode'
+	'Settings/unitHotkeyDefaultAction',
+	'Settings/unitHotkeyInstantMode'
 );
 db:RegisterSafeCallbacks(UH.OnModifiersChanged, UH,
 	'Gamepad/Active',
