@@ -1,0 +1,28 @@
+name: Discord sync
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+
+    steps:
+      - name: Clone project
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: Tools/discord.py
+          sparse-checkout-cone-mode: false
+
+      - name: Mirror tracked threads and resolve closed issues
+        run: python3 -I Tools/discord.py sync --forum 1025592211687096410

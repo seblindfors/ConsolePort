@@ -210,10 +210,28 @@ end
 local ProxyCooldown = {}; env.ProxyCooldown = ProxyCooldown;
 ---------------------------------------------------------------
 
+local function GetCooldownScriptDriver(cooldown)
+	if not cooldown.scriptDriver then
+		cooldown.scriptDriver = CreateFrame('Frame', nil, cooldown);
+	end
+	return cooldown.scriptDriver;
+end
+
+function env.HookCooldownScript(cooldown, script, handler)
+	GetCooldownScriptDriver(cooldown):HookScript(script, function(_, ...)
+		handler(cooldown, ...)
+	end)
+end
+
+local function onCooldownHide(cooldown)
+	local shown = cooldown:IsShown();
+	if ( CPAPI.IsSecret(shown) or not shown ) then
+		cooldown:GetParent():OnCooldownClear(cooldown)
+	end
+end
+
 function ProxyCooldown:OnLoad()
-	local parent = self:GetParent()
-	local onCooldownDone = GenerateClosure(parent.OnCooldownClear, parent)
-	self:HookScript('OnCooldownDone', onCooldownDone)
+	env.HookCooldownScript(self, 'OnHide', onCooldownHide)
 end
 
 function ProxyCooldown:SetCooldown(...)

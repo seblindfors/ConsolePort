@@ -208,8 +208,8 @@ end
 local function watchCooldownVisibility(cooldown)
 	cooldown.flyoutWatched = true;
 	ProxyCooldown.OnLoad(cooldown)
-	cooldown:HookScript('OnShow', queueCooldownVisibility)
-	cooldown:HookScript('OnHide', onWatchedCooldownHide)
+	env.HookCooldownScript(cooldown, 'OnShow', queueCooldownVisibility)
+	env.HookCooldownScript(cooldown, 'OnHide', onWatchedCooldownHide)
 end
 
 ---------------------------------------------------------------
@@ -334,7 +334,7 @@ end
 local function updateCooldownEdge(cooldown)
 	local edge, duration = cooldown.clusterEdge, cooldown.clusterEdgeDuration;
 	if isEdgeHidden(cooldown) then
-		if edge:IsShown() then edge:Hide() end;
+		edge:Hide()
 		return;
 	end
 	local rotation;
@@ -370,8 +370,8 @@ local function maskCooldownEdge(cooldown, parent, mask, texture)
 
 	cooldown:SetDrawEdge(false)
 	cooldown:SetDrawBling(false)
-	cooldown:HookScript('OnUpdate', updateCooldownEdge)
-	cooldown:HookScript('OnHide', hideCooldownEdge)
+	env.HookCooldownScript(cooldown, 'OnUpdate', updateCooldownEdge)
+	env.HookCooldownScript(cooldown, 'OnHide', hideCooldownEdge)
 end
 
 local function extendCooldownEdge(cooldown, mask, scale)
