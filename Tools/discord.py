@@ -414,8 +414,8 @@ def resolve_thread(thread, forum, repo, number, dry, text=None):
         "content": content,
         "allowed_mentions": {"parse": []},
     })
-    resolved = tag_ids(forum, [RESOLVED_TAG])[0]
-    tags = list(dict.fromkeys(thread.get("applied_tags", []) + [resolved]))[:5]
+    tracked, resolved = tag_ids(forum, [TRACK_TAG, RESOLVED_TAG])
+    tags = [t for t in thread.get("applied_tags", []) if t == tracked] + [resolved]
     call("PATCH", "/channels/%s" % thread["id"], body={"applied_tags": tags, "archived": True})
     print("resolved %s with #%s" % (thread["name"], number))
 
