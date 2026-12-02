@@ -27,9 +27,12 @@
 -- The row is the one live binding set. Per button the first source
 -- with an entry wins: clicks registered by frames, then the player's
 -- stored bindings for the layer. A stand-in key claims the same
--- entry as the button it emulates. With strict modifiers, buttons
--- only the unmodified layer resolves are claimed on the void button,
--- so the engine cannot drop the modifier and fire them.
+-- entry as the button it emulates. Buttons only the unmodified
+-- layer resolves are left to the engine, which drops the modifier
+-- and fires them: a stand-in has no binding of its own to fall
+-- back on, so the row claims it with the unmodified entry. With
+-- strict modifiers, those buttons are claimed on the void button
+-- instead, so the engine cannot fire them.
 --
 -- Claims: one engine binding per key. A frame claims a key at a
 -- level, the highest level holds it, newest on a tie, and a release
@@ -211,9 +214,8 @@ Layers.Env = {
 	-- whatever is held. Written at the low priority tier, so a transient
 	-- overlay wins while it is up. One walk over the sources in order
 	-- of precedence, first claim per button wins: registered clicks,
-	-- then the player's bindings for the layer, and when strict, the
-	-- unmodified layer's buttons, which the engine would otherwise fire
-	-- for the held modifier, are claimed on the void button instead.
+	-- then the player's bindings for the layer, then the unmodified
+	-- layer's buttons, void when strict and stand-ins otherwise.
 	-- @param chord : key prefix the engine will look up
 	-- @param layer : binding set to resolve it against
 	ApplyRow = [[
@@ -223,21 +225,32 @@ Layers.Env = {
 
 		local strict = STRICT and ( chord ~= '' );
 		local ownStored, ownBound = STORED[chord], BINDINGS[chord];
-		for i = 1, strict and 4 or 2 do
+		for i = 1, ( chord ~= '' ) and 4 or 2 do
 			local set;
 			if     ( i == 1 ) then set = BINDINGS[layer];
 			elseif ( i == 2 ) then set = STORED[layer];
 			elseif ( i == 3 ) then set = BINDINGS[''];
 			else                   set = STORED[''];
 			end
-			local void = ( i > 2 );
+			local fallback = ( i > 2 );
 			for button, entry in pairs(set or EMPTY) do
 				if ( not ROW[button] and not CLAIMED[button] ) then
-					if void then
-						-- Leave aliases and combinations the player bound
-						-- themselves, since the chord can differ from the layer.
+					local emulated = EMULATED[button];
+					if ( fallback and emulated ) then
+						if not strict then
+							local key = chord..emulated;
+							entry = ( ownBound and ownBound[button] )
+								or ( ownStored and ownStored[button] ) or entry;
+							if ( entry[1] == 'click' ) then
+								self::Claim(ROWOWNER, LEVEL_BASE, key, 'click', entry[2], entry[3])
+							else
+								self::Claim(ROWOWNER, LEVEL_BASE, key, 'binding', entry[2])
+							end
+							APPLIED[#APPLIED + 1] = key;
+						end
+					elseif fallback then
 						local key = chord..button;
-						if ( not EMULATED[button] and not ALIAS[key]
+						if ( strict and not ALIAS[key]
 							and not ( ownStored and ownStored[button] )
 							and not ( ownBound and ownBound[button] ) ) then
 							self::Claim(ROWOWNER, LEVEL_BASE, key, 'click', VOID, 'LeftButton')
@@ -245,7 +258,6 @@ Layers.Env = {
 						end
 					else
 						-- Stand-ins resolve to whatever the button does in this layer.
-						local emulated = EMULATED[button];
 						for j = 1, emulated and 2 or 1 do
 							local key = chord..( ( j == 1 ) and button or emulated );
 							if ( entry[1] == 'click' ) then
