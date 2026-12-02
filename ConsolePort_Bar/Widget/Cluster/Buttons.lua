@@ -40,8 +40,8 @@ function FlyoutCooldown:OnLoad()
 	local text = self:GetRegions();
 	local file, height, flags = text:GetFont();
 	text:SetFont(file, height * 0.75, flags)
-	self:HookScript('OnShow', self.UpdateModifierIcons)
-	self:HookScript('OnHide', self.UpdateModifierIcons)
+	env.HookCooldownScript(self, 'OnShow', self.UpdateModifierIcons)
+	env.HookCooldownScript(self, 'OnHide', self.UpdateModifierIcons)
 	hooksecurefunc(self, 'SetHideCountdownNumbers', self.UpdateModifierIcons)
 end
 
