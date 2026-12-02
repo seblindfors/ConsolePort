@@ -13,6 +13,7 @@
 #   python3 Tools/discord.py tag <thread> Resolved [...]     add forum tags
 #   python3 Tools/discord.py archive <thread>                archive a thread
 #   python3 Tools/discord.py mirror <thread> [--dry]         open a GitHub issue from a forum post
+#   python3 Tools/discord.py mirror <thread> --issue N       attach the post to an existing issue
 #   python3 Tools/discord.py resolve <thread> --issue N      post the close, tag Resolved, archive
 #   python3 Tools/discord.py sync --forum <forum> [--dry]    mirror threads tagged Tracked, resolve closed issues
 #
@@ -22,6 +23,10 @@
 # through gh; the repo is GITHUB_REPOSITORY or the current checkout.
 # Messages print oldest first; attachments and embeds follow the message
 # they belong to.
+#
+# A GitHub issue link posted in a thread before it is tagged Tracked makes
+# the mirror attach the post to that issue instead of opening a new one;
+# Discord thread links in the thread are listed on the issue as related.
 #
 # Bot setup: discord.com/developers, Bot tab, enable Message Content
 # Intent. Reading needs View Channels and Read Message History; the write
@@ -268,7 +273,7 @@ def repo_name(override=None):
 
 def find_issue(repo, thread_id):
     rows = json.loads(gh("issue", "list", "-R", repo, "--state", "all", "--label", ISSUE_LABEL,
-                         "--search", "%s in:body" % thread_id, "--json", "number,url,state,closedAt", "--limit", "5"))
+                         "--search", thread_id, "--json", "number,url,state,closedAt", "--limit", "5"))
     return rows[0] if rows else None
 
 
@@ -330,29 +335,69 @@ def issue_text(thread, messages):
             lines.append("")
             lines.append("_%s_" % stamp(message["timestamp"]))
             lines.append(render(message))
+    related = related_threads(thread, messages)
+    if related:
+        lines.append("")
+        lines.append("Related Discord threads:")
+        lines.extend("- " + link for link in related)
     body = "\n".join(lines)
     if len(body) > ISSUE_BODY_LIMIT:
         body = body[:ISSUE_BODY_LIMIT] + "\n\n(trimmed)"
     return thread["name"], body
 
 
-def mirror_thread(thread, repo, dry):
+ISSUE_LINK = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)")
+THREAD_LINK = re.compile(r"https://discord\.com/channels/\d+/(\d+)")
+
+
+def linked_issue(repo, thread, messages):
+    for message in messages:
+        if message.get("author", {}).get("bot"):
+            continue
+        for found_repo, number in ISSUE_LINK.findall(message.get("content", "")):
+            if found_repo.lower() == repo.lower():
+                return int(number)
+    return None
+
+
+def related_threads(thread, messages):
+    links = []
+    for message in messages:
+        if message.get("author", {}).get("bot"):
+            continue
+        for thread_id in THREAD_LINK.findall(message.get("content", "")):
+            link = "https://discord.com/channels/%s/%s" % (thread["guild_id"], thread_id)
+            if thread_id != thread["id"] and link not in links:
+                links.append(link)
+    return links
+
+
+def mirror_thread(thread, repo, dry, attach_to=None):
     existing = find_issue(repo, thread["id"])
     if existing:
         print("%s already tracked as %s" % (thread["name"], existing["url"]))
         return existing
     messages = collect(thread["id"], 50)
     title, body = issue_text(thread, messages)
+    number = attach_to or linked_issue(repo, thread, messages)
     if dry:
-        print("would open: %s\n%s\n" % (title, body[:1500]))
+        if number:
+            print("would attach to #%d: %s\n%s\n" % (number, title, body[:1500]))
+        else:
+            print("would open: %s\n%s\n" % (title, body[:1500]))
         return None
     ensure_label(repo)
-    url = gh("issue", "create", "-R", repo, "--title", title, "--label", ISSUE_LABEL, "--body-file", "-", input_text=body).strip()
+    if number:
+        gh("issue", "comment", "-R", repo, str(number), "--body-file", "-", input_text=body)
+        gh("issue", "edit", "-R", repo, str(number), "--add-label", ISSUE_LABEL)
+        url = json.loads(gh("issue", "view", "-R", repo, str(number), "--json", "url"))["url"]
+    else:
+        url = gh("issue", "create", "-R", repo, "--title", title, "--label", ISSUE_LABEL, "--body-file", "-", input_text=body).strip()
     call("POST", "/channels/%s/messages" % thread["id"], body={
         "content": "Tracked on GitHub: %s" % url,
         "allowed_mentions": {"parse": []},
     })
-    print("opened %s for %s" % (url, thread["name"]))
+    print("%s %s for %s" % ("attached" if number else "opened", url, thread["name"]))
     return {"url": url, "state": "OPEN"}
 
 
@@ -481,7 +526,7 @@ def cmd_archive(args):
 def cmd_mirror(args):
     thread = resolve_channel(args.thread)
     forum_of(thread)
-    mirror_thread(thread, repo_name(args.repo), args.dry)
+    mirror_thread(thread, repo_name(args.repo), args.dry, args.issue)
 
 
 def cmd_resolve(args):
@@ -549,6 +594,7 @@ def main():
 
     p = sub.add_parser("mirror")
     p.add_argument("thread")
+    p.add_argument("--issue", type=int, help="attach to this issue instead of opening one")
     p.add_argument("--repo")
     p.add_argument("--dry", action="store_true", help="print the issue instead of opening it")
     p.set_defaults(func=cmd_mirror)
