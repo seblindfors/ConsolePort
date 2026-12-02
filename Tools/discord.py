@@ -17,6 +17,10 @@
 #   python3 Tools/discord.py resolve <thread> --issue N      post the close, tag Resolved, archive
 #   python3 Tools/discord.py sync --forum <forum> [--dry]    mirror threads tagged Tracked, resolve closed issues
 #
+#   python3 Tools/discord.py merge <target> <source> [--dry]      replay the source into the target, delete the source
+#   python3 Tools/discord.py redirect <target> <source> [--dry]   tag the source's users in the target, delete the source
+#   python3 Tools/discord.py move <post> <forum> [--tag T] [--dry] recreate the post in another forum, delete the original
+#
 # <channel>, <thread>, <forum> and <guild> are an id, a name, or an alias
 # from ~/.config/discord/aliases.json ({"bugs": "123456789"}). The token
 # is read from DISCORD_BOT_TOKEN or ~/.config/discord/token. GitHub goes
@@ -30,7 +34,10 @@
 #
 # Bot setup: discord.com/developers, Bot tab, enable Message Content
 # Intent. Reading needs View Channels and Read Message History; the write
-# commands add Send Messages, Send Messages in Threads and Manage Threads.
+# commands add Send Messages, Send Messages in Threads and Manage Threads;
+# merge and move replay through a webhook, so they add Manage Webhooks and
+# Attach Files. Replayed messages keep the author's name and avatar, a
+# GitHub issue tracking the source thread gets a comment with the new link.
 
 import argparse
 import datetime
@@ -77,29 +84,38 @@ def token():
     return value
 
 
-def call(method, path, params=None, body=None, _retries=5):
+class HTTPFailure(Exception):
+    def __init__(self, code, detail):
+        super().__init__("HTTP %d: %s" % (code, detail))
+        self.code = code
+
+
+def call(method, path, params=None, body=None, _retries=5, data=None, content_type=None, raise_on=()):
     url = API + path
     if params:
         url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
-    data = None
     headers = {
         "Authorization": "Bot " + token(),
         "User-Agent": "DiscordBot (" + UNIT + ", 1.0)",
     }
     if body is not None:
         data = json.dumps(body).encode("utf-8")
-        headers["Content-Type"] = "application/json"
+        content_type = "application/json"
+    if content_type:
+        headers["Content-Type"] = content_type
     request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=60) as response:
             text = response.read()
             return json.loads(text) if text else None
     except urllib.error.HTTPError as error:
         if error.code == 429 and _retries:
             payload = json.load(error)
             time.sleep(float(payload.get("retry_after", 1)) + 0.1)
-            return call(method, path, params, body, _retries - 1)
+            return call(method, path, params, body, _retries - 1, data, content_type, raise_on)
         detail = error.read().decode("utf-8", "replace")
+        if error.code in raise_on:
+            raise HTTPFailure(error.code, detail[:300])
         sys.exit("HTTP %d on %s %s: %s" % (error.code, method, path, detail[:300]))
 
 
@@ -151,8 +167,14 @@ def resolve_guild(value):
     sys.exit("no server named " + value)
 
 
+LINK = re.compile(r"discord(?:app)?\.com/channels/\d+/(\d+)(?:/(\d+))?")
+
+
 def resolve_channel(value):
     value = aliases().get(value, value)
+    link = LINK.search(value)
+    if link:
+        value = link.group(2) or link.group(1)
     if is_id(value):
         return get("/channels/%s" % value)
     wanted = value.lstrip("#").lower()
@@ -435,6 +457,292 @@ def forum_threads(forum, archived_pages=1):
 
 
 # ---------------------------------------------------------------
+# Weaving: merge, redirect and move forum posts. Messages are replayed
+# through a webhook so they keep the original author's name and avatar.
+# ---------------------------------------------------------------
+WEBHOOK_NAME = "Thread Weaver"
+REPLAY_PAUSE = 0.8
+FILE_LIMIT = 8 * 1024 * 1024
+MESSAGE_LIMIT = 2000
+MENTION = re.compile(r"<@!?(\d+)>")
+NO_MENTIONS = {"parse": []}
+COLOR_MERGE, COLOR_REDIRECT, COLOR_MOVE, COLOR_STAMP = 0x3498DB, 0xE67E22, 0x2ECC71, 0x979C9F
+
+
+def all_messages(channel_id):
+    messages, after = [], "0"
+    while True:
+        page = get("/channels/%s/messages" % channel_id, {"limit": PAGE, "after": after})
+        if not page:
+            break
+        page.sort(key=lambda m: int(m["id"]))
+        messages.extend(page)
+        after = page[-1]["id"]
+        if len(page) < PAGE:
+            break
+    return messages
+
+
+def webhook_for(forum):
+    for hook in get("/channels/%s/webhooks" % forum["id"]):
+        if hook.get("name") == WEBHOOK_NAME and hook.get("token"):
+            return hook
+    return call("POST", "/channels/%s/webhooks" % forum["id"], body={"name": WEBHOOK_NAME})
+
+
+def multipart(payload, files):
+    boundary = "----cp-discord-%d" % int(time.time() * 1000)
+    parts = []
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
+                  "Content-Type: application/json\r\n\r\n" % boundary).encode() + json.dumps(payload).encode() + b"\r\n")
+    for index, (name, data) in enumerate(files):
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"files[%d]\"; filename=\"%s\"\r\n"
+                      "Content-Type: application/octet-stream\r\n\r\n" % (boundary, index, name.replace('"', ''))).encode()
+                     + data + b"\r\n")
+    parts.append(("--%s--\r\n" % boundary).encode())
+    return b"".join(parts), "multipart/form-data; boundary=" + boundary
+
+
+def execute_webhook(hook, thread_id, payload, files=()):
+    path = "/webhooks/%s/%s" % (hook["id"], hook["token"])
+    params = {"thread_id": thread_id, "wait": "true"}
+    if files:
+        data, content_type = multipart(payload, files)
+        return call("POST", path, params, data=data, content_type=content_type, raise_on=(413, 400))
+    return call("POST", path, params, body=payload)
+
+
+def download(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "DiscordBot (" + UNIT + ", 1.0)"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+class Names:
+    def __init__(self, guild_id):
+        self.guild_id = guild_id
+        self.cache = {}
+
+    def of(self, user):
+        if user["id"] not in self.cache:
+            nick = None
+            try:
+                member = call("GET", "/guilds/%s/members/%s" % (self.guild_id, user["id"]), raise_on=(404, 403))
+                nick = member.get("nick")
+            except HTTPFailure:
+                pass
+            self.cache[user["id"]] = nick or user.get("global_name") or user.get("username", "?")
+        return self.cache[user["id"]]
+
+
+def avatar_of(user):
+    if user.get("avatar"):
+        return "https://cdn.discordapp.com/avatars/%s/%s.png" % (user["id"], user["avatar"])
+    return None
+
+
+def split_message(text, limit=MESSAGE_LIMIT):
+    chunks = []
+    while len(text) > limit:
+        cut = text.rfind("\n", 0, limit)
+        if cut <= 0:
+            cut = limit
+        chunks.append(text[:cut])
+        text = text[cut:].lstrip("\n")
+    chunks.append(text)
+    return chunks
+
+
+def attachment_links(message):
+    return " ".join("[%s](%s)" % (a.get("filename", "file"), a.get("url", "")) for a in message.get("attachments", []))
+
+
+def replay_message(hook, thread_id, message, names):
+    content = message.get("content") or ""
+    files, fallback, total = [], [], 0
+    for attachment in message.get("attachments", []):
+        size = attachment.get("size", 0)
+        try:
+            if total + size > FILE_LIMIT:
+                raise ValueError("over the upload limit")
+            files.append((attachment.get("filename", "file"), download(attachment["url"])))
+            total += size
+        except (ValueError, urllib.error.URLError, OSError):
+            fallback.append("[%s](%s)" % (attachment.get("filename", "file"), attachment.get("url", "")))
+    if fallback:
+        content += ("\n" if content else "") + "\n".join(fallback)
+    embeds = [e for e in message.get("embeds", []) if e.get("type", "rich") == "rich"]
+    posted = moment_of(message)
+    if datetime.datetime.now(datetime.timezone.utc) - posted > datetime.timedelta(days=1):
+        embeds.append({"description": "Originally posted <t:%d:f>" % int(posted.timestamp()), "color": COLOR_STAMP})
+    base = {
+        "username": names.of(message["author"]),
+        "avatar_url": avatar_of(message["author"]),
+        "allowed_mentions": NO_MENTIONS,
+    }
+    chunks = split_message(content) if content else [""]
+    for index, chunk in enumerate(chunks):
+        last = index == len(chunks) - 1
+        payload = dict(base, content=chunk, embeds=embeds[:10] if last else [])
+        if last and files:
+            try:
+                execute_webhook(hook, thread_id, payload, files)
+            except HTTPFailure:
+                payload["content"] = (chunk + "\n" + attachment_links(message)).strip()
+                execute_webhook(hook, thread_id, payload)
+        else:
+            execute_webhook(hook, thread_id, payload)
+        time.sleep(REPLAY_PAUSE)
+
+
+def participants(messages):
+    ids = {}
+    for message in messages:
+        if not message.get("author", {}).get("bot"):
+            ids.setdefault(message["author"]["id"], None)
+        for uid in MENTION.findall(message.get("content") or ""):
+            ids.setdefault(uid, None)
+    return list(ids)
+
+
+def new_participants(source_messages, target_messages):
+    present = set(participants(target_messages))
+    present.update(m["author"]["id"] for m in target_messages)
+    return [uid for uid in participants(source_messages) if uid not in present]
+
+
+def mention_line(ids):
+    return " ".join("<@%s>" % uid for uid in ids)
+
+
+def post_header(thread_id, text, color, ids):
+    call("POST", "/channels/%s/messages" % thread_id, body={
+        "content": mention_line(ids) or "",
+        "embeds": [{"description": text, "color": color}],
+        "allowed_mentions": {"users": ids[:100]},
+    })
+
+
+def lock_thread(thread):
+    call("PATCH", "/channels/%s" % thread["id"], body={"archived": False, "locked": True})
+
+
+def delete_thread(thread):
+    try:
+        call("DELETE", "/channels/%s" % thread["id"], raise_on=(403,))
+        return True
+    except HTTPFailure:
+        print("could not delete %s, remove it by hand" % thread_link(thread))
+        return False
+
+
+def forum_post(value):
+    thread = resolve_channel(value)
+    forum = forum_of(thread)
+    if forum.get("type") not in FORUM_TYPES:
+        sys.exit("%s is not a forum post" % thread.get("name", thread["id"]))
+    return thread, forum
+
+
+def note_issue(repo, source, target, verb):
+    try:
+        issue = find_issue(repo, source["id"])
+    except SystemExit:
+        return
+    if issue:
+        gh("issue", "comment", "-R", repo, str(issue["number"]), "--body",
+           "Discord thread %s %s %s." % (thread_link(source), verb, thread_link(target)))
+        print("noted on #%s" % issue["number"])
+
+
+def merge_threads(target, source, repo, dry):
+    if target["id"] == source["id"]:
+        sys.exit("cannot merge a post into itself")
+    forum = forum_of(target)
+    messages = all_messages(source["id"])
+    if not messages:
+        sys.exit("source post has no messages")
+    with_files = sum(1 for m in messages if m.get("attachments"))
+    if dry:
+        print("would merge %d message(s), %d with attachments, from %s into %s and delete the source"
+              % (len(messages), with_files, source["name"], target["name"]))
+        return
+    lock_thread(source)
+    hook = webhook_for(forum)
+    names = Names(forum["guild_id"])
+    ids = new_participants(messages, all_messages(target["id"]))
+    post_header(target["id"], "**Merged from: %s**" % source["name"], COLOR_MERGE, ids)
+    time.sleep(REPLAY_PAUSE)
+    for index, message in enumerate(messages, 1):
+        replay_message(hook, target["id"], message, names)
+        if index % 10 == 0:
+            print("  %d/%d" % (index, len(messages)))
+    note_issue(repo, source, target, "merged into")
+    delete_thread(source)
+    print("merged %d message(s) from %s into %s" % (len(messages), source["name"], target["name"]))
+
+
+def redirect_thread(target, source, repo, dry):
+    if target["id"] == source["id"]:
+        sys.exit("cannot redirect a post into itself")
+    ids = new_participants(all_messages(source["id"]), all_messages(target["id"]))
+    if dry:
+        print("would tag %d user(s) from %s into %s and delete the source" % (len(ids), source["name"], target["name"]))
+        return
+    post_header(target["id"], "**Redirected from: %s**\nA duplicate post was closed and its participants have been tagged here."
+                % source["name"], COLOR_REDIRECT, ids)
+    note_issue(repo, source, target, "redirected to")
+    delete_thread(source)
+    print("redirected %s into %s" % (source["name"], target["name"]))
+
+
+def move_thread(source, destination, tag_name, repo, dry):
+    if destination.get("type") not in FORUM_TYPES:
+        sys.exit("%s is not a forum" % destination.get("name", destination["id"]))
+    if source.get("parent_id") == destination["id"]:
+        sys.exit("the post is already in that forum")
+    source_forum = forum_of(source)
+    available = {t["name"].lower(): t["id"] for t in destination.get("available_tags", [])}
+    tags = []
+    if tag_name:
+        if tag_name.lower() not in available:
+            sys.exit("forum #%s has no tag %s" % (destination["name"], tag_name))
+        tags.append(available[tag_name.lower()])
+    source_tags = {t["id"]: t["name"].lower() for t in source_forum.get("available_tags", [])}
+    for tag_id in source.get("applied_tags", []):
+        name = source_tags.get(tag_id)
+        if name in available and available[name] not in tags:
+            tags.append(available[name])
+    messages = all_messages(source["id"])
+    if not messages:
+        sys.exit("source post has no messages")
+    if dry:
+        print("would move %d message(s) from %s to #%s with tags %s and delete the source"
+              % (len(messages), source["name"], destination["name"], tags[:5]))
+        return
+    lock_thread(source)
+    hook = webhook_for(destination)
+    names = Names(destination["guild_id"])
+    ids = participants(messages)
+    created = call("POST", "/channels/%s/threads" % destination["id"], body={
+        "name": source["name"],
+        "applied_tags": tags[:5],
+        "message": {
+            "content": mention_line(ids) or "​",
+            "embeds": [{"description": "**Moved from: #%s**" % source_forum["name"], "color": COLOR_MOVE}],
+            "allowed_mentions": {"users": ids[:100]},
+        },
+    })
+    for index, message in enumerate(messages, 1):
+        replay_message(hook, created["id"], message, names)
+        if index % 10 == 0:
+            print("  %d/%d" % (index, len(messages)))
+    note_issue(repo, source, created, "moved to")
+    delete_thread(source)
+    print("moved %s to #%s as %s" % (source["name"], destination["name"], thread_link(created)))
+
+
+# ---------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------
 def cmd_guilds(_):
@@ -539,6 +847,23 @@ def cmd_resolve(args):
     resolve_thread(thread, forum, repo_name(args.repo), args.issue, args.dry, args.comment)
 
 
+def cmd_merge(args):
+    target, _ = forum_post(args.target)
+    source, _ = forum_post(args.source)
+    merge_threads(target, source, repo_name(args.repo), args.dry)
+
+
+def cmd_redirect(args):
+    target, _ = forum_post(args.target)
+    source, _ = forum_post(args.source)
+    redirect_thread(target, source, repo_name(args.repo), args.dry)
+
+
+def cmd_move(args):
+    source, _ = forum_post(args.post)
+    move_thread(source, resolve_channel(args.forum), args.tag, repo_name(args.repo), args.dry)
+
+
 def cmd_sync(args):
     forum = resolve_channel(args.forum)
     repo = repo_name(args.repo)
@@ -611,6 +936,28 @@ def main():
     p.add_argument("--repo")
     p.add_argument("--dry", action="store_true")
     p.set_defaults(func=cmd_resolve)
+
+    p = sub.add_parser("merge")
+    p.add_argument("target", help="post that stays")
+    p.add_argument("source", help="post whose messages are replayed, then deleted")
+    p.add_argument("--repo")
+    p.add_argument("--dry", action="store_true")
+    p.set_defaults(func=cmd_merge)
+
+    p = sub.add_parser("redirect")
+    p.add_argument("target", help="post to tag the users into")
+    p.add_argument("source", help="duplicate post, deleted without replay")
+    p.add_argument("--repo")
+    p.add_argument("--dry", action="store_true")
+    p.set_defaults(func=cmd_redirect)
+
+    p = sub.add_parser("move")
+    p.add_argument("post")
+    p.add_argument("forum", help="destination forum")
+    p.add_argument("--tag", help="tag to apply in the destination")
+    p.add_argument("--repo")
+    p.add_argument("--dry", action="store_true")
+    p.set_defaults(func=cmd_move)
 
     p = sub.add_parser("sync")
     p.add_argument("--forum", required=True)
