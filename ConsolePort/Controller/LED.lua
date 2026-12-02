@@ -79,9 +79,13 @@ LED[Modes.Custom] = function()
 	SetLedColor(CPAPI.CreateColorFromHexString(db('LEDColor')))
 end;
 
-LED[Modes.Off] = function()
+LED[Modes.Off] = function(self)
 	-- Black will result in the LED being turned off.
-	SetLedColor(BLACK)
+	self:RegisterEvent('PLAYER_ENTERING_WORLD')
+	function self:PLAYER_ENTERING_WORLD()
+		SetLedColor(BLACK)
+	end
+	self:PLAYER_ENTERING_WORLD()
 end;
 
 ---------------------------------------------------------------
