@@ -113,9 +113,11 @@ local RawProbe; do
 		return #out > 0 and table.concat(out, ', ') or NONE;
 	end
 
+	local frame;
+
 	function RawProbe()
-		if not RawProbe.frame then
-			local frame = CreateFrame('Frame', '$parentRawProbe', ConsolePort)
+		if not frame then
+			frame = CreateFrame('Frame', '$parentRawProbe', ConsolePort)
 			frame:SetPropagateKeyboardInput(true)
 			frame:SetScript('OnGamePadButtonDown', function(_, button)
 				for _, device in ipairs(db.Gamepad:GetConnectedDevices()) do
@@ -123,9 +125,7 @@ local RawProbe; do
 						device.id, device.state.name, RawIndices(device.state.rawButtons))
 				end
 			end)
-			RawProbe.frame = frame;
 		end
-		local frame = RawProbe.frame;
 		frame:Show()
 		frame:EnableGamePadButton(true)
 		CPAPI.Log('Press buttons on your gamepad. Raw indices are printed for %d seconds.', PROBE_DURATION)
