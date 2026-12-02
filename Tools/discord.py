@@ -512,8 +512,12 @@ def cmd_post(args):
 def cmd_tag(args):
     thread = resolve_channel(args.thread)
     forum = forum_of(thread)
-    tags = list(dict.fromkeys(thread.get("applied_tags", []) + tag_ids(forum, args.tags)))[:5]
-    call("PATCH", "/channels/%s" % thread["id"], body={"applied_tags": tags})
+    current = [] if args.replace else thread.get("applied_tags", [])
+    tags = list(dict.fromkeys(current + tag_ids(forum, args.tags)))[:5]
+    archived = thread.get("thread_metadata", {}).get("archived", False)
+    call("PATCH", "/channels/%s" % thread["id"], body={"applied_tags": tags, "archived": False})
+    if archived:
+        call("PATCH", "/channels/%s" % thread["id"], body={"archived": True})
     print("tagged %s: %s" % (thread["name"], ", ".join(args.tags)))
 
 
@@ -586,6 +590,7 @@ def main():
     p = sub.add_parser("tag")
     p.add_argument("thread")
     p.add_argument("tags", nargs="+")
+    p.add_argument("--replace", action="store_true", help="set exactly these tags")
     p.set_defaults(func=cmd_tag)
 
     p = sub.add_parser("archive")
