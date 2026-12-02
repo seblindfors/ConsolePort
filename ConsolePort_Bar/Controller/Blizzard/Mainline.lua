@@ -36,6 +36,13 @@ function env.UIHandler:HideBagsBar()
 	end
 end
 
+function env.UIHandler:HideMicroMenuArt()
+	if not MicroMenu then return end;
+	for _, art in ipairs({ MicroMenu.BorderArt, MicroMenu.BackgroundArt }) do
+		art:Hide()
+	end
+end
+
 local function NPE_LoadUI()
 	if not (Tutorials and Tutorials.AddSpellToActionBar) then return end
 
@@ -78,9 +85,9 @@ function env.UIHandler:HideBlizzard()
 	---------------------------------------------------------------
 	-- HUD frames
 	for frame, clearEvents in pairs({
-		BagsBar                  = CPAPI.IsCamelotVersion;
+	--	BagsBar                  = true;
 	--	MicroButtonAndBagsBar    = false;
-		MicroMenu                = CPAPI.IsCamelotVersion;
+	--	MicroMenu                = true;
 	--	MultiCastActionBarFrame  = false;
 		PetActionBar             = true;
 		PossessActionBar         = true;
