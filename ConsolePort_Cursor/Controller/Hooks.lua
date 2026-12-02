@@ -113,6 +113,10 @@ do  local IsWidget, GetID, GetParent, GetScript =
 		return GetScript(node, 'OnEnter') == ContainerFramePortraitButton_OnEnter and GetID(node) ~= 0;
 	end
 
+	function Hooks:IsContainerSlot(node)
+		return IsWidget(node) and TryIdentifyContainerSlot(node) or false;
+	end
+
 	function Hooks:GetItemLocationFromNode(node)
 		return IsWidget(node) and TryIdentifyContainerSlot(node) and
 			(CPAPI.IsModernVersion and ItemLocation:CreateFromBagAndSlot(node:GetBagID(), node:GetID()) or
