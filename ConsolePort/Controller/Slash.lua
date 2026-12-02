@@ -102,6 +102,41 @@ function ClearPadBindings()
 	CPAPI.SaveBindings()
 end
 
+local RawProbe; do
+	local PROBE_DURATION = 10;
+
+	local function RawIndices(list)
+		local out = {};
+		for i, down in ipairs(list) do
+			if down then out[#out + 1] = tostring(i - 1) end;
+		end
+		return #out > 0 and table.concat(out, ', ') or NONE;
+	end
+
+	function RawProbe()
+		if not RawProbe.frame then
+			local frame = CreateFrame('Frame', '$parentRawProbe', ConsolePort)
+			frame:SetPropagateKeyboardInput(true)
+			frame:SetScript('OnGamePadButtonDown', function(_, button)
+				for _, device in ipairs(db.Gamepad:GetConnectedDevices()) do
+					CPAPI.Log('%s: device %d |cFF00FFFF%s|r raw buttons %s', button,
+						device.id, device.state.name, RawIndices(device.state.rawButtons))
+				end
+			end)
+			RawProbe.frame = frame;
+		end
+		local frame = RawProbe.frame;
+		frame:Show()
+		frame:EnableGamePadButton(true)
+		CPAPI.Log('Press buttons on your gamepad. Raw indices are printed for %d seconds.', PROBE_DURATION)
+		C_Timer.After(PROBE_DURATION, function()
+			frame:EnableGamePadButton(false)
+			frame:Hide()
+			CPAPI.Log('Raw button probe ended.')
+		end)
+	end
+end
+
 ---------------------------------------------------------------
 -- Slash functions
 ---------------------------------------------------------------
@@ -170,6 +205,10 @@ SLASH_FUNCTIONS = {
 			end
 			-- TODO: show axis readings and state when device ID is provided
 		end;
+	};
+	rawbuttons = {
+		desc  = 'Print the raw button indices on every connected device as you press buttons, for ten seconds.';
+		RawProbe;
 	};
 	applyconfig = {
 		desc = 'Re-apply config for the active device.';
