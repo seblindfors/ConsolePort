@@ -557,20 +557,31 @@ def attachment_links(message):
     return " ".join("[%s](%s)" % (a.get("filename", "file"), a.get("url", "")) for a in message.get("attachments", []))
 
 
-def replay_message(hook, thread_id, message, names):
-    content = message.get("content") or ""
-    files, fallback, total = [], [], 0
-    for attachment in message.get("attachments", []):
-        size = attachment.get("size", 0)
-        try:
+def prefetch(messages):
+    """Download every attachment before anything is written, so a failed
+    download aborts the operation while the source still exists."""
+    fetched = {}
+    for message in messages:
+        files, total = [], 0
+        for attachment in message.get("attachments", []):
+            name, size = attachment.get("filename", "file"), attachment.get("size", 0)
             if total + size > FILE_LIMIT:
-                raise ValueError("over the upload limit")
-            files.append((attachment.get("filename", "file"), download(attachment["url"])))
+                sys.exit("attachments of message %s exceed %d bytes, merge by hand" % (message["id"], FILE_LIMIT))
+            for attempt in (1, 2):
+                try:
+                    files.append((name, download(attachment["url"])))
+                    break
+                except (urllib.error.URLError, OSError) as error:
+                    if attempt == 2:
+                        sys.exit("could not download %s from message %s: %s" % (name, message["id"], error))
+                    time.sleep(2)
             total += size
-        except (ValueError, urllib.error.URLError, OSError):
-            fallback.append("[%s](%s)" % (attachment.get("filename", "file"), attachment.get("url", "")))
-    if fallback:
-        content += ("\n" if content else "") + "\n".join(fallback)
+        fetched[message["id"]] = files
+    return fetched
+
+
+def replay_message(hook, thread_id, message, names, files):
+    content = message.get("content") or ""
     embeds = [e for e in message.get("embeds", []) if e.get("type", "rich") == "rich"]
     posted = moment_of(message)
     if datetime.datetime.now(datetime.timezone.utc) - posted > datetime.timedelta(days=1):
@@ -663,6 +674,7 @@ def merge_threads(target, source, repo, dry):
     if not messages:
         sys.exit("source post has no messages")
     with_files = sum(1 for m in messages if m.get("attachments"))
+    files = prefetch(messages)
     if dry:
         print("would merge %d message(s), %d with attachments, from %s into %s and delete the source"
               % (len(messages), with_files, source["name"], target["name"]))
@@ -674,7 +686,7 @@ def merge_threads(target, source, repo, dry):
     post_header(target["id"], "**Merged from: %s**" % source["name"], COLOR_MERGE, ids)
     time.sleep(REPLAY_PAUSE)
     for index, message in enumerate(messages, 1):
-        replay_message(hook, target["id"], message, names)
+        replay_message(hook, target["id"], message, names, files[message["id"]])
         if index % 10 == 0:
             print("  %d/%d" % (index, len(messages)))
     note_issue(repo, source, target, "merged into")
@@ -716,6 +728,7 @@ def move_thread(source, destination, tag_name, repo, dry):
     messages = all_messages(source["id"])
     if not messages:
         sys.exit("source post has no messages")
+    files = prefetch(messages)
     if dry:
         print("would move %d message(s) from %s to #%s with tags %s and delete the source"
               % (len(messages), source["name"], destination["name"], tags[:5]))
@@ -734,7 +747,7 @@ def move_thread(source, destination, tag_name, repo, dry):
         },
     })
     for index, message in enumerate(messages, 1):
-        replay_message(hook, created["id"], message, names)
+        replay_message(hook, created["id"], message, names, files[message["id"]])
         if index % 10 == 0:
             print("  %d/%d" % (index, len(messages)))
     note_issue(repo, source, created, "moved to")
