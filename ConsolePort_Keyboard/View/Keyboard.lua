@@ -1,10 +1,47 @@
-local Keyboard, env, db = CPAPI.EventHandler(ConsolePortKeyboard, {'PLAYER_LOGOUT'}), CPAPI.GetEnv(...);
+local Keyboard, env, db, _, L = CPAPI.EventHandler(ConsolePortKeyboard, {
+	'PLAYER_LOGOUT';
+	'ADDON_ACTION_BLOCKED';
+	'ADDON_ACTION_FORBIDDEN';
+}), CPAPI.GetEnv(...);
 Mixin(Keyboard, CPPropagationMixin, db.Radial.CalcMixin)
 
 local function SetCursorControl(enabled)
 	SetGamePadFreeLook(not enabled)
 	SetGamePadCursorControl(enabled)
 	SetCursor(enabled and 'Interface/Cursor/UI-Cursor-SizeLeft.crosshair' or nil)
+end
+
+---------------------------------------------------------------
+-- Chat under messaging lockdown
+---------------------------------------------------------------
+-- The chat edit box sends through a protected call that addon code
+-- cannot make. A macro button the engine clicks through a binding can,
+-- so the Enter button is claimed on the proxy while a locked chat box
+-- has focus and the press propagates past the keyboard.
+local ChatProxy = CreateFrame('Button', '$parentChatProxy', Keyboard, 'InsecureActionButtonTemplate')
+ChatProxy:RegisterForClicks('AnyDown', 'AnyUp')
+ChatProxy:SetAttribute(CPAPI.ActionTypePress, 'macro')
+ChatProxy:SetAttribute(CPAPI.ActionUseOnKeyDown, true)
+
+Keyboard.IsChatLocked = nop;
+if ( C_ChatInfo.InChatMessagingLockdown and ChatFrameUtil and ChatFrameUtil.GetActiveWindow ) then
+	function Keyboard:IsChatLocked(focus)
+		return C_ChatInfo.InChatMessagingLockdown()
+			and focus == ChatFrameUtil.GetActiveWindow();
+	end
+end
+
+local function GetChatMacro(focus, text)
+	if ( text == '' ) then return end;
+	if ( text:sub(1, 1) == '/' ) then return text end;
+	local chatType = focus:GetAttribute('chatType');
+	if ( chatType == 'WHISPER' or chatType == 'BN_WHISPER' ) then
+		return ('%s %s %s'):format(SLASH_SMART_WHISPER1, focus:GetTellTarget(), text);
+	elseif ( chatType == 'CHANNEL' ) then
+		return ('/%d %s'):format(focus:GetChannelTarget(), text);
+	end
+	local slash = _G['SLASH_'..tostring(chatType)..'1'];
+	return slash and ('%s %s'):format(slash, text);
 end
 
 ---------------------------------------------------------------
@@ -68,8 +105,7 @@ end
 function Keyboard:OnGamePadButtonDown(button)
 	local callback = self.commands[button];
 	if callback then
-		callback(self, button)
-		return self:SetPropagation(false)
+		return self:SetPropagation(callback(self, button) == true)
 	end
 	self:SetPropagation(true)
 end
@@ -78,6 +114,21 @@ function Keyboard:OnFocusChanged(frame)
 	self:SetShown(frame)
 	self.focusFrame = frame;
 	self:UpdateSpline()
+	self:UpdateChatClaim(frame)
+end
+
+function Keyboard:UpdateChatClaim(frame)
+	if ( frame and self:IsChatLocked(frame) ) then
+		local key = db('keyboardEnterButton');
+		if db.Layers:Claim(self, 'MODAL', key, 'click', ChatProxy, 'LeftButton') then
+			self.chatClaim = key;
+		end
+	elseif self.chatClaim then
+		ChatProxy:SetAttribute('macrotext', nil)
+		if db.Layers:Release(self, self.chatClaim) then
+			self.chatClaim = nil;
+		end
+	end
 end
 
 function Keyboard:SetState(state)
@@ -176,11 +227,23 @@ end
 
 function Keyboard:Enter(button)
 	if self:Stroke(button) then return end;
-	ExecuteFrameScript(self.focusFrame, 'OnEnterPressed')
+	local focus, text = self.focusFrame, self.focusFrame:GetText();
+	local macro = self.chatClaim and self:IsChatLocked(focus) and GetChatMacro(focus, text);
+	if macro then
+		ChatProxy:SetAttribute('macrotext', macro)
+		focus:SetText('')
+	end
+	self.blocked = nil;
+	ExecuteFrameScript(focus, 'OnEnterPressed')
+	if self.blocked then
+		focus:SetText(text)
+		return CPAPI.Log(L'The game blocked that input here. Your text was kept.')
+	end
 	if self.cachedFocusText then
 		env.DictHandler:Update(env.Dictionary, self.cachedFocusText)
 		self.cachedFocusText = nil;
 	end
+	return not not macro;
 end
 
 function Keyboard:Space(button)
@@ -449,6 +512,12 @@ db:RegisterCallbacks(Keyboard.OnVariableChanged, Keyboard,
 function Keyboard:PLAYER_LOGOUT()
 	env.DictHandler:Normalize(env.Dictionary)
 end
+
+function Keyboard:ADDON_ACTION_BLOCKED()
+	self.blocked = true;
+end
+
+Keyboard.ADDON_ACTION_FORBIDDEN = Keyboard.ADDON_ACTION_BLOCKED;
 
 ---------------------------------------------------------------
 -- Init
