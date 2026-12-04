@@ -45,6 +45,9 @@ local AliasMap = {
 		[P'_BarPresets'] = L'Action Bar Presets';
 		[P'_BarLoadout'] = L'Action Bar Loadout';
 		[P'_BarSetup']   = L'Action Bar Loadout (Deprecated)';
+		[P'_KeyboardLayout']     = L'Keyboard Radial Layout';
+		[P'_KeyboardGridLayout'] = L'Keyboard Grid Layout';
+		[P'_KeyboardMarkers']    = L'Keyboard Labels';
 		[P'_Talents']    = TALENTS;
 		[P'Bindings/(%u+%d?)/(.*)'] = function(button, mod)
 			return ConsolePort:GetFormattedButtonCombination(button, mod)
@@ -282,7 +285,18 @@ local Aggregators = {
 		return actions;
 	end;
 	ConsolePort_BarSetup = nop;
+	ConsolePort_KeyboardLayout     = function() return ConsolePort_KeyboardLayout end;
+	ConsolePort_KeyboardGridLayout = function() return ConsolePort_KeyboardGridLayout end;
+	ConsolePort_KeyboardMarkers    = function() return ConsolePort_KeyboardMarkers end;
 }
+
+local function ImportKeyboardData(key, data)
+	if not C_AddOns.IsAddOnLoaded('ConsolePort_Keyboard') then
+		C_AddOns.LoadAddOn('ConsolePort_Keyboard')
+	end
+	_G[key] = data;
+	return true;
+end
 
 local Evaluators = {
 	{'ConsolePortSettings', function(settings)
@@ -363,6 +377,9 @@ local Evaluators = {
 		ConsolePort_BarLayout = nil;
 		return true;
 	end}; ---@deprecated
+	{'ConsolePort_KeyboardLayout',     GenerateClosure(ImportKeyboardData, 'ConsolePort_KeyboardLayout')};
+	{'ConsolePort_KeyboardGridLayout', GenerateClosure(ImportKeyboardData, 'ConsolePort_KeyboardGridLayout')};
+	{'ConsolePort_KeyboardMarkers',    GenerateClosure(ImportKeyboardData, 'ConsolePort_KeyboardMarkers')};
 }
 
 ---------------------------------------------------------------

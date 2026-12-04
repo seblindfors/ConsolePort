@@ -93,6 +93,7 @@ end
 
 function Widget:OnLeave()
 	self.isTooltipOwned = nil;
+	self:ReleaseTooltipQRCode()
 	if self.extraTooltip then
 		self.extraTooltip:Hide()
 		self.extraTooltip = nil;
@@ -119,6 +120,7 @@ function Widget:OnShow()
 end
 
 function Widget:OnHide()
+	self:ReleaseTooltipQRCode()
 	if self.closures then
 		for button, closure in pairs(self.closures) do
 			self.owner:FreeButton(button, closure)
@@ -181,13 +183,47 @@ end
 --   self.leftClickHint           : Custom left click hint text.
 --   self.rightClickHint          : Custom right click hint text.
 --   self.tooltipImage            : If set, shows an image in a secondary tooltip.
+--   self.metaData.link           : If set, draws a QR code for the URL under the text.
 --   self.tooltipAnchor           : Custom anchor for tooltip.
 --   self.disableTooltipInit      : If set, omits default tooltip handling.
 --   self.disableTooltipHints     : If true, disables automatic hint generation.
 --   self.useDefaultTooltipAnchor : If true, uses default anchor for tooltip.
 ---------------------------------------------------------------
+local QR_CODE_SIZE, QR_CODE_PAD = 100, 10;
+local QRTooltip;
+
+function env:ShowTooltipQRCode(tooltip, url, size)
+	size = size or QR_CODE_SIZE;
+	if not QRTooltip then
+		QRTooltip = CreateFrame('Frame', nil, UIParent, 'TooltipBackdropTemplate')
+		QRTooltip:SetFrameStrata('TOOLTIP')
+	end
+	local code = LibStub('LibWoWQRCode')(url, size, QRTooltip)
+	local modules = math.floor(math.sqrt(code:GetNumRegions() - 1) + 0.5);
+	local module  = select(2, code:GetRegions()):GetWidth();
+	local drawn   = math.max(size, modules * module);
+	QRTooltip:SetSize(drawn + QR_CODE_PAD * 2, drawn + QR_CODE_PAD * 2)
+	QRTooltip:SetFrameLevel(tooltip:GetFrameLevel() + 1)
+	QRTooltip:ClearAllPoints()
+	QRTooltip:SetPoint('TOPLEFT', tooltip, 'TOPRIGHT', 2, 0)
+	QRTooltip:Show()
+	code:ClearAllPoints()
+	code:SetPoint('TOPLEFT', QR_CODE_PAD, -QR_CODE_PAD)
+	tooltip:AddLine(url, 0.5, 0.5, 0.5)
+	return code;
+end
+
+function Widget:ReleaseTooltipQRCode()
+	local code = self.tooltipQRCode;
+	if code then
+		QRTooltip:Hide()
+		self.tooltipQRCode = code:Release();
+	end
+end
+
 function Widget:UpdateTooltip(text, note, hints, dbls)
 	if not self.isTooltipOwned then return end;
+	self:ReleaseTooltipQRCode()
 	text = text or self.tooltipText;
 	note = note or self.tooltipNote;
 	dbls = dbls or self.tooltipDoubles;
@@ -227,6 +263,11 @@ function Widget:UpdateTooltip(text, note, hints, dbls)
 			for _, line in ipairs(hints) do
 				GameTooltip:AddLine(line)
 			end
+		end
+		local link = self.metaData and self.metaData.link;
+		if link then
+			GameTooltip:AddLine('\n')
+			self.tooltipQRCode = env:ShowTooltipQRCode(GameTooltip, link)
 		end
 		GameTooltip:Show()
 	end

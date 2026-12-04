@@ -2,6 +2,7 @@ local Suggester, _, env = ConsolePortKeyboard.WordSuggester, ...;
 local widgetPool, suggestions = CreateFramePool('Frame', Suggester, 'CPKeyboardWordButton'), {};
 ---------------------------------------------------------------
 local MAX_DISPLAY_ENTRIES, WIDGET_HEIGHT, HINT_HEIGHT = 8, 20, 16;
+local LIST_WIDTH, LIST_MAX_WIDTH, LIST_PAD, ROW_PAD = 150, 280, 16, 24;
 local L, db = env.L, env.db;
 ---------------------------------------------------------------
 -- Auto correct handling
@@ -33,13 +34,111 @@ local function OnSuggestionsUpdatedCallback(result, iterator)
 		prev = widget;
 	end
 
+	self:SetListWidth(self.chooser ~= nil)
 	self:OnSuggestionsChanged()
 end
 
 function Suggester:OnWordChanged(word, focus)
+	self.lastWord, self.lastFocus = word, focus;
+	if self.chooser then return end;
 	widgetPool:ReleaseAll()
 	env:GetAutoCorrectSuggestions(word, OnSuggestionsUpdatedCallback, MAX_DISPLAY_ENTRIES)
 	self.Mime:SetFocus(focus)
+end
+
+---------------------------------------------------------------
+-- Option chooser for custom keys
+---------------------------------------------------------------
+local function OptionIterator(options)
+	local i = 0;
+	return function()
+		i = i + 1;
+		return options[i];
+	end
+end
+
+local function GetOptionLabel(option)
+	return (option:gsub('|H.-|h%[(.-)%]|h', '%1'));
+end
+
+function Suggester:SetOptions(options, callback, name)
+	self.chooser = { options = options, callback = callback, offset = 0 };
+	self.Mime:Hide()
+	self.Title:SetText(name)
+	self.Title:Show()
+	self:RenderOptions(1)
+end
+
+function Suggester:RenderOptions(index)
+	local chooser, page = self.chooser, {};
+	for i = 1, MAX_DISPLAY_ENTRIES do
+		local option = chooser.options[chooser.offset + i];
+		page[i] = option and GetOptionLabel(option);
+	end
+	widgetPool:ReleaseAll()
+	OnSuggestionsUpdatedCallback(page, OptionIterator)
+	self:SetIndex(index)
+end
+
+function Suggester:SetListWidth(chooser)
+	local width = LIST_WIDTH;
+	if chooser then
+		for _, widget in ipairs(suggestions) do
+			width = math.max(width, widget.Text:GetStringWidth() + ( LIST_PAD + ROW_PAD ) * 2);
+		end
+		width = math.min(width, LIST_MAX_WIDTH);
+	end
+	self:SetWidth(width)
+	for _, widget in ipairs(suggestions) do
+		widget:SetWidth(width - LIST_PAD * 2)
+		widget.Text:ClearAllPoints()
+		widget.Text:SetPoint('TOPLEFT', chooser and ROW_PAD or 0, 0)
+		widget.Text:SetPoint('BOTTOMRIGHT', chooser and -ROW_PAD or 0, 0)
+		widget.Text:SetJustifyH(chooser and 'LEFT' or 'CENTER')
+		widget.Text:SetWordWrap(false)
+	end
+end
+
+function Suggester:ScrollOptions(delta)
+	local chooser, index = self.chooser, self.curIndex + delta;
+	local shown, total = self.maxIndex, #chooser.options;
+	if ( index > shown ) then
+		if ( chooser.offset + shown < total ) then
+			chooser.offset = chooser.offset + 1;
+			return self:RenderOptions(shown)
+		end
+		chooser.offset = 0;
+		return self:RenderOptions(1)
+	elseif ( index < 1 ) then
+		if ( chooser.offset > 0 ) then
+			chooser.offset = chooser.offset - 1;
+			return self:RenderOptions(1)
+		end
+		chooser.offset = math.max(0, total - shown);
+		return self:RenderOptions(shown)
+	end
+	self:SetIndex(index)
+end
+
+function Suggester:ClearOptions()
+	if not self.chooser then return false end;
+	self.chooser = nil;
+	self.Title:Hide()
+	self.Mime:Show()
+	self:UpdateHints()
+	self:OnWordChanged(self.lastWord, self.lastFocus)
+	return true;
+end
+
+function Suggester:PickOption()
+	local chooser = self.chooser;
+	if not chooser then return false end;
+	local option = chooser.options[chooser.offset + (self.curIndex or 1)];
+	self:ClearOptions()
+	if option then
+		chooser.callback(option)
+	end
+	return true;
 end
 
 function Suggester:OnSuggestionsChanged()
@@ -48,6 +147,9 @@ function Suggester:OnSuggestionsChanged()
 end
 
 function Suggester:SetDelta(delta)
+	if self.chooser then
+		return self:ScrollOptions(delta)
+	end
 	if self.curIndex and self.maxIndex then
 		local newIndex = self.curIndex + delta;
 		if newIndex < 1 then return self:SetIndex(self.maxIndex) end;
@@ -66,6 +168,9 @@ function Suggester:SetIndex(index)
 		widget.Hilite:Show()
 		self.selectedWord = widget.Text:GetText()
 	end
+	if self.chooser then
+		self:UpdateHints()
+	end
 end
 
 function Suggester:GetSuggestion()
@@ -78,9 +183,13 @@ function Suggester:UpdateHints()
 	local function slug(varID)
 		return device:GetHotkeyStringForButton(db(varID)) or '';
 	end
-	self.Hints:SetText(('%s%s %s   %s %s'):format(
+	local chooser, page = self.chooser, '';
+	if ( chooser and #chooser.options > MAX_DISPLAY_ENTRIES ) then
+		page = ('   %d/%d'):format(chooser.offset + ( self.curIndex or 1 ), #chooser.options);
+	end
+	self.Hints:SetText(('%s%s %s   %s %s%s'):format(
 		slug('keyboardPrevWordButton'), slug('keyboardNextWordButton'), L'Choose',
-		slug('keyboardAutoCorrButton'), L'Insert'))
+		slug('keyboardAutoCorrButton'), L'Insert', page))
 end
 
 db:RegisterCallback('OnIconsChanged', Suggester.UpdateHints, Suggester)
@@ -88,6 +197,11 @@ db:RegisterCallback('OnIconsChanged', Suggester.UpdateHints, Suggester)
 function Suggester:OnUpdate()
 	self.Caret:Show()
 end
+
+Suggester.Title = Suggester:CreateFontString(nil, 'ARTWORK', 'GameFontNormal')
+Suggester.Title:SetPoint('TOPLEFT', Suggester.Mime, 'TOPLEFT')
+Suggester.Title:SetPoint('BOTTOMRIGHT', Suggester.Mime, 'BOTTOMRIGHT')
+Suggester.Title:Hide()
 
 ---------------------------------------------------------------
 local Mime = Suggester.Mime;
