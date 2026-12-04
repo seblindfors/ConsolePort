@@ -3,6 +3,7 @@ local MOTION_SICKNESS_CHARACTER_CENTERED = MOTION_SICKNESS_CHARACTER_CENTERED or
 local MOTION_SICKNESS_REDUCE_CAMERA_MOTION = MOTION_SICKNESS_REDUCE_CAMERA_MOTION or 'Reduce Camera Motion';
 local SOFT_TARGET_DEVICE_OPTS = {[0] = OFF, [1] = 'Gamepad', [2] = 'KBM', [3] = ALWAYS};
 local SOFT_TARGET_ARC_ALLOWANCE = {[0] = 'Front', [1] = 'Cone', [2] = 'Around'};
+local GAMEPAD_BACKEND_OPTS = {[0] = DEFAULT, [1] = 'SDL', [2] = 'Paddle'};
 local HAS_CAMERA_INVERT = GetCVar('gamepadInvertPitch') ~= nil;
 
 -- Helpers
@@ -229,6 +230,13 @@ db:Register('Console', CPAPI.Proxy({
 			name = 'Use Hardware Mouse Cursor';
 			desc = 'Use the hardware cursor provided by the operating system.';
 			note = 'Disable if your mouse cursor is invisible.';
+		};
+		{	cvar = 'GamePadBackend';
+			type = Map(0, GAMEPAD_BACKEND_OPTS);
+			name = 'Gamepad Backend';
+			desc = 'Which input backend the game reads your gamepad through.';
+			note = 'Try another backend if buttons on your device are missing or merged, such as the halves of a touchpad. Reconnect the device or restart the game if the change does not take effect.';
+			advd = true;
 		};
 	};
 	--------------------------------------------------------------------------------------------------------
