@@ -44,6 +44,20 @@
 		</Layers>
 	</CheckButton>
 
+	<CheckButton name="CPKeyboardGridKey" virtual="true" registerForClicks="AnyUp">
+		<Size x="36" y="36"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background" inherits="CPKeyboardRounded" scale="0.5" setAllPoints="true">
+					<TextureSliceMargins left="32" right="32" top="32" bottom="32"/>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<FontString inherits="GameFontHighlightLarge" justifyH="CENTER" parentKey="Text" setAllPoints="true"/>
+			</Layer>
+		</Layers>
+	</CheckButton>
+
 	<Frame name="CPKeyboardWordButton" virtual="true">
 		<Size x="140" y="20"/>
 		<Layers>
@@ -214,6 +228,22 @@
 				<Anchors>
 					<Anchor point="CENTER"/>
 				</Anchors>
+			</Frame>
+			<Frame parentKey="Grid" frameLevel="1" hidden="true">
+				<Anchors>
+					<Anchor point="CENTER"/>
+				</Anchors>
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="Fill" inherits="CPKeyboardRounded" scale="0.5">
+							<TextureSliceMargins left="32" right="32" top="32" bottom="32"/>
+							<Anchors>
+								<Anchor point="TOPLEFT" x="-16" y="16"/>
+								<Anchor point="BOTTOMRIGHT" x="16" y="-16"/>
+							</Anchors>
+						</Texture>
+					</Layer>
+				</Layers>
 			</Frame>
 		</Frames>
 	</PieMenu>

@@ -80,7 +80,7 @@ end
 
 function Key:SetState(state)
 	self.content = self.data[state];
-	self.Text:SetText(env:GetText(self.content))
+	self.Text:SetText(env:GetKeyLabel(self.content))
 end
 
 function Key:SetFocus(factor, cancelFlash)

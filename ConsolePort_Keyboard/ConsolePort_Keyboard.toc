@@ -13,12 +13,13 @@
 ## X-WoWI-ID: 23536
 ## X-Wago-ID: LvNAYjNo
 
-## SavedVariables: ConsolePort_KeyboardLayout, ConsolePort_KeyboardDictionary, ConsolePort_KeyboardMarkers
+## SavedVariables: ConsolePort_KeyboardLayout, ConsolePort_KeyboardGridLayout, ConsolePort_KeyboardDictionary, ConsolePort_KeyboardMarkers
 
 Database.lua
 View\Keyboard.xml
 
 Components\Charset.lua
+Components\Grid.lua
 Components\Config.lua
 Components\Suggester.lua
 
