@@ -48,6 +48,15 @@ Settings.Registry     = {};
 -- Base widget object
 ---------------------------------------------------------------
 local Widget = {}; Settings.Base = Widget;
+local QRTooltip;
+
+local function releaseTooltipQRCode(self)
+	local code = self.tooltipQRCode;
+	if code then
+		QRTooltip:Hide()
+		self.tooltipQRCode = code:Release();
+	end
+end
 
 function Widget:OnLoad(varID, metaData, controller, desc, note, owner)
 	self.metaData    = metaData;
@@ -93,7 +102,7 @@ end
 
 function Widget:OnLeave()
 	self.isTooltipOwned = nil;
-	self:ReleaseTooltipQRCode()
+	releaseTooltipQRCode(self)
 	if self.extraTooltip then
 		self.extraTooltip:Hide()
 		self.extraTooltip = nil;
@@ -120,7 +129,7 @@ function Widget:OnShow()
 end
 
 function Widget:OnHide()
-	self:ReleaseTooltipQRCode()
+	releaseTooltipQRCode(self)
 	if self.closures then
 		for button, closure in pairs(self.closures) do
 			self.owner:FreeButton(button, closure)
@@ -190,7 +199,6 @@ end
 --   self.useDefaultTooltipAnchor : If true, uses default anchor for tooltip.
 ---------------------------------------------------------------
 local QR_CODE_SIZE, QR_CODE_PAD = 100, 10;
-local QRTooltip;
 
 function env:ShowTooltipQRCode(tooltip, url, size)
 	size = size or QR_CODE_SIZE;
@@ -213,17 +221,9 @@ function env:ShowTooltipQRCode(tooltip, url, size)
 	return code;
 end
 
-function Widget:ReleaseTooltipQRCode()
-	local code = self.tooltipQRCode;
-	if code then
-		QRTooltip:Hide()
-		self.tooltipQRCode = code:Release();
-	end
-end
-
 function Widget:UpdateTooltip(text, note, hints, dbls)
 	if not self.isTooltipOwned then return end;
-	self:ReleaseTooltipQRCode()
+	releaseTooltipQRCode(self)
 	text = text or self.tooltipText;
 	note = note or self.tooltipNote;
 	dbls = dbls or self.tooltipDoubles;
