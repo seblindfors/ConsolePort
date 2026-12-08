@@ -24,7 +24,7 @@ local ICON_ROW_SPLIT = 6;
 local ICON_LABEL     = 16;
 local FACE_FIRST     = 5;
 local RULE_HEIGHT    = 28;
-local ROW_HEIGHT     = 64;
+local ROW_HEIGHT     = 54;
 local ROW_TEXT_LEFT  = 40;
 local ADD_ASPECT     = 95 / 347;
 local ADD_PADDING    = 8;
@@ -398,7 +398,7 @@ function Board:AcquireRow(index)
 		row.Jack:SetPoint('LEFT', 10, 0)
 		CreateJackTexture(row.Jack)
 		row.Name = row:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
-		row.Name:SetPoint('TOPLEFT', ROW_TEXT_LEFT, -10)
+		row.Name:SetPoint('TOPLEFT', ROW_TEXT_LEFT, -8)
 		row.Name:SetJustifyH('LEFT')
 		row.Name:SetWordWrap(false)
 		row.Info = row:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')

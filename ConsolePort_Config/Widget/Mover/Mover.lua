@@ -103,6 +103,7 @@ function Grid:UpdateGrid()
 end
 
 
+local KEY_STEP_PIXELS = 1;
 ---------------------------------------------------------------
 local Mover = {
 ---------------------------------------------------------------
@@ -136,6 +137,12 @@ local Mover = {
 		PADDRIGHT    = function(self) self:SnapXY( 1,  0) end;
 		PADDUP       = function(self) self:SnapXY( 0,  1) end;
 		PADDDOWN     = function(self) self:SnapXY( 0, -1) end;
+	};
+	KeyCommands = {
+		LEFT  = function(self, pixels) self:SnapXY(-1,  0, pixels) end;
+		RIGHT = function(self, pixels) self:SnapXY( 1,  0, pixels) end;
+		UP    = function(self, pixels) self:SnapXY( 0,  1, pixels) end;
+		DOWN  = function(self, pixels) self:SnapXY( 0, -1, pixels) end;
 	};
 };
 
@@ -177,6 +184,7 @@ function Mover:SetInputEnabled(enable)
 	self:EnableMouseMotion(enable)
 	self:EnableGamePadStick(enable)
 	self:EnableGamePadButton(enable)
+	self:EnableKeyboard(enable)
 	self:SetClampedToScreen(enable)
 	self:SetScript('OnUpdate', enable and self.OnUpdate or nil)
 	self:SetKit(enable and self.TextureKits.Highlight or self.TextureKits.Selected)
@@ -310,9 +318,11 @@ function Mover:SetOmitterSize(width, height)
 	self.Omitter:SetSize(width, height)
 end
 
-function Mover:SnapXY(x, y)
-	self:SetPoint(self:MoveXY(x * self.snapToPixels, y * self.snapToPixels))
-	self:ProcessPoint(self:GetPoint())
+function Mover:SnapXY(x, y, pixels)
+	pixels = pixels or self.snapToPixels;
+	self:SetPoint(self:MoveXY(x * pixels, y * pixels))
+	local point, relativeTo, relativePoint, xOfs, yOfs = self:GetPoint()
+	self:ProcessPoint(point, relativeTo, relativePoint, xOfs, yOfs, pixels)
 end
 
 function Mover:MoveXY(x, y)
@@ -356,9 +366,9 @@ local function Snap(value, bias)
 	return Round(value / bias) * bias;
 end
 
-function Mover:ProcessPoint(point, relativeTo, relativePoint, x, y)
-    x = Snap(x, self.snapToPixels)
-    y = Snap(y, self.snapToPixels)
+function Mover:ProcessPoint(point, relativeTo, relativePoint, x, y, pixels)
+    x = Snap(x, pixels or self.snapToPixels)
+    y = Snap(y, pixels or self.snapToPixels)
     relativeTo = relativeTo or self.relativeTo;
 
     self:ClearAllPoints()
@@ -376,9 +386,18 @@ function Mover:OnGamePadStick(stick, x, y, len)
 end
 
 function Mover:OnGamePadButtonDown(button)
+	self:SetPropagateKeyboardInput(false)
 	local command = self.ButtonCommands[button]
 	if command then
 		command(self)
+	end
+end
+
+function Mover:OnKeyDown(key)
+	local command = self.KeyCommands[key];
+	self:SetPropagateKeyboardInput(not command)
+	if command then
+		command(self, IsShiftKeyDown() and self.snapToPixels or KEY_STEP_PIXELS)
 	end
 end
 

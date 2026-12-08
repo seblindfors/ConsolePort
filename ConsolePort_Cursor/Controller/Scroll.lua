@@ -10,6 +10,7 @@ local Scroll, Node, Clamp, env, db =
 	CreateFrame('Frame', '$parentUIScrollHandler', ConsolePort),
 	LibStub('ConsolePortNode'),
 	Clamp, CPAPI.GetEnv(...);
+local Scrub = CPAPI.Scrub;
 
 ---------------------------------------------------------------
 -- Auto-scrolling
@@ -19,17 +20,21 @@ function Scroll:To(node, super, prev, force)
 	local scrollX, scrollY = super:GetCenter()
 	if nodeY and scrollY then
 
-		if self:IsValidScrollFrame(super) then
-			local prevX, prevY = nodeX, nodeY;
-			if prev then
-				prevX, prevY = Node.GetCenter(prev)
-			end
+		local prevX, prevY = nodeX, nodeY;
+		if prev then
+			prevX, prevY = Node.GetCenter(prev)
+		end
 
+		if self:IsValidScrollFrame(super) then
 			local current, range = super:GetVerticalScroll(), super:GetVerticalScrollRange();
 			local target = self:GetVerticalScrollTarget(current, scrollY, nodeY, prevY, force, range)
 			self:Interpolate(super, current, target, GenerateClosure(super.SetVerticalScroll, super))
 
 		elseif self:IsValidScrollBox(super) then
+			if self:IsOversizedScrollBoxElement(super, node) then
+				local current, range = super:GetDerivedScrollOffset(), super:GetDerivedScrollRange();
+				return super:ScrollToOffset(self:GetVerticalScrollTarget(current, scrollY, nodeY, prevY, force, range));
+			end
 			local index = self:GetScrollBoxElementDataIndex(super, node)
 			if index then
 				return super:ScrollToElementDataIndex(index)
@@ -66,6 +71,13 @@ function Scroll:GetImmediateScrollTargetNode(super, node)
 		node = node:GetParent()
 	end
 	return node;
+end
+
+function Scroll:IsOversizedScrollBoxElement(super, node)
+	local element = self:GetImmediateScrollTargetNode(super, node)
+	if ( not element or element == node ) then return false end;
+	local height, visible = Scrub(element:GetHeight()), Scrub(super:GetVisibleExtent());
+	return height and visible and height > visible;
 end
 
 function Scroll:GetScrollBoxElementDataIndex(super, node)
