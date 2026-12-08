@@ -27,7 +27,7 @@ Secure:CreateEnvironment({
 
 		local numActive = #RING;
 		local radius, itemSize = self::SetDynamicRadius(numActive)
-		local invertY = self:GetAttribute('axisInversion')
+		local invertY = self:GetAttribute('axisInversion') or 1;
 
 		self:SetAttribute(%q, self::GetButtonsHeld())
 		self:SetAttribute('state', set)
