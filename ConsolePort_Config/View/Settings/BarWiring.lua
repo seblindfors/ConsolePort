@@ -74,7 +74,7 @@ local CONDITION_NAMES = {
 local COMMON_CONDITIONS = {
 	'combat', 'nocombat', 'stealth', 'mounted', 'flying', 'swimming',
 	'indoors', 'outdoors', 'group', 'harm', 'help',
-	'mod:M1', 'mod:M2', 'mod:M3',
+	'mod:M1', 'mod:M2', 'mod:M3', 'bar:2', 'bar:3',
 };
 
 local STATE_CONDITIONS = { 'vehicleui', 'overridebar', 'possessbar', 'shapeshift' };
@@ -95,6 +95,10 @@ local function GetConditionName(condition)
 	if offset then
 		local stance = Actionbar.Lookup.Stances[NUM_ACTIONBAR_PAGES + offset];
 		return stance and stance.name or L('Stance/Form %d', offset);
+	end
+	local page = tonumber(condition:match('^bar:(%d+)$'))
+	if page then
+		return Actionbar:GetPageAction(page) or L('Action Page %d', page);
 	end
 	return ('[%s]'):format(condition);
 end
@@ -122,10 +126,14 @@ local function GetCandidates(family)
 				bars[#bars + 1] = gp.BarOffset + bar;
 			end
 		end
-		for bar = 1, gp.Bars do
-			if not Actionbar:IsGamepadStanceBar(gp.BarOffset + bar) then
-				bars[#bars + 1] = gp.BarOffset + bar;
+		local perSet = ( gp.Stance.Bar - 1 ) / gp.Sets.Count;
+		for index = 1, perSet do
+			for set = 1, gp.Sets.Count do
+				bars[#bars + 1] = gp.BarOffset + ( set - 1 ) * perSet + index;
 			end
+		end
+		for bar = gp.Stance.Bar + gp.Stance.Count, gp.Bars do
+			bars[#bars + 1] = gp.BarOffset + bar;
 		end
 	elseif ( family == FAMILY_QUICK ) then
 		for bar = gp.Quick.Bar, gp.Quick.Bar + gp.Quick.Count - 1 do
@@ -172,17 +180,7 @@ local function GetBarName(barID)
 end
 
 local function GetSlotRangeText(barID, limit)
-	local slots, ranges = Actionbar:GetSlots(barID), {};
-	local first, last = slots[1], slots[1];
-	for index = 2, math.min(#slots, limit or #slots) + 1 do
-		local slot = ( index <= ( limit or #slots ) ) and slots[index] or nil;
-		if ( slot ~= last + 1 ) then
-			ranges[#ranges + 1] = ( first == last ) and tostring(first) or ('%d-%d'):format(first, last);
-			first = slot;
-		end
-		last = slot;
-	end
-	return L('Slots %s', table.concat(ranges, ', '));
+	return Actionbar:GetSlotText(barID, limit);
 end
 
 -- @return cards : bars drawn as cards, in order
@@ -266,7 +264,7 @@ local function CreateSlotIcons(parent, count)
 end
 
 local function UpdateSlotIcons(icons, barID, showBindings, limit)
-	local slots = Actionbar:GetSlots(barID)
+	local slots = barID > 0 and Actionbar:GetSlots(barID) or {};
 	local faces = HasFaceSlots(barID)
 	for index, icon in ipairs(icons) do
 		local slot = ( index <= ( limit or #slots ) ) and slots[index] or nil;
@@ -572,7 +570,7 @@ function Board:Refresh()
 		else
 			role = NOT_BOUND;
 		end
-		row.Info:SetText(GetSlotRangeText(entry.bar, family))
+		row.Info:SetText(entry.bar > 0 and GetSlotRangeText(entry.bar, family) or '')
 		row.Role:SetText(role)
 		SetJackColor(row.Jack, owner and GetConditionColor(condition) or nil)
 
@@ -581,7 +579,7 @@ function Board:Refresh()
 		local idle = not hand and State.picking ~= family;
 		row:SetAlpha(( idle or connectable or pickable ) and 1 or 0.35)
 
-		local shown = math.min(family, Actionbar:GetBarWidth(entry.bar));
+		local shown = entry.bar > 0 and math.min(family, Actionbar:GetBarWidth(entry.bar)) or 0;
 		local perRow, iconRows = GetIconGrid(entry.bar, family)
 		local size  = math.min(ROW_ICON_SIZE, math.floor(rowWidth * ROW_ICON_SHARE / perRow) - 2);
 		UpdateSlotIcons(row.Icons, entry.bar, false, family)

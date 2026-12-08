@@ -17,6 +17,7 @@ local SETTING     = 'barWiring';
 local RANGES      = 'barWiringRanges';
 local RULE_FORMAT = '[%s] %s';
 local LINE_FORMAT = '%d=%s';
+local FALL_FORMAT = '%s:%s';
 local OR_CLAUSE   = '][';
 local KEYBOARD_MAIN, STANCES = 1, 5;
 
@@ -35,17 +36,43 @@ Wiring.Reason = {
 -- names the page by type, and the client gives its index at the
 -- moment the page is read.
 Wiring.Special = {
-	{ type = 'vehicle';    condition = 'vehicleui';   index = 'GetVehicleBarIndex' };
-	{ type = 'override';   condition = 'overridebar'; index = 'GetOverrideBarIndex' };
-	{ type = 'shapeshift'; condition = 'shapeshift';  index = 'GetTempShapeshiftBarIndex' };
+	{ type = 'possess';    condition = 'possessbar';  id    = 0 };
+	{ type = 'vehicle';    condition = 'vehicleui';   index = 'GetVehicleBarIndex';        has = 'HasVehicleActionBar' };
+	{ type = 'override';   condition = 'overridebar'; index = 'GetOverrideBarIndex';       has = 'HasOverrideActionBar' };
+	{ type = 'shapeshift'; condition = 'shapeshift';  index = 'GetTempShapeshiftBarIndex'; has = 'HasTempShapeshiftActionBar' };
 };
 
--- @return barID : page of the special type on this client
+-- @return barID : identity of the special type on this client
 function Wiring:GetSpecialBar(special)
 	for _, state in ipairs(self.Special) do
 		if ( state.type == special ) then
+			if state.id then return state.id end;
 			local page = C_ActionBar[state.index]();
 			return page and page > 0 and page or nil;
+		end
+	end
+end
+
+local function GetLivePage(state)
+	local has = C_ActionBar[state.has];
+	if has and not has() then return end;
+	local page = C_ActionBar[state.index]();
+	return page and page > 0 and page or nil;
+end
+
+-- @return barID : page the client fills for the type right now.
+-- A type without a page of its own takes the first one filled.
+function Wiring:GetLiveSpecialBar(special)
+	for _, state in ipairs(self.Special) do
+		if ( state.type == special ) then
+			if state.index then
+				return GetLivePage(state)
+			end
+			for _, other in ipairs(self.Special) do
+				local page = other.index and C_ActionBar[other.has] and GetLivePage(other)
+				if page then return page end;
+			end
+			return;
 		end
 	end
 end
@@ -91,9 +118,20 @@ function Wiring:GetDefaults()
 	if gp then
 		local quick = gp.BarOffset + gp.Quick.Bar;
 		rules[gp.BarOffset + 1] = Stances(gp.BarOffset + gp.Stance.Bar)
+		local perSet = ( gp.Stance.Bar - 1 ) / gp.Sets.Count;
+		for index = 1, perSet do
+			local owner = gp.BarOffset + index;
+			rules[owner] = rules[owner] or {};
+			for set = 2, gp.Sets.Count do
+				tinsert(rules[owner], {
+					condition = ('bar:%d'):format(set);
+					bar       = owner + ( set - 1 ) * perSet;
+				})
+			end
+		end
 		rules[quick] = {
-			{ condition = 'harm'; bar = quick + 1 };
-			{ condition = 'help'; bar = quick + 2 };
+			{ condition = 'bar:2'; bar = quick + 1 };
+			{ condition = 'bar:3'; bar = quick + 2 };
 		};
 	end
 	return rules;
@@ -385,12 +423,55 @@ function Wiring:GetConditions()
 	return conditions;
 end
 
+local function SplitClauses(condition)
+	local clauses = {};
+	for clause in ( condition .. '][' ):gmatch('(.-)%]%[') do
+		clauses[#clauses + 1] = clause;
+	end
+	return clauses;
+end
+
+local function CombineConditions(outer, inner)
+	local clauses = {};
+	for _, first in ipairs(SplitClauses(outer)) do
+		for _, second in ipairs(SplitClauses(inner)) do
+			clauses[#clauses + 1] = ( second == '' and first )
+				or ( first == '' and second )
+				or ( first .. ',' .. second );
+		end
+	end
+	return table.concat(clauses, '][');
+end
+
+-- @return pageless : true for a special type with no page of its own
+function Wiring:IsPagelessType(special)
+	for _, state in ipairs(self.Special) do
+		if ( state.type == special ) then
+			return state.id ~= nil;
+		end
+	end
+end
+
+-- A pageless type names what the rules below it give, so the
+-- bar falls through to them while the client fills no page.
 -- @param literal : true to give special pages as their index
 function Wiring:GetBarDriver(barID, literal)
-	local parts = {};
-	for _, rule in ipairs(self:GetRules(barID)) do
+	local rules, parts = self:GetRules(barID), {};
+	local function Add(condition, target)
+		parts[#parts + 1] = RULE_FORMAT:format(condition, target);
+	end
+	for index, rule in ipairs(rules) do
 		local special = not literal and self:GetSpecialType(rule.bar)
-		parts[#parts + 1] = RULE_FORMAT:format(rule.condition, special or rule.bar);
+		if self:IsPagelessType(special) then
+			for below = index + 1, #rules do
+				local other = rules[below];
+				Add(CombineConditions(rule.condition, other.condition),
+					FALL_FORMAT:format(special, self:GetSpecialType(other.bar) or other.bar))
+			end
+			Add(rule.condition, FALL_FORMAT:format(special, barID))
+		else
+			Add(rule.condition, special or rule.bar)
+		end
 	end
 	parts[#parts + 1] = tostring(barID);
 	return CPAPI.ConvertDriver(table.concat(parts, '; '));
@@ -399,7 +480,11 @@ end
 -- @return barID : the bar whose slots the given bar shows right now
 function Wiring:GetActiveBar(barID)
 	local target = db.Pager:GetWiringTarget(barID)
-	return tonumber(target) or self:GetSpecialBar(target) or barID;
+	if not target then return barID end;
+	local special, below = strsplit(':', tostring(target))
+	return tonumber(special) or self:GetLiveSpecialBar(special)
+		or tonumber(below) or ( below and self:GetLiveSpecialBar(below) )
+		or barID;
 end
 
 -- @return shown : true if the bar's slots are on a button right now

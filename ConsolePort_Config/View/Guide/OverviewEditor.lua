@@ -332,7 +332,7 @@ do -- Initializer
 
 		for category, set in env.table.spairs(bindings) do
 			local list = category:trim();
-			head = list == KEY_BINDINGS_MAC and ACTIONBARS_LABEL or KEY_BINDINGS_MAC;
+			head = env.BindingInfo:IsActionbarCategory(list) and ACTIONBARS_LABEL or KEY_BINDINGS_MAC;
 			sort = GetSortIndex(main, head);
 			for i, info in ipairs(set) do
 				AddSetting(main, head, {

@@ -103,18 +103,23 @@ do local function hold(binding) return L.FORMAT_HOLD_BINDING:format(binding) end
 		-- Pager
 		---------------------------------------------------------------
 		{	binding = Bindings.Custom.Page2;
+			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE2);
 		};
 		{	binding = Bindings.Custom.Page3;
+			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE3);
 		};
 		{	binding = Bindings.Custom.Page4;
+			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE4);
 		};
 		{	binding = Bindings.Custom.Page5;
+			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE5);
 		};
 		{	binding = Bindings.Custom.Page6;
+			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE6);
 		};
 	};

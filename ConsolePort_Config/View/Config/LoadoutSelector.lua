@@ -27,8 +27,10 @@ function Entry:OnSelected(info)
 		local pickup = info.funcs.pickup;
 		if pickup then
 			pickup(self.UnpackID(info.id))
-			PlaceAction(CurrentActionID)
-			ClearCursor()
+			if GetCursorInfo() then
+				PlaceAction(CurrentActionID)
+				ClearCursor()
+			end
 		end
 	else
 		PickupAction(CurrentActionID)

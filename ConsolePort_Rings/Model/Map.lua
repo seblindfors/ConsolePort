@@ -24,6 +24,11 @@ env.SecureHandlerMap = CreateFromMixins(db.ActionMap, {
 		type = 'custom';
 		camp = command;
 	} end;
+	---------------------------------------------------------------
+	page = function(page) return {
+		type = 'custom';
+		page = page;
+	} end;
 });
 
 ---------------------------------------------------------------
@@ -109,6 +114,20 @@ local function GetCustomAction(data)
 					self:SetTexCoord(0, 1, 0, 1)
 				end
 			end;
+		}, secureEnvData;
+	end
+	if data.page then
+		local name, texture, macrotext = db.Actionbar:GetPageAction(data.page)
+		local secureEnvData = {
+			type      = 'macro';
+			macro     = false;
+			macrotext = macrotext;
+		};
+		return { -- LAB data
+			func    = CPAPI.Static(secureEnvData);
+			text    = name;
+			texture = texture;
+			tooltip = name;
 		}, secureEnvData;
 	end
 	if data.camp then

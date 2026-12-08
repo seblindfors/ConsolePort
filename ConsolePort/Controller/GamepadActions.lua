@@ -58,8 +58,7 @@ end, Buttons)
 do -- Set up the action bar API to use the gamepad slots
 ---------------------------------------------------------------
 	local bindPrefix = CPAPI.BindingPrefix;
-	local bindName   = db.Locale['Gamepad Bar %d Button %d'];
-	local quickName  = db.Locale['Quick Bar %d Button %d'];
+	local bindName   = db.Locale['%s Button %d'];
 
 	for _, bar in ipairs(gp.Order) do
 		local barID = gp.BarOffset + bar;
@@ -68,9 +67,7 @@ do -- Set up the action bar API to use the gamepad slots
 		for index = 1, ActionBarAPI:GetBarWidth(barID) do
 			local binding = gp.Format:format(bar, index);
 			ActionBarAPI.Binding[binding] = ActionBarAPI:GetSlotID(barID, index);
-			_G[bindPrefix:format(binding)] = ActionBarAPI:IsQuickBar(barID)
-				and quickName:format(bar - gp.Quick.Bar + 1, index)
-				or  bindName:format(bar, index);
+			_G[bindPrefix:format(binding)] = bindName:format(ActionBarAPI:GetBarLabel(barID), index);
 		end
 	end
 end

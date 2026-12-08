@@ -682,7 +682,7 @@ local function IsMainActionBar(value)
 	elseif type(value) == 'table' then
 		barID = value.bar;
 	end
-	return barID ~= nil and ( barID == 1 or db.Wiring:HasRules(barID) );
+	return barID ~= nil and ( barID == db.Wiring:GetKeyboardMain() or barID == db.Actionbar:GetGamepadBarID(1) );
 end
 
 local function IsActivePage(barID, activePage)
@@ -765,7 +765,8 @@ do	-- Placeholder icon function for action bars that do not have an icon.
 
 	function ActionbarMapper:UpdateInfo(data)
 		local page = data.page or data.bar;
-		self.Name:SetText(data.name)
+		local slots = db.Actionbar:IsGamepadBar(data.bar) and db.Actionbar:GetSlotText(data.bar);
+		self.Name:SetText(slots and ('%s\n%s'):format(data.name, GRAY_FONT_COLOR:WrapTextInColorCode(slots)) or data.name)
 		self.Page:SetText(page ~= 0 and page or '')
 		if data.icon then
 			self.Icon:SetTexCoord(0, 1, 0, 1)

@@ -54,6 +54,7 @@ local ActionBarAPI, _, db = {
 		Widget    = 'ConsolePortGamepadBar%dSlot%d';
 		Slots     = {};
 		Index     = {};
+		Set       = {};
 	} or nil;
 	Lookup = {
 		Buttons = {};
@@ -90,9 +91,11 @@ if ActionBarAPI.Gamepad then
 	for set = 0, sets.Count - 1 do
 		local first = gp.First + ( set * sets.Size );
 		Assign(gp.Quick.Bar + set, first, sets.Lead)
+		gp.Set[gp.BarOffset + gp.Quick.Bar + set] = set + 1;
 		for offset = sets.Lead, sets.Size - 1, gp.Width do
 			bar = bar + 1;
 			Assign(bar, first + offset, gp.Width)
+			gp.Set[gp.BarOffset + bar] = set + 1;
 		end
 	end
 	for first = gp.First + ( sets.Count * sets.Size ), gp.Last, gp.Width do
@@ -203,6 +206,33 @@ function ActionBarAPI:GetSlotID(barID, index)
 	return ((barID - 1) * NUM_ACTIONBAR_BUTTONS) + index;
 end
 
+-- @return set : Blizzard's gamepad set the bar is stored in, if any
+function ActionBarAPI:GetBarSet(barID)
+	local gp = self.Gamepad;
+	return gp and gp.Set[barID];
+end
+
+-- @param limit : number of slots to describe, the whole bar by default
+-- @return text : 'Slots 185-192, set 1'
+function ActionBarAPI:GetSlotText(barID, limit)
+	local slots, ranges = self:GetSlots(barID), {};
+	local count = math.min(#slots, limit or #slots);
+	local first, last = slots[1], slots[1];
+	for index = 2, count + 1 do
+		local slot = ( index <= count ) and slots[index] or nil;
+		if ( slot ~= last + 1 ) then
+			ranges[#ranges + 1] = ( first == last ) and tostring(first) or ('%d-%d'):format(first, last);
+			first = slot;
+		end
+		last = slot;
+	end
+	local text, set = table.concat(ranges, ', '), self:GetBarSet(barID);
+	if set then
+		return db.Locale('Slots %s, set %d', text, set);
+	end
+	return db.Locale('Slots %s', text);
+end
+
 function ActionBarAPI:GetSlotRange(barID)
 	return self:GetSlotID(barID, 1), self:GetSlotID(barID, self:GetBarWidth(barID));
 end
@@ -272,14 +302,12 @@ end
 -- buttons 9-12 on the second, starting at the given slot.
 ActionBarAPI.KeyboardToGamepad = {
 	[1]  = { 1,  31, 1 };
-	[5]  = { 2,  32, 1 };
-	[6]  = { 3,  33, 1 };
-	[2]  = { 4,  5,  1 };
-	[3]  = { 6,  5,  5 };
-	[4]  = { 7,  8,  1 };
-	[13] = { 9,  8,  5 };
-	[14] = { 15, 16, 1 };
-	[15] = { 17, 16, 5 };
+	[5]  = { 2,  15, 1 };
+	[6]  = { 3,  15, 5 };
+	[2]  = { 16, 18, 1 };
+	[3]  = { 17, 18, 5 };
+	[4]  = { 19, 21, 1 };
+	[13] = { 20, 21, 5 };
 };
 
 function ActionBarAPI:GetMappedValue(id, map)
@@ -509,28 +537,56 @@ if ActionBarAPI.Gamepad then
 	for n, barID in ipairs(quick) do
 		Names.Pages[barID] = { 'Quick Bar %d', n };
 	end
-	local sets = {
-		CPAPI.Callable(Bars(1, gp.Stance.Bar - 1), CPAPI.Static(true));
-		CPAPI.Callable(quick, CPAPI.Static(true));
-		CPAPI.Callable(Bars(gp.Stance.Bar, gp.Stance.Bar + gp.Stance.Count - 1), function()
-			return GetNumShapeshiftForms() > 0 or db('bindingShowExtraBars')
-		end);
-		CPAPI.Callable(Bars(gp.Stance.Bar + gp.Stance.Count, gp.Bars), CPAPI.Static(true));
-	};
-	for i, set in ipairs(sets) do
-		tinsert(Pages, i, set)
+	local stance = Bars(gp.Stance.Bar, gp.Stance.Bar + gp.Stance.Count - 1)
+	local extra  = Bars(gp.Stance.Bar + gp.Stance.Count, gp.Bars)
+	local groups, perSet = {}, ( gp.Stance.Bar - 1 ) / gp.Sets.Count;
+	for set = 1, gp.Sets.Count do
+		local first = ( set - 1 ) * perSet + 1;
+		local bars = Bars(first, first + perSet - 1)
+		tinsert(bars, 1, quick[set])
+		groups[set] = CPAPI.Callable(bars, CPAPI.Static(true));
+		Names[groups[set]] = db.Locale('Set %d', set);
 	end
-	ActionBarAPI.GamepadPrimary = sets[1];
-	Names[sets[1]] = PRIMARY;
-	Names[sets[2]] = db.Locale('Quick Bars');
-	Names[sets[3]] = BINDING_HEADER_MULTIACTIONBAR;
-	Names[sets[4]] = BINDING_HEADER_MULTIACTIONBAR;
+	ActionBarAPI.GamepadPrimary = groups[1];
+	groups[#groups + 1] = CPAPI.Callable(stance, function()
+		return GetNumShapeshiftForms() > 0 or db('bindingShowExtraBars')
+	end);
+	Names[groups[#groups]] = db.Locale('Stances and Forms');
+	groups[#groups + 1] = CPAPI.Callable(extra, CPAPI.Static(true));
+	Names[groups[#groups]] = db.Locale('Gamepad Extra Bars');
+	for i, group in ipairs(groups) do
+		tinsert(Pages, i, group)
+	end
 	for k = 1, gp.Bars do
 		Names.Pages[gp.BarOffset + k] = { 'Gamepad Bar %d', k };
 	end
-	for n = 1, gp.Stance.Count do
-		Names.Pages[gp.BarOffset + gp.Stance.Bar + n - 1] = { 'Form %d', n };
+	for n, barID in ipairs(stance) do
+		Names.Pages[barID] = { 'Form %d', n };
 	end
+end
+
+local PAGE_ACTION_ICON = 6033345;
+local PAGE_ACTION_BODY = '/changeactionbar %d';
+
+ActionBarAPI.NumPageActions = 5;
+
+---------------------------------------------------------------
+-- @brief Get the action that changes the action bar page
+-- @param page: action bar page (number)
+-- @return name: display name (string)
+-- @return texture: icon file ID (number)
+-- @return macrotext: slash command (string)
+function ActionBarAPI:GetPageAction(page)
+	return _G['BINDING_NAME_ACTIONPAGE'..page],
+		PAGE_ACTION_ICON + page,
+		PAGE_ACTION_BODY:format(page);
+end
+
+-- @return label : the bar's own name, whatever stance fills it
+function ActionBarAPI:GetBarLabel(barID)
+	local data = self.Names.Pages[barID];
+	if ( type(data) == 'table' ) then return db.Locale(unpack(data)) end;
+	return data and db.Locale(data);
 end
 
 CPAPI.Proxy(ActionBarAPI.Names, function(self, id)

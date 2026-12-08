@@ -161,9 +161,18 @@ db:RegisterSafeCallback('OnBarWiringChanged', Pager.UpdateWiring, Pager)
 --  IsHelpfulAction    : check if the action slot is helpful
 --  ResolveTarget      : slot and page of a button on a wiring target
 ---------------------------------------------------------------
-local SPECIAL_PAGE, SPECIAL_PAGES = [[(special == %q and %s and %s())]], {};
+local SPECIAL_PAGE, SPECIAL_PAGES = [[(special == %q and ( %s ))]], {};
+local LIVE_PAGE, LIVE_PAGES = [[(%s and %s() and %s())]], {};
+local TYPE_PAGE = [[(%s and ( not %s or %s() ) and %s())]];
+for _, state in ipairs(db.Wiring.Special) do
+	if state.index then
+		LIVE_PAGES[#LIVE_PAGES + 1] = LIVE_PAGE:format(state.has, state.has, state.index);
+	end
+end
 for i, state in ipairs(db.Wiring.Special) do
-	SPECIAL_PAGES[i] = SPECIAL_PAGE:format(state.type, state.index, state.index);
+	SPECIAL_PAGES[i] = SPECIAL_PAGE:format(state.type, state.index
+		and TYPE_PAGE:format(state.index, state.has, state.has, state.index)
+		or table.concat(LIVE_PAGES, ' or '));
 end
 
 Pager.Env = {
@@ -173,6 +182,10 @@ Pager.Env = {
 	-- @return slot, page
 	ResolveTarget = ([[
 		local special, index = ...
+		local below;
+		if special then
+			special, below = strsplit(':', special)
+		end
 		local bar = tonumber(special)
 		if bar then
 			local slots = self:GetAttribute('wiringslots' .. bar)
@@ -182,6 +195,9 @@ Pager.Env = {
 		local page = %s;
 		if page and page > 0 then
 			return ( ( page - 1 ) * %d ) + index, page
+		end
+		if below then
+			return self::ResolveTarget(below, index)
 		end
 	]]):format(table.concat(SPECIAL_PAGES, ' or '), NUM_ACTIONBAR_BUTTONS);
 	GetActionID = ([[

@@ -97,6 +97,24 @@ do local targetingHeader = ' |TInterface\\Store\\category-icon-weapons:18:18:0:0
 end
 
 
+do local pagingHeader = L'Action Bar Paging';
+	_G[pagingHeader] = pagingHeader;
+	function LoadoutInfo:AddPagingBinding(name, bindingID, readonly)
+		self:AddBindingToCategory(name, bindingID, pagingHeader, readonly)
+		self.Headers[bindingID] = pagingHeader;
+	end
+
+	function LoadoutInfo:IsPagingBinding(bindingID)
+		return bindingID == 'NEXTACTIONPAGE'
+			or bindingID == 'PREVIOUSACTIONPAGE'
+			or bindingID:match('^ACTIONPAGE%d+$') ~= nil;
+	end
+
+	function LoadoutInfo:IsActionbarCategory(category)
+		return category == KEY_BINDINGS_MAC or category == pagingHeader;
+	end
+end
+
 ---------------------------------------------------------------
 -- Dictionary
 ---------------------------------------------------------------
@@ -144,7 +162,9 @@ function LoadoutInfo:RefreshDictionary()
 
 		-- custom
 		for i, data in db:For('Bindings/Special') do
-			self:AddCustomBinding(data.name, data.binding, data.readonly)
+			if not data.paging then
+				self:AddCustomBinding(data.name, data.binding, data.readonly)
+			end
 		end
 
 		-- primary
@@ -178,6 +198,8 @@ function LoadoutInfo:RefreshDictionary()
 
 				if action then
 					self:AddActionbarBinding(name, id, action)
+				elseif self:IsPagingBinding(id) then
+					self:AddPagingBinding(name, id)
 				elseif title then
 					-- add binding to its designated category table, omit binding index if not an actual binding
 					self:AddBindingToCategory(name, id, title)
@@ -185,6 +207,12 @@ function LoadoutInfo:RefreshDictionary()
 					-- at this point, the binding definitely belongs in the "Other" category
 					self:AddBindingToCategory(name, id, BINDING_HEADER_OTHER)
 				end
+			end
+		end
+		for i, data in db:For('Bindings/Special') do
+			if data.paging then
+				self:AddPagingBinding(L(data.name), data.binding, data.readonly)
+				self.Custom[data.binding] = data.name;
 			end
 		end
 		self.DictCounter = numBindings;
@@ -430,6 +458,15 @@ LoadoutInfo.Collectors = {
 		return macros;
 	end;
 	-----------------------------------------------------------
+	Pages = function()
+	-----------------------------------------------------------
+		local pages = {};
+		for page = 1, db.Actionbar.NumPageActions do
+			pages[page] = page;
+		end
+		return pages;
+	end;
+	-----------------------------------------------------------
 	Toys = C_ToyBox and C_ToyBox.GetNumToys and (function()
 	-----------------------------------------------------------
 		local toys = {};
@@ -616,6 +653,45 @@ function LoadoutInfo:RefreshCollections(flatten)
 					})
 				end
 			end
+		end
+	end
+
+	-- Action bar pages
+	do local pages = collect(self.Collectors.Pages)
+		if IsDataValid(pages) then
+			local function GetPageMacro(id)
+				local name, texture, body = db.Actionbar:GetPageAction(id)
+				local global, perChar = GetNumMacros()
+				for i = 1, global do
+					if ( GetMacroBody(i) == body ) then return i end;
+				end
+				for i = MAX_ACCOUNT_MACROS + 1, MAX_ACCOUNT_MACROS + perChar do
+					if ( GetMacroBody(i) == body ) then return i end;
+				end
+				local createOK, macroID = pcall(CreateMacro, PAGE_NUMBER:format(id), texture, body)
+				if createOK then return macroID end;
+				CPAPI.Log('No free macro slot for %s.', name)
+			end
+
+			AddCollection(pages, {
+				name    = L'Action Bar Paging';
+				pickup  = function(id)
+					local macroID = GetPageMacro(id)
+					if macroID then
+						PickupMacro(macroID)
+					end
+				end;
+				tooltip = function(self, id)
+					local name, _, body = db.Actionbar:GetPageAction(id)
+					self:SetText(name)
+					self:AddLine(body, 1, 1, 1)
+					self:Show()
+				end;
+				texture = function(id) return select(2, db.Actionbar:GetPageAction(id)) end;
+				title   = function(id) return (db.Actionbar:GetPageAction(id)) end;
+				map     = function(map, id) return map.page(id) end;
+				header  = ACTIONBARS_LABEL;
+			})
 		end
 	end
 
