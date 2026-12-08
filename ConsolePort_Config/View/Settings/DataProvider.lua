@@ -311,6 +311,11 @@ env.ActionBarsProvider = (function(main, head, excludeSearch, AddSetting, GetSor
 					name = stanceBarInfo.name;
 					prio = 0;
 					sortGroup = db.Actionbar:GetPrimaryGroupID(barID);
+					local owner = db.Wiring:GetPageOwners(barID)[1];
+					local ownerIndex = owner and tIndexOf(db.Actionbar:GetPrimarySet(barID), owner.bar);
+					if ownerIndex then
+						prio, barIndex = 50, ownerIndex + ( barIndex / 100 );
+					end
 				else
 					list = db.Actionbar.Names[container];
 					name = db.Actionbar.Names[barID];
@@ -321,6 +326,7 @@ env.ActionBarsProvider = (function(main, head, excludeSearch, AddSetting, GetSor
 					type = env.Elements.ActionbarMapper;
 					sort = sort + sortGroup * 100 + prio + barIndex;
 					bar  = barID;
+					page = db.Actionbar:GetBarNumber(barID);
 					field = {
 						name = name;
 						list = list;
@@ -335,7 +341,7 @@ env.ActionBarsProvider = (function(main, head, excludeSearch, AddSetting, GetSor
 		end
 	end
 
-	return 'OnShapeshiftFormInfoChanged', 'Settings/bindingShowExtraBars';
+	return 'OnShapeshiftFormInfoChanged', 'Settings/bindingShowExtraBars', 'OnBarWiringChanged';
 end); Settings:AddProvider(GenerateClosure(env.ActionBarsProvider,
 	SETTING_GROUP_GAMEPLAY, -- main
 	ACTIONBARS_LABEL,       -- head

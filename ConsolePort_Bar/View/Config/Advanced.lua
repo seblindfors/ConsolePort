@@ -43,33 +43,6 @@ local Advanced = Mixin({
 		};
 	};
 	Headers = {
-		Condition = {
-			name   = 'Page Condition';
-			height = 50;
-			get    = function() return db('actionPageCondition'), db.Pager:GetDefaultPageCondition() end;
-			set    = function(value) db('Settings/actionPageCondition', Prune(value, db.Pager:GetDefaultPageCondition())) end;
-			text   = env.MakeMacroDriverDesc(
-				'Global condition of the action bar page. Accepts pairs of a macro condition and a page number, or a single page number.',
-				'Sends the resulting page to the response handler for post-processing.',
-				'actionbar', 'page', true, env.Const.PageDescription, {
-					n = 'Page number to forward to the response handler.';
-					any = 'A simple value (number, string, boolean) to forward to the response handler where the real action page number is calculated.';
-				}, WHITE_FONT_COLOR);
-		};
-		Response = {
-			name   = 'Page Response';
-			height = 150;
-			get    = function() return db('actionPageResponse'), db.Pager:GetDefaultPageResponse() end;
-			set    = function(value) db('Settings/actionPageResponse', Prune(value, db.Pager:GetDefaultPageResponse())) end;
-			text   = env.MakeMacroDriverDesc(
-				'Global post-processing in Lua of the action bar page condition. This is shared across all action bars and systems. Restricted environment API only.',
-				'Sets the resulting page to the action headers, which in turn update the action buttons.',
-				nil, nil, nil, {
-					newstate = 'The resulting value from the condition handler.';
-				}, {
-					newstate = 'The resulting page number to set on the action headers.';
-				}, WHITE_FONT_COLOR);
-		};
 		Visibility = {
 			name   = 'Visibility Condition';
 			height = 30;
@@ -138,8 +111,6 @@ function Advanced:OnShow()
 	end
 
 	DrawEditor(self.Headers.Visibility)
-	DrawEditor(self.Headers.Condition)
-	DrawEditor(self.Headers.Response)
 end
 
 env.SharedConfig.Advanced = Advanced;

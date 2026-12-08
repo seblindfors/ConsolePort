@@ -156,9 +156,14 @@ function Panel:RenderSettings()
 	end
 	local _, right = self:GetLists()
 	local settings = right:GetDataProvider()
+	local offset = ( self.renderedText == self.activeText ) and right.ScrollBox:GetDerivedScrollOffset()
+	self.renderedText = self.activeText;
 	settings:Flush()
 	self:Render(settings, self.activeText, self.activeData, true, true)
 	self:UpdateDependencyWatchers()
+	if offset then
+		right.ScrollBox:ScrollToOffset(offset, true)
+	end
 
 	return settings;
 end

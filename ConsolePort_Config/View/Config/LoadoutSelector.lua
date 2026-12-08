@@ -82,8 +82,7 @@ function ActionSlotter:Data(datapoint)
 end
 
 function ActionSlotter:SetMinMaxRange(data)
-	self.rangeMin = data.slot;
-	self.rangeMax = data.slot;
+	self.slotIndex = { [data.slot] = 1 };
 end
 
 function ActionSlotter:OnAcquire(new)
