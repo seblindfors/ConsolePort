@@ -22,6 +22,7 @@ Model\Interface.lua
 Model\Presets.lua
 Model\Presets2.lua
 Model\Upgrade.lua
+Model\Text.lua
 
 Widget\Widget.lua
 Widget\Watch\Watch.xml

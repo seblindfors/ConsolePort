@@ -1,7 +1,10 @@
 local env, db = CPAPI.GetEnv(...)
+local L = db.Locale;
 ---------------------------------------------------------------
 local Editor = CreateFromMixins(ScrollingEditBoxMixin);
 ---------------------------------------------------------------
+
+local STATUS_OFFSET, STATUS_HEIGHT = 6, 24;
 
 local function Format(text) return (text or ''):gsub('\t', '  ') end;
 local function Prune(text, cmp)  return text ~= cmp and text or nil end;
@@ -16,6 +19,38 @@ function Editor:GetData()
 	return Prune(self:GetInputText(), ''), self:GetEditBox().defaultText;
 end
 
+function Editor:GetStatus()
+	if not self.StatusText then
+		local status = self:GetParent():CreateFontString(nil, 'ARTWORK', 'GameFontHighlightSmall')
+		status.ignoreInLayout = true;
+		status:SetPoint('TOPLEFT', self, 'BOTTOMLEFT', 0, -STATUS_OFFSET)
+		status:SetPoint('TOPRIGHT', self, 'BOTTOMRIGHT', 0, -STATUS_OFFSET)
+		status:SetJustifyH('LEFT')
+		status:SetWordWrap(false)
+		self.StatusText = status;
+	end
+	return self.StatusText;
+end
+
+function Editor:SetStatus(text, color)
+	local status = self:GetStatus()
+	status:SetText(text or '')
+	status:SetTextColor((color or WHITE_FONT_COLOR):GetRGB())
+end
+
+function Editor:FocusLine(lineID)
+	local editBox, start, current = self:GetEditBox(), 0, 1;
+	local text = editBox:GetText()
+	for line in ( text .. '\n' ):gmatch('(.-)\n') do
+		if ( current == lineID ) then
+			editBox:SetFocus()
+			editBox:SetCursorPosition(start)
+			return editBox:HighlightText(start, start + #line);
+		end
+		start, current = start + #line + 1, current + 1;
+	end
+end
+
 ---------------------------------------------------------------
 local Advanced = Mixin({
 ---------------------------------------------------------------
@@ -25,9 +60,13 @@ local Advanced = Mixin({
 			icon         = [[Interface\RAIDFRAME\ReadyCheck-NotReady]];
 			iconSize     = 16;
 			onClickHandler = function(self)
-				local _, default = self.data.get()
-				self.data.set(default)
-				self.data.editor:SetData(self.data.get())
+				local info = self.data;
+				local _, default = info.get()
+				if default then
+					info.set(default)
+				end
+				info.editor:SetData(info.get())
+				info.editor:SetStatus(nil)
 			end;
 		};
 		{
@@ -35,10 +74,16 @@ local Advanced = Mixin({
 			icon         = [[Interface\RAIDFRAME\ReadyCheck-Ready]];
 			iconSize     = 16;
 			onClickHandler = function(self)
-				local text = self.data.editor:GetData()
-				if text then
-					self.data.set(text)
+				local info = self.data;
+				local text = info.editor:GetData()
+				if not text then return end;
+				local message, lineID = info.set(text)
+				if message then
+					info.editor:SetStatus(lineID and L('Line %d: %s', lineID, message) or message, RED_FONT_COLOR)
+					return lineID and info.editor:FocusLine(lineID);
 				end
+				info.editor:SetData(info.get())
+				info.editor:SetStatus(info.saved and L(info.saved), GREEN_FONT_COLOR)
 			end;
 		};
 	};
@@ -59,6 +104,34 @@ local Advanced = Mixin({
 					['show'] = 'Show the action bar(s).';
 					['hide'] = 'Hide the action bar(s).';
 				}, WHITE_FONT_COLOR);
+		};
+		Layout = {
+			name   = 'Layout Text';
+			height = 420;
+			saved  = 'Layout applied.';
+			get    = function() return env.LayoutText:Serialize(env('Layout/children')) end;
+			set    = function(text)
+				if InCombatLockdown() then
+					return L'The layout cannot be rebuilt in combat.';
+				end
+				local children, message, lineID = env.LayoutText:Compile(text)
+				if not children then
+					return message, lineID;
+				end
+				local layout = {};
+				for key, value in pairs(env.Layout) do
+					layout[key] = value;
+				end
+				layout.children = children;
+				env:ApplyPreset(layout)
+			end;
+			text   = table.concat({
+				L'Every element of the layout as text. Edit it, then save to rebuild the action bars from it.',
+				L'An element starts with its type and name. Settings follow as name = value, and only those that differ from the default are listed.',
+				L'A position is written as anchor, x and y. A second anchor before x is the anchor on the parent.',
+				L'A button is one line: its name, x and y, then optional anchors and settings.',
+				L'If a line cannot be read, nothing is applied and the line is selected.',
+			}, '\n\n');
 		};
 	};
 }, env.SharedConfig.HeaderOwner);
@@ -88,8 +161,9 @@ function Advanced:OnShow()
 		local editor = info.editor or Mixin(env.SharedConfig.CreateEditBox(self), Editor);
 		editor:SetSize(header:GetWidth() - 8, info.height)
 		editor.layoutIndex = layoutIndex()
-		editor.leftPadding, editor.topPadding = 8, 8;
+		editor.leftPadding, editor.topPadding, editor.bottomPadding = 8, 8, STATUS_HEIGHT;
 		editor:SetData(info.get())
+		editor:SetStatus(nil)
 		info.editor = editor;
 
 		local left, right = math.huge, 0;
@@ -111,6 +185,7 @@ function Advanced:OnShow()
 	end
 
 	DrawEditor(self.Headers.Visibility)
+	DrawEditor(self.Headers.Layout)
 end
 
 env.SharedConfig.Advanced = Advanced;
