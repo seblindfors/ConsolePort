@@ -1,6 +1,7 @@
 <Ui>
 	<!-- Single file models -->
 	<Script file="Actionbar.lua"/>
+	<Script file="Wiring.lua"/>
 	<Script file="Bindings.lua"/>
 	<Script file="ActionMap.lua"/>
 </Ui>

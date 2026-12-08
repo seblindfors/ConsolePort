@@ -116,6 +116,7 @@ function Renderer:Render(provider, title, data, preferCollapsed, useDeviceEdit, 
 	end or function(default, setting, collapsed)
 		if setting.field.advd then collapsed = preferCollapsed end;
 		if setting.field.expd then collapsed = false end;
+		if setting.field.clpd then collapsed = true end;
 		return GetHeader(setting.field.list or default, collapsed)
 	end
 

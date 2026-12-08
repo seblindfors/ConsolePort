@@ -269,12 +269,14 @@ function CPActionConfigButton:SetID(actionID)
 end
 
 function CPActionConfigButton:Update()
-	local bindingID, actionID = self:GetBinding()
+	local bindingID, actionID, isShared = self:GetBinding()
 	local texture = GetActionTexture(actionID)
+	self.isShared = isShared;
 	local vertexc = texture and 1 or 0.25;
 	self.Icon:SetTexture(texture or CPAPI.GetAsset([[Textures\Button\EmptyIcon]]))
 	self.Icon:SetVertexColor(vertexc, vertexc, vertexc)
 	self.Slug:SetBinding(bindingID)
+	self.Slug:SetShown(not isShared)
 	self.Name:SetText(GetActionText(actionID))
 end
 
@@ -296,8 +298,8 @@ function CPActionConfigButton:UpdateEditPrompts()
 	local hints = {
 		env:GetTooltipPromptForClick('LeftClick',    leftClickText,    useMouseHints);
 		env:GetTooltipPromptForClick('RightClick',   L'Clear Slot',    useMouseHints);
-		env:GetTooltipPromptForClick(specialClickID, specialClickText, useMouseHints);
-		env:GetTooltipPromptForClick(cancelClickID,  cancelClickText,  useMouseHints);
+		not self.isShared and env:GetTooltipPromptForClick(specialClickID, specialClickText, useMouseHints) or nil;
+		not self.isShared and env:GetTooltipPromptForClick(cancelClickID,  cancelClickText,  useMouseHints) or nil;
 	};
 
 	self.tooltipHints = hints;
@@ -315,16 +317,20 @@ end
 function CPActionConfigButton:OnEnter()
 	self:LockHighlight()
 	GameTooltip_SetDefaultAnchor(GameTooltip, self)
-	local bindingID, actionID = self:GetBinding()
+	local bindingID, actionID, isShared = self:GetBinding()
 	if GetActionInfo(actionID) then
 		GameTooltip:SetAction(actionID)
 	else
 		GameTooltip:SetText(env:GetBindingName(bindingID), WHITE_FONT_COLOR:GetRGB())
 	end
-	GameTooltip:AddLine(('%s: %s\n'):format(
-		KEY_BINDING,
-		(self.Slug:GetText() or ''):gsub('\n', ' | ')),
-		GameFontGreen:GetTextColor())
+	if isShared then
+		GameTooltip:AddLine(L'Several bars page to this bar. Bindings are set on those bars.'..'\n', GameFontGreen:GetTextColor())
+	else
+		GameTooltip:AddLine(('%s: %s\n'):format(
+			KEY_BINDING,
+			(self.Slug:GetText() or ''):gsub('\n', ' | ')),
+			GameFontGreen:GetTextColor())
+	end
 	for _, line in ipairs(self:UpdatePrompts()) do
 		GameTooltip:AddLine(line)
 	end
@@ -357,7 +363,8 @@ function CPActionConfigButton:OnClick(button)
 end
 
 function CPActionConfigButton:ChangeBinding(isClearEvent)
-	local bindingID = self:GetBinding()
+	local bindingID, _, isShared = self:GetBinding()
+	if isShared then return end;
 	env:TriggerEvent(self:GetBindingEvent(),
 		bindingID,    -- the bindingID to be set or cleared
 		isClearEvent, -- if the binding is to be cleared
