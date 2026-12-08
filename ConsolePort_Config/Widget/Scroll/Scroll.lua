@@ -275,6 +275,9 @@ function CPIconSelector:OnShow()
 end
 
 function CPIconSelector:OnHide()
+	if self.initialized then
+		self.ScrollBox:RemoveDataProvider()
+	end
 	self.iconDataProvider = nil;
 	db.Bindings:ReleaseIconProvider();
 end
