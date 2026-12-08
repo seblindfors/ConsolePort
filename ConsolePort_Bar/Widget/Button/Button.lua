@@ -12,23 +12,37 @@ local SlotButton = Mixin({
 ---------------------------------------------------------------
 	Env = {
 		UpdateState = [[
-			if self::IsFlyoutActive() then return end;
+			local flyout = self:GetAttribute('LABUseCustomFlyout') and self:GetParent():GetFrameRef('flyoutHandler')
+			if ( flyout and flyout:IsVisible() and flyout:GetParent() == self ) then return end;
 
-			local state = ...; self:SetAttribute('state', state)
-			if not state then return end;
+			local state = ...;
+			local prior = self:GetAttribute('state')
+			self:SetAttribute('state', state)
+			if not state then return true end;
+			if ( prior and prior ~= state and self:GetID() == 0 and not self:GetAttribute('wired')
+				and self:GetAttribute('labtype-' .. state) == self:GetAttribute('labtype-' .. prior)
+				and self:GetAttribute('labaction-' .. state) == self:GetAttribute('labaction-' .. prior) ) then
+				return;
+			end
 			local typeof, numBarButtons = type, ]]..NUM_ACTIONBAR_BUTTONS..[[;
 			local pager = self:GetFrameRef('pager')
 
-			local type   = self:GetAttribute(format('labtype-%s', state)) or 'empty';
-			local action = self:GetAttribute(format('labaction-%s', state))
+			local type   = self:GetAttribute('labtype-' .. state) or 'empty';
+			local action = self:GetAttribute('labaction-' .. state)
 			local isActionSlot = (type == 'action' and typeof(action) == 'number');
 			local mainBarActionID = (isActionSlot and action <= numBarButtons and action) or 0;
 			local wiring = isActionSlot and mainBarActionID == 0 and pager and pager:GetAttribute('wiring' .. action);
 			local wasWired = self:GetAttribute('wired')
+			local announced;
+			local oldType, oldField = self:GetAttribute('type'), self:GetAttribute('action_field')
+			local oldAction = oldField and self:GetAttribute(oldField)
 			self:SetID(mainBarActionID)
-			self:SetAttribute('wired', wiring and true or nil)
-
-			self:SetAttribute('type', type)
+			if ( ( wiring and true or nil ) ~= wasWired ) then
+				self:SetAttribute('wired', wiring and true or nil)
+			end
+			if ( type ~= oldType ) then
+				self:SetAttribute('type', type)
+			end
 			if ( type ~= 'empty' and type ~= 'custom' ) then
 				local actionField = (type == 'pet') and 'action' or type;
 				local actionPage  = self:GetAttribute('actionpage') or 1;
@@ -36,18 +50,27 @@ local SlotButton = Mixin({
 				if ( mainBarActionID > 0 ) then
 					action = action + ((actionPage - 1) * numBarButtons)
 					self:CallMethod('ButtonContentsChanged', state, type, action)
+					announced = true;
 				elseif wiring or wasWired then
 					action = wiring and pager::GetActionID(action) or action
 					self:CallMethod('ButtonContentsChanged', state, type, action)
+					announced = true;
 				end
 
-				self:SetAttribute(actionField, action)
-				self:SetAttribute('action_field', actionField)
+				if ( actionField ~= oldField ) then
+					self:SetAttribute('action_field', actionField)
+					self:SetAttribute(actionField, action)
+				elseif ( action ~= oldAction ) then
+					self:SetAttribute(actionField, action)
+				end
 			end
 			if IsPressHoldReleaseSpell then
 				local pressAndHold = false
+				local release = ( type == 'action' ) and 'actionrelease' or nil;
+				if ( self:GetAttribute('typerelease') ~= release ) then
+					self:SetAttribute('typerelease', release)
+				end
 				if type == 'action' then
-					self:SetAttribute('typerelease', 'actionrelease')
 					local actionType, id, subType = GetActionInfo(action)
 					if actionType == 'spell' then
 						pressAndHold = IsPressHoldReleaseSpell(id)
@@ -57,24 +80,21 @@ local SlotButton = Mixin({
 						end
 					end
 				elseif type == 'spell' then
-					self:SetAttribute('typerelease', nil)
 					pressAndHold = IsPressHoldReleaseSpell(action)
-				else
-					self:SetAttribute('typerelease', nil)
 				end
-				self:SetAttribute('pressAndHoldAction', pressAndHold)
+				if ( self:GetAttribute('pressAndHoldAction') ~= pressAndHold ) then
+					self:SetAttribute('pressAndHoldAction', pressAndHold)
+				end
 			end
-			self:CallMethod('OnTypeChanged', type == 'action')
+			if ( type ~= oldType or action ~= oldAction ) then
+				self:CallMethod('OnTypeChanged', type == 'action')
+			end
+			return not announced;
 		]];
-		IsFlyoutActive = [[
-			if not self:GetAttribute('LABUseCustomFlyout')
-			or self:GetAttribute('type') ~= 'action' then return end;
-
-			local type = GetActionInfo(self:GetAttribute('action'))
-			if type ~= 'flyout' then return end;
-
-			local flyoutHandler = self:GetParent():GetFrameRef('flyoutHandler');
-			return flyoutHandler:IsVisible() and flyoutHandler:GetParent() == self;
+		[env.Attributes.Update('state')] = [[
+			if self::UpdateState(message) then
+				self:CallMethod('UpdateAction')
+			end
 		]];
 		[env.Attributes.Update('actionpage')] = [[
 			self:SetAttribute('actionpage', message)
@@ -105,6 +125,14 @@ db:RegisterSafeCallback('OnBarWiringApplied', function()
 		end
 	end
 end, SlotButton)
+
+function SlotButton:ButtonContentsChanged(state, kind, value)
+	state = tostring(state)
+	if ( self.state_types[state] == ( kind or 'empty' ) and self.state_actions[state] == value ) then
+		return self:UpdateAction()
+	end
+	return getmetatable(self).__index.ButtonContentsChanged(self, state, kind, value)
+end
 
 function SlotButton:OnTypeChanged(isAction)
 	env:TriggerEvent(isAction and 'ActionButton.OnActionChanged' or 'ActionButton.OnTypeChanged', self)
