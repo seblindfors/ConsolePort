@@ -390,11 +390,14 @@ end
 -- Handler on/off
 ---------------------------------------------------------------
 function Mouse:SetEnabled(enabled)
-	enabled = enabled and not CPAPI.IsNativeNavigationActive();
+	local isNativeNavigation = CPAPI.IsNativeNavigationActive();
+	enabled = enabled and not isNativeNavigation;
 	self.enabled = enabled;
 	self:EnableGamePadButton(enabled)
-	if enabled then
+	if not isNativeNavigation then
 		db:SetCVar('GamePadCursorAutoEnable', 0)
+	end
+	if enabled then
 		db:SetCVar('CursorFreelookStartDelta', 0.001)
 		db:SetCVar('GamePadCursorCenteredEmulation', 0)
 		self:SetHoverEvents(not CursorControl())

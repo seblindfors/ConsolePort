@@ -1,10 +1,47 @@
-local Keyboard, env, db = CPAPI.EventHandler(ConsolePortKeyboard, {'PLAYER_LOGOUT'}), CPAPI.GetEnv(...);
+local Keyboard, env, db, _, L = CPAPI.EventHandler(ConsolePortKeyboard, {
+	'PLAYER_LOGOUT';
+	'ADDON_ACTION_BLOCKED';
+	'ADDON_ACTION_FORBIDDEN';
+}), CPAPI.GetEnv(...);
 Mixin(Keyboard, CPPropagationMixin, db.Radial.CalcMixin)
 
 local function SetCursorControl(enabled)
 	SetGamePadFreeLook(not enabled)
 	SetGamePadCursorControl(enabled)
 	SetCursor(enabled and 'Interface/Cursor/UI-Cursor-SizeLeft.crosshair' or nil)
+end
+
+---------------------------------------------------------------
+-- Chat under messaging lockdown
+---------------------------------------------------------------
+-- The chat edit box sends through a protected call that addon code
+-- cannot make. A macro button the engine clicks through a binding can,
+-- so the Enter button is claimed on the proxy while a locked chat box
+-- has focus and the press propagates past the keyboard.
+local ChatProxy = CreateFrame('Button', '$parentChatProxy', Keyboard, 'InsecureActionButtonTemplate')
+ChatProxy:RegisterForClicks('AnyDown', 'AnyUp')
+ChatProxy:SetAttribute(CPAPI.ActionTypePress, 'macro')
+ChatProxy:SetAttribute(CPAPI.ActionUseOnKeyDown, true)
+
+Keyboard.IsChatLocked = nop;
+if ( C_ChatInfo.InChatMessagingLockdown and ChatFrameUtil and ChatFrameUtil.GetActiveWindow ) then
+	function Keyboard:IsChatLocked(focus)
+		return C_ChatInfo.InChatMessagingLockdown()
+			and focus == ChatFrameUtil.GetActiveWindow();
+	end
+end
+
+local function GetChatMacro(focus, text)
+	if ( text == '' ) then return end;
+	if ( text:sub(1, 1) == '/' ) then return text end;
+	local chatType = focus:GetAttribute('chatType');
+	if ( chatType == 'WHISPER' or chatType == 'BN_WHISPER' ) then
+		return ('%s %s %s'):format(SLASH_SMART_WHISPER1, focus:GetTellTarget(), text);
+	elseif ( chatType == 'CHANNEL' ) then
+		return ('/%d %s'):format(focus:GetChannelTarget(), text);
+	end
+	local slash = _G['SLASH_'..tostring(chatType)..'1'];
+	return slash and ('%s %s'):format(slash, text);
 end
 
 ---------------------------------------------------------------
@@ -59,17 +96,44 @@ end
 
 function Keyboard:OnGamePadStick(stick, x, y, len)
 	local propagate = false;
-	if self[stick] then
+	if self.grid then
+		propagate = self:GridStick(stick, x, y, len)
+	elseif self[stick] then
 		propagate = self[stick](self, x, y, len)
 	end
 	self:SetPropagation(propagate)
 end
 
+local POINTER_SPEED, MAX_FRAME_TIME = 900, 0.05;
+
+function Keyboard:GridStick(stick, x, y, len)
+	if ( stick == 'Cursor' ) then return true end;
+	local mode = db('keyboardGridPointer');
+	if ( stick == 'Left' or stick == 'Right' ) then
+		if ( mode ~= 'Sticks' ) then return false end;
+		local now = GetTime()
+		local elapsed = min(now - ( self.stickTime[stick] or now ), MAX_FRAME_TIME);
+		self.stickTime[stick] = now;
+		if ( len > VALID_DSP_LEN ) then
+			self.stickHeld[stick] = true;
+			self.Grid:MovePointer(stick, x * POINTER_SPEED * elapsed, -y * POINTER_SPEED * elapsed)
+		elseif self.stickHeld[stick] then
+			self.stickHeld[stick] = nil;
+			self.Grid:ReleasePointer(stick)
+		end
+	elseif ( stick == 'Gyro' and mode == 'Gyro' ) then
+		local grid  = self.Grid;
+		local scale = db('keyboardGridGyroScale');
+		local w, h  = grid:GetSize()
+		grid:SetPointer(stick, w * 0.5 + x * scale * w * 0.5, h * 0.5 - y * scale * h * 0.5)
+	end
+	return false;
+end
+
 function Keyboard:OnGamePadButtonDown(button)
 	local callback = self.commands[button];
 	if callback then
-		callback(self, button)
-		return self:SetPropagation(false)
+		return self:SetPropagation(callback(self, button) == true)
 	end
 	self:SetPropagation(true)
 end
@@ -78,6 +142,21 @@ function Keyboard:OnFocusChanged(frame)
 	self:SetShown(frame)
 	self.focusFrame = frame;
 	self:UpdateSpline()
+	self:UpdateChatClaim(frame)
+end
+
+function Keyboard:UpdateChatClaim(frame)
+	if ( frame and self:IsChatLocked(frame) ) then
+		local key = db(self.grid and 'keyboardGridEnterButton' or 'keyboardEnterButton');
+		if db.Layers:Claim(self, 'MODAL', key, 'click', ChatProxy, 'LeftButton') then
+			self.chatClaim = key;
+		end
+	elseif self.chatClaim then
+		ChatProxy:SetAttribute('macrotext', nil)
+		if db.Layers:Release(self, self.chatClaim) then
+			self.chatClaim = nil;
+		end
+	end
 end
 
 function Keyboard:SetState(state)
@@ -87,6 +166,9 @@ function Keyboard:SetState(state)
 	self.state = state;
 	for widget in self:EnumerateActive() do
 		widget:SetState(state)
+	end
+	if self.grid then
+		self.Grid:SetState(state)
 	end
 	self:UpdateModifierGlyphs()
 end
@@ -149,6 +231,7 @@ function Keyboard:GetFocusKey(index)
 end
 
 function Keyboard:Stroke(button)
+	if self.grid then return false end;
 	local index = env.StrokeIndex[button];
 	if not index then return false end;
 	local key = self:GetFocusKey(index);
@@ -163,24 +246,49 @@ end
 
 function Keyboard:Insert(key)
 	key = key or self.focusSet and self.focusSet.focusKey;
-	if key then
-		self.focusFrame:Insert(key:GetText())
+	if not key then return end;
+	self:HideChooser()
+	local content = key:GetText()
+	local prefix, name, code, suffix = env:ParseCustomCommand(content)
+	if prefix then
+		return self:RunCustomKey(prefix, name, code, suffix)
 	end
+	self.focusFrame:Insert(content)
+end
+
+function Keyboard:HideChooser()
+	if self.grid then
+		return self.Grid:HideChooser()
+	end
+	return self.WordSuggester:ClearOptions()
 end
 
 function Keyboard:Escape(button)
 	if self:Stroke(button) then return end;
+	if self:HideChooser() then return end;
 	ExecuteFrameScript(self.focusFrame, 'OnEscapePressed')
 	self:OnFocusChanged(nil)
 end
 
 function Keyboard:Enter(button)
 	if self:Stroke(button) then return end;
-	ExecuteFrameScript(self.focusFrame, 'OnEnterPressed')
+	local focus, text = self.focusFrame, self.focusFrame:GetText();
+	local macro = button and self.chatClaim and self:IsChatLocked(focus) and GetChatMacro(focus, text);
+	if macro then
+		ChatProxy:SetAttribute('macrotext', macro)
+		focus:SetText('')
+	end
+	self.blocked = nil;
+	ExecuteFrameScript(focus, 'OnEnterPressed')
+	if self.blocked then
+		focus:SetText(text)
+		return CPAPI.Log(L'The game blocked that input here. Your text was kept.')
+	end
 	if self.cachedFocusText then
 		env.DictHandler:Update(env.Dictionary, self.cachedFocusText)
 		self.cachedFocusText = nil;
 	end
+	return not not macro;
 end
 
 function Keyboard:Space(button)
@@ -227,16 +335,120 @@ function Keyboard:NextWord()
 	self.WordSuggester:SetDelta(1)
 end
 
-function Keyboard:AutoCorrect()
-	local word = self.WordSuggester:GetSuggestion()
-	if word then
-		local text = self.focusFrame:GetText()
-		local _, startPos, endPos = utf8.getword(text, self.focusFrame:GetUTF8CursorPosition())
-		if text and word and startPos and endPos then
-			self.focusFrame:SetText(text:sub(0, startPos - 1) .. word .. text:sub(endPos + 1))
-			CPAPI.Next(ExecuteFrameScript, self.focusFrame, 'OnTextChanged', true)
-		end
+function Keyboard:GetSuggestion()
+	if self.grid then
+		return self.Grid:GetSuggestion()
 	end
+	return self.WordSuggester:GetSuggestion()
+end
+
+function Keyboard:AutoCorrect()
+	if ( not self.grid and self.WordSuggester:PickOption() ) then return end;
+	self:InsertWord(self:GetSuggestion())
+end
+
+function Keyboard:InsertWord(word)
+	if not word then return end;
+	local text = self.focusFrame:GetText()
+	local _, startPos, endPos = utf8.getword(text, self.focusFrame:GetUTF8CursorPosition())
+	if text and startPos and endPos then
+		self.focusFrame:SetText(text:sub(0, startPos - 1) .. word .. text:sub(endPos + 1))
+		CPAPI.Next(ExecuteFrameScript, self.focusFrame, 'OnTextChanged', true)
+	end
+end
+
+---------------------------------------------------------------
+-- Grid keys
+---------------------------------------------------------------
+local GRID_PADDING = 16;
+
+local GRID_COMMANDS = {
+	[env.Cmd.Space]  = 'Space';
+	[env.Cmd.Enter]  = 'Enter';
+	[env.Cmd.Erase]  = 'Erase';
+	[env.Cmd.Escape] = 'Escape';
+	[env.Cmd.Layer]  = 'NextLayer';
+	[env.Cmd.Tab]    = 'Tab';
+};
+
+function Keyboard:OnGridKey(key)
+	key:Flash()
+	if key.word then
+		return self:InsertWord(key.word)
+	end
+	if ( key.option ~= nil ) then
+		return self.Grid:ChooseOption(key.option)
+	end
+	local content = key:GetText();
+	local command = GRID_COMMANDS[content];
+	if command then
+		return self[command](self)
+	end
+	local layer = content:match('^{layer(%d+)}$');
+	if layer then
+		return self.Grid:SetLayer(tonumber(layer))
+	end
+	local prefix, name, code, suffix = env:ParseCustomCommand(content)
+	if prefix then
+		return self:RunCustomKey(prefix, name, code, suffix)
+	end
+	self.focusFrame:Insert(content)
+end
+
+function Keyboard:RunCustomKey(prefix, name, code, suffix)
+	local options, err = env:RunCustomCommand(code, name)
+	if not options then
+		return CPAPI.Log(L('Key %s failed: %s', name, tostring(err)))
+	end
+	local focus = self.focusFrame;
+	local function insert(option)
+		focus:Insert(prefix .. option .. suffix)
+	end
+	if ( #options == 0 ) then
+		return CPAPI.Log(L('Key %s has nothing to pick from right now.', name))
+	elseif ( #options == 1 ) then
+		return insert(options[1])
+	end
+	if self.grid then
+		return self.Grid:ShowChooser(options, insert)
+	end
+	self.WordSuggester:SetOptions(options, insert, name)
+end
+
+function Keyboard:GridSelect()
+	local key = self.Grid:GetFocus()
+	if key then
+		self:OnGridKey(key)
+	end
+end
+
+function Keyboard:GridMove(direction)
+	self.Grid:Move(direction)
+end
+
+function Keyboard:NextLayer()
+	self.Grid:SetLayer(self.Grid:GetNextLayer())
+end
+
+function Keyboard:Tab()
+	ExecuteFrameScript(self.focusFrame, 'OnTabPressed')
+end
+
+function Keyboard:MoveToGridPosition()
+	local pos = db('keyboardGridPosition')
+	self:ClearAllPoints()
+	self:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
+	self:OnMoveComplete(self:GetCenter() or UIParent:GetWidth() * 0.5)
+end
+
+function Keyboard:SaveGridPosition()
+	local point, _, relPoint, x, y = self:GetPoint()
+	db('Settings/keyboardGridPosition', {
+		point    = point;
+		relPoint = relPoint;
+		x        = Round(x);
+		y        = Round(y);
+	})
 end
 
 function Keyboard:MoveToCursor()
@@ -250,6 +462,9 @@ end
 function Keyboard:StopMoving()
 	self:StopMovingOrSizing()
 	self:OnMoveComplete(GetScaledCursorPosition())
+	if self.grid then
+		self:SaveGridPosition()
+	end
 end
 
 function Keyboard:OnMoveComplete(x)
@@ -298,6 +513,9 @@ end
 
 function Keyboard:OnTextChanged(text, pos, focus)
 	local word = utf8.getword(text, pos);
+	if self.grid then
+		return self.Grid:OnWordChanged(word)
+	end
 	self.WordSuggester:OnWordChanged(word, focus)
 	self.cachedFocusText = text; -- cache for dictionary
 end
@@ -349,6 +567,10 @@ function Keyboard:OnDataLoaded(...)
 		ConsolePort_KeyboardLayout = defaultLayout;
 	end
 	env.Layout = ConsolePort_KeyboardLayout;
+	if not env:ValidateGridLayout(ConsolePort_KeyboardGridLayout) then
+		ConsolePort_KeyboardGridLayout = env:GetDefaultGridLayout();
+	end
+	env.GridLayout = ConsolePort_KeyboardGridLayout;
 	self:OnLayoutChanged()
 
 	-- Replacement markers
@@ -376,18 +598,69 @@ function Keyboard:OnShow()
 	if not IsGamePadFreelookEnabled() and not db('keyboardAlwaysShow') then
 		return self:OnFocusChanged(nil)
 	end
+	if self.grid then
+		self:MoveToGridPosition()
+		return self:UpdateGridHints()
+	end
 	SetCursorControl(true)  -- to snapshot the cursor position,
 	self:MoveToCursor()     -- move to the cursor position,
 	SetCursorControl(false) -- now we can disable it.
 	self.Controls:SetHighlight(true)
 end
 
+function Keyboard:OnHide()
+	if self.grid then
+		wipe(self.stickHeld)
+		self:HideChooser()
+		self.Grid:HidePointers()
+		if db.UIHandle:IsHintFocus(self) then
+			db.UIHandle:HideHintBar()
+		end
+		db.UIHandle:ClearHintsForFrame(self)
+	end
+end
+
+local GRID_HINTS = {
+	{ 'keyboardGridSelectButton', L'Type'  };
+	{ 'keyboardGridEraseButton',  L'Erase' };
+	{ 'keyboardGridSpaceButton',  L'Space' };
+	{ 'keyboardGridLayerButton',  L'Layer' };
+	{ 'keyboardGridEnterButton',  L'Enter' };
+	{ 'keyboardGridEscapeButton', CLOSE    };
+};
+
+function Keyboard:UpdateGridHints()
+	if not ( self.grid and self:IsShown() ) then return end;
+	local handle = db.UIHandle;
+	handle:SetHintFocus(self)
+	handle:ResetHintBar()
+	for _, hint in ipairs(GRID_HINTS) do
+		handle:AddHint(db(hint[1]), hint[2])
+	end
+	handle.HintBar:Show()
+end
+
 function Keyboard:OnClick()
+	if self.grid then return end;
 	self:OnFocusChanged(nil)
 end
 
 function Keyboard:OnLayoutChanged()
 	self:ReleaseAll()
+	self.Grid:SetShown(self.grid)
+	self.Controls:SetShown(not self.grid)
+	self.Fill:SetShown(not self.grid)
+	self.Edge:SetShown(not self.grid)
+	self.Donut:SetShown(not self.grid)
+	self.WordSuggester:SetShown(not self.grid)
+	if self.grid then
+		self.Grid:SetData(env:CompileGridLayout(env.GridLayout))
+		local width, height = self.Grid:GetSize()
+		self:SetSize(width + GRID_PADDING * 2, height + GRID_PADDING * 2)
+		self.numSets = 0;
+		return;
+	end
+	self:SetSize(160, 160)
 	self.numSets = #env.Layout;
 	for i, set in ipairs(env.Layout) do
 		local widget, newObj = self:Acquire(i)
@@ -404,17 +677,46 @@ end
 function Keyboard:OnVariableChanged()
 	env:ToggleObserver(true)
 	self:SetScale(db('keyboardScale'))
-	self.commands = {
-		[db('keyboardEnterButton')]     = self.Enter;
-		[db('keyboardEraseButton')]     = self.Erase;
-		[db('keyboardSpaceButton')]     = self.Space;
-		[db('keyboardEscapeButton')]    = self.Escape;
-		[db('keyboardMoveLeftButton')]  = self.MoveLeft;
-		[db('keyboardMoveRightButton')] = self.MoveRight;
-		[db('keyboardNextWordButton')]  = self.NextWord;
-		[db('keyboardPrevWordButton')]  = self.PrevWord;
-		[db('keyboardAutoCorrButton')]  = self.AutoCorrect;
-	};
+	local grid = ( db('keyboardStyle') == 'Grid' );
+	if ( grid ~= self.grid ) then
+		self.grid = grid;
+		if env.Layout then
+			self:OnLayoutChanged()
+		end
+	end
+	if self.grid then
+		self.commands = {
+			[db('keyboardGridEnterButton')]     = self.Enter;
+			[db('keyboardGridEraseButton')]     = self.Erase;
+			[db('keyboardGridSpaceButton')]     = self.Space;
+			[db('keyboardGridEscapeButton')]    = self.Escape;
+			[db('keyboardGridSelectButton')]    = self.GridSelect;
+			[db('keyboardGridLayerButton')]     = self.NextLayer;
+			[db('keyboardGridMoveLeftButton')]  = self.MoveLeft;
+			[db('keyboardGridMoveRightButton')] = self.MoveRight;
+			PADDUP    = GenerateClosure(self.GridMove, self, 'UP');
+			PADDDOWN  = GenerateClosure(self.GridMove, self, 'DOWN');
+			PADDLEFT  = GenerateClosure(self.GridMove, self, 'LEFT');
+			PADDRIGHT = GenerateClosure(self.GridMove, self, 'RIGHT');
+		};
+	else
+		self.commands = {
+			[db('keyboardEnterButton')]     = self.Enter;
+			[db('keyboardEraseButton')]     = self.Erase;
+			[db('keyboardSpaceButton')]     = self.Space;
+			[db('keyboardEscapeButton')]    = self.Escape;
+			[db('keyboardMoveLeftButton')]  = self.MoveLeft;
+			[db('keyboardMoveRightButton')] = self.MoveRight;
+			[db('keyboardNextWordButton')]  = self.NextWord;
+			[db('keyboardPrevWordButton')]  = self.PrevWord;
+			[db('keyboardAutoCorrButton')]  = self.AutoCorrect;
+		};
+	end
+	if self.focusFrame then
+		self:UpdateChatClaim(nil)
+		self:UpdateChatClaim(self.focusFrame)
+	end
+	self:UpdateGridHints()
 	local controls = { {''}, {''}, {''}, {''} };
 	for varID, cmd in pairs({
 		keyboardEraseButton  = env.Cmd.Erase;
@@ -438,17 +740,44 @@ end
 
 db:RegisterCallbacks(Keyboard.OnVariableChanged, Keyboard,
 	'Settings/keyboardScale',
+	'Settings/keyboardStyle',
 	'Settings/keyboardEraseButton',
 	'Settings/keyboardEnterButton',
 	'Settings/keyboardSpaceButton',
 	'Settings/keyboardEscapeButton',
+	'Settings/keyboardMoveLeftButton',
+	'Settings/keyboardMoveRightButton',
+	'Settings/keyboardNextWordButton',
+	'Settings/keyboardPrevWordButton',
+	'Settings/keyboardAutoCorrButton',
+	'Settings/keyboardGridEnterButton',
+	'Settings/keyboardGridEraseButton',
+	'Settings/keyboardGridSpaceButton',
+	'Settings/keyboardGridEscapeButton',
+	'Settings/keyboardGridSelectButton',
+	'Settings/keyboardGridLayerButton',
+	'Settings/keyboardGridMoveLeftButton',
+	'Settings/keyboardGridMoveRightButton',
+	'Settings/keyboardGridPointer',
 	'Settings/keyboardDictPattern',
 	'Settings/keyboardDictAlphabet'
 );
 
+db:RegisterCallback('Settings/keyboardGridPosition', function(self)
+	if ( self.grid and self:IsShown() ) then
+		self:MoveToGridPosition()
+	end
+end, Keyboard)
+
 function Keyboard:PLAYER_LOGOUT()
 	env.DictHandler:Normalize(env.Dictionary)
 end
+
+function Keyboard:ADDON_ACTION_BLOCKED()
+	self.blocked = true;
+end
+
+Keyboard.ADDON_ACTION_FORBIDDEN = Keyboard.ADDON_ACTION_BLOCKED;
 
 ---------------------------------------------------------------
 -- Init
@@ -457,8 +786,10 @@ Keyboard.Fill:SetVertexColor(0.12, 0.12, 0.12, .75)
 Keyboard.Edge:SetVertexColor(0.35, 0.35, 0.35, .75)
 Keyboard.Donut:SetVertexColor(0.35, 0.35, 0.35, .75)
 
+Keyboard.stickHeld, Keyboard.stickTime = {}, {};
 Keyboard:EnableGamePadStick(true)
 Keyboard:SetClampRectInsets(-70, 70, 70, -70)
 CPAPI.Start(Keyboard)
 CPAPI.Specialize(Keyboard.Controls, env.CharsetMixin)
+CPAPI.Specialize(Keyboard.Grid, env.GridMixin)
 CPFocusPoolMixin.CreateFramePool(Keyboard, 'PieMenu', 'CPKeyboardSet', env.CharsetMixin)

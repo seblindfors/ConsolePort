@@ -1093,8 +1093,8 @@ function Loadout:GetPresetSaveFrame()
 		);
 
 		frame.pager = CreateCheckBox(
-			L'Export action page logic',
-			L'Include the current action page logic in the preset data.'
+			L'Export action bar paging',
+			L'Include the current action bar paging in the preset data.'
 		);
 		frame.pager.disableTooltipHints = true;
 
@@ -1141,7 +1141,7 @@ function Loadout:GetPresetSaveFrame()
 	self.presetSaveFrame.options.tooltipHints = tooltipHints;
 	self.presetSaveFrame.options.disableTooltipHints = not tooltipHints;
 
-	self.presetSaveFrame.pager:SetEnabled(db('actionPageCondition') ~= nil or db('actionPageResponse') ~= nil);
+	self.presetSaveFrame.pager:SetEnabled(db('barWiring') ~= nil);
 
 	return self.presetSaveFrame;
 end
@@ -1200,10 +1200,7 @@ function Loadout:OnSave(values, exportSettings, exportPager)
 		preset.settings = CopyTable(env('Settings'))
 	end
 	if exportPager then
-		preset.pager = {
-			actionPageCondition = db('actionPageCondition');
-			actionPageResponse  = db('actionPageResponse');
-		};
+		preset.pager = { barWiring = db('barWiring') };
 	end
 	env(PATH('Presets', values.name), preset)
 

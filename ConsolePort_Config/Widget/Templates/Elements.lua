@@ -636,6 +636,17 @@ Elements.ActionbarMapper = ActionbarMapper;
 
 local function GetActionButtonBinding(button)
 	local actionID = button:GetID()
+	local barID, index = db.Actionbar:GetFormattedIDs(actionID)
+	local owners = db.Wiring:GetPageOwners(barID)
+	local owner = owners[1] and owners[1].bar;
+	for _, claim in ipairs(owners) do
+		if ( claim.bar ~= owner ) then
+			return db('Actionbar/Action/'..actionID), actionID, true;
+		end
+	end
+	if owner then
+		return db('Actionbar/Action/'..db.Actionbar:GetSlotID(owner, index)), actionID;
+	end
 	return db('Actionbar/Action/'..actionID), actionID;
 end
 
@@ -671,12 +682,12 @@ local function IsMainActionBar(value)
 	elseif type(value) == 'table' then
 		barID = value.bar;
 	end
-	return barID ~= nil and ( barID == 1 or barID == db.Actionbar:GetGamepadPagedBar() );
+	return barID ~= nil and ( barID == db.Wiring:GetKeyboardMain() or barID == db.Actionbar:GetGamepadBarID(1) );
 end
 
 local function IsActivePage(barID, activePage)
 	if db.Actionbar:IsGamepadBar(barID) then
-		return barID == db.Actionbar:GetGamepadPage();
+		return ( db.Wiring:HasRules(barID) or db.Wiring:IsPage(barID) ) and db.Wiring:IsActiveBar(barID);
 	end
 	return barID == activePage;
 end
@@ -690,7 +701,7 @@ function ActionbarMapper:Init(elementData)
 end
 
 function ActionbarMapper:SetMinMaxRange(data)
-	self.rangeMin, self.rangeMax = db.Actionbar:GetSlotRange(data.bar)
+	self.slotIndex = tInvert(db.Actionbar:GetSlots(data.bar));
 end
 
 function ActionbarMapper:UpdateActivePage(activePage)
@@ -721,16 +732,8 @@ function ActionbarMapper:UpdateChildren(data)
 end
 
 function ActionbarMapper:GetButtonForActionID(actionID)
-	if actionID < self.rangeMin or actionID > self.rangeMax then
-		return nil;
-	end
-	for i = 1, NUM_ACTIONBAR_BUTTONS do
-		local button = self[i];
-		if ( button and button:GetID() == actionID ) then
-			return button;
-		end
-	end
-	return nil;
+	local index = self.slotIndex[actionID];
+	return index and self[index] or nil;
 end
 
 function ActionbarMapper:UpdateSlotHighlight(actionID, highlight)
@@ -762,7 +765,8 @@ do	-- Placeholder icon function for action bars that do not have an icon.
 
 	function ActionbarMapper:UpdateInfo(data)
 		local page = data.page or data.bar;
-		self.Name:SetText(data.name)
+		local slots = db.Actionbar:IsGamepadBar(data.bar) and db.Actionbar:GetSlotText(data.bar);
+		self.Name:SetText(slots and ('%s\n%s'):format(data.name, GRAY_FONT_COLOR:WrapTextInColorCode(slots)) or data.name)
 		self.Page:SetText(page ~= 0 and page or '')
 		if data.icon then
 			self.Icon:SetTexCoord(0, 1, 0, 1)
@@ -848,17 +852,16 @@ function ActionbarMapper:OnInfoLeave()
 end
 
 function ActionbarMapper:ACTIONBAR_SLOT_CHANGED(actionID)
-	if actionID >= self.rangeMin and actionID <= self.rangeMax then
-		local button = self[actionID - self.rangeMin + 1];
-		if button then
-			button:Update()
-		end
+	local button = self:GetButtonForActionID(actionID)
+	if button then
+		button:Update()
 	end
 end
 
 function ActionbarMapper:Data(datapoint)
 	return {
 		bar   = datapoint.bar;
+		page  = datapoint.page;
 		name  = datapoint.field.name;
 		icon  = datapoint.field.icon;
 		info  = datapoint.field.info;

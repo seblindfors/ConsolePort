@@ -172,7 +172,7 @@ function Placer:IsGroupVisible(container)
 end
 
 function Placer:GetPagedBar()
-	return db.Actionbar.Gamepad and db.Actionbar:GetGamepadPagedBar() or 1;
+	return db.Actionbar:GetGamepadBarID(1) or 1;
 end
 
 function Placer:FindPageForBar(barID)

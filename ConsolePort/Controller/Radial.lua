@@ -661,15 +661,16 @@ function Radial:OnActiveDeviceChanged()
 	end
 end
 
+local STICK_STRUCT = {
+	Movement = {'Left', 'Movement'};
+	Camera   = {'Right', 'Camera'};
+	Gyro     = {'Gyro', 'Look'};
+};
+
 function Radial:GetStickStruct(type)
-	if ( not type or type == DEFAULT ) then
-		type = db('radialPrimaryStick');
-	end
-	return ({
-		Movement = {'Left', 'Movement'};
-		Camera   = {'Right', 'Camera'};
-		Gyro     = {'Gyro', 'Look'};
-	})[type]
+	return STICK_STRUCT[type]
+		or STICK_STRUCT[db('radialPrimaryStick')]
+		or STICK_STRUCT.Movement;
 end
 
 ---------------------------------------------------------------

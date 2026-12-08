@@ -493,6 +493,7 @@ end
 function Grid:MoveMicroButtonsNow()
 	self.Divider1:SetShown(self.props.micromenu)
 	if not self.props.micromenu then return end;
+	env.UIHandler:HideMicroMenuArt()
 	self:RefreshMicroButtons()
 	for button, index in pairs(self.MicroButtons) do
 		if ( button:GetParent() ~= self ) then

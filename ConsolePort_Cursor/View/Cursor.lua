@@ -414,13 +414,16 @@ function Cursor:Navigate(key)
 	-- Navigation algorithm (so I remember what this does):
 	-- 1. With unlimited access, scan the entire UI stack, but prioritize the current frame.
 	-- 2. With optimized algorithm, scan the current frame and its children, then the entire UI stack.
-	-- 3. With neither, scan the entire visible panel UI stack.
+	-- 3. With neither, or from a container slot, scan the entire visible panel UI stack.
 	-- 4. If no target is found, navigate to the closest candidate.
 	local target, changed;
-	if db('UIaccessUnlimited') then
-		target, changed = self:SetCurrent(self:ReverseScanUI(self:GetCurrentNode(), key))
+	local current = self:GetCurrentNode();
+	if Hooks:IsContainerSlot(current) then
+		target, changed = self:SetCurrent(self:FlatScanStack(key))
+	elseif db('UIaccessUnlimited') then
+		target, changed = self:SetCurrent(self:ReverseScanUI(current, key))
 	elseif db('UIalgoOptimize') then
-		target, changed = self:SetCurrent(self:ReverseScanStack(self:GetCurrentNode(), key))
+		target, changed = self:SetCurrent(self:ReverseScanStack(current, key))
 	else
 		target, changed = self:SetCurrent(self:FlatScanStack(key))
 	end

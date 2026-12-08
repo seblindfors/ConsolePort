@@ -3,19 +3,13 @@
 ---------------------------------------------------------------
 -- Unifies action page changing on all secure headers and
 -- extends the secure API to get arbitrary action data.
--- The following attributes can be modified to load a different
--- driver, in order to replicate functionality in other addons:
---   Settings/actionPageCondition : macro condition
---   Settings/actionPageResponse  : response to condition
+-- Pages come from bar wiring: every bar with rules has one state
+-- on the pager holding the bar it shows, and the main action
+-- bar's state gives the action page.
 
 local Pager, _, db = Mixin(CPAPI.EventHandler(ConsolePortPager, {'UPDATE_BONUS_ACTIONBAR'}), CPAPI.SecureEnvironmentMixin), ...;
 db:Register('Pager', Pager)
 Pager:Execute('headers = newtable()')
-
-local Gamepad = db.Actionbar.Gamepad;
-local GAMEPAD_WIDTH  = Gamepad and Gamepad.Width or 0;
-local GAMEPAD_FORMS  = Gamepad and Gamepad.Stance.Count or 0;
-local GAMEPAD_STANCE = Gamepad and db.Actionbar:GetSlotID(Gamepad.BarOffset + Gamepad.Stance.Bar, 1) or 0;
 
 ---------------------------------------------------------------
 -- Action page swapper
@@ -36,41 +30,21 @@ Pager:WrapScript(Pager, 'PreClick', (([[
 ---------------------------------------------------------------
 -- Action page driver
 ---------------------------------------------------------------
-function Pager:GetDefaultPageCondition()
-	-- NOTE: this macro condition does not assume the correct page from the state driver.
-	-- The generic values are used to push an update to the handler, which uses a secure
-	-- replica of ActionBarController_UpdateAll to set the actual page attribute.
-	local conditionFormat = '[%s] %d; '
-	local count, cond = 0, ''
-	for i, macroCondition in ipairs({
-		----------------------------------
-		'possessbar', 'overridebar', 'shapeshift',
-		'bar:2', 'bar:3', 'bar:4', 'bar:5', 'bar:6',
-		'bonusbar:1', 'bonusbar:2', 'bonusbar:3', 'bonusbar:4', 'bonusbar:5'
-		----------------------------------
-	}) do cond = cond .. conditionFormat:format(macroCondition, i) count = i end
-	-- append the list for the default bar (1) when none of the conditions apply.
-	cond = cond .. (count + 1)
-	----------------------------------
-	return cond
-end
-
--- Replica of ActionBarController_UpdateAll (FrameXML\ActionBarController.lua)
-local DEFAULT_PAGE_RESPONSE = ([[
-	if HasVehicleActionBar and HasVehicleActionBar() then
-		newstate = GetVehicleBarIndex()
-	elseif HasOverrideActionBar and HasOverrideActionBar() then
-		newstate = GetOverrideBarIndex()
-	elseif HasTempShapeshiftActionBar() then
-		newstate = GetTempShapeshiftBarIndex()
-	elseif GetBonusBarOffset() > 0 then
-		newstate = GetBonusBarOffset() + %s
+-- The main bar's rules resolve to a page. With no rule in
+-- effect the page is the one picked with the paging bindings.
+local MAIN_BAR        = db.Wiring:GetKeyboardMain();
+local OWNER_STATE     = 'wiringbar%d';
+local OWNER_ATTRIBUTE = 'state-'..OWNER_STATE;
+local PAGE_WATCHER    = 'actionpage';
+local PAGE_CONDITION  = '[bar:2] 2; [bar:3] 3; [bar:4] 4; [bar:5] 5; [bar:6] 6; 1';
+local PAGE_RESPONSE   = CPAPI.ConvertSecureBody(([[
+	local target = self:GetAttribute('%s')
+	local slot, page = self::ResolveTarget(target, 1)
+	if page and page ~= %d then
+		newstate = page
 	else
 		newstate = GetActionBarPage()
 	end
-]]):format(NUM_ACTIONBAR_PAGES);
-
-local HEADER_RESPONSE = [[
 	self:SetAttribute('actionpage', newstate)
 	for i = #headers, 1, -1 do
 		local header = headers[i];
@@ -81,47 +55,96 @@ local HEADER_RESPONSE = [[
 		end
 	end
 	self:CallMethod('OnActionPageChanged', newstate)
-]];
-
-function Pager:GetDefaultPageResponse()
-	return DEFAULT_PAGE_RESPONSE;
-end
-
-function Pager:GetHeaderResponse()
-	return HEADER_RESPONSE;
-end
-
-function Pager:SetConditionAndResponse(condition, response)
-	RegisterStateDriver(self, 'actionpage', condition)
-	self:SetAttribute('_onstate-actionpage', response)
-end
+]]):format(OWNER_ATTRIBUTE:format(MAIN_BAR), MAIN_BAR));
 
 function Pager:GetPageCondition()
-	return db('actionPageCondition') or self:GetDefaultPageCondition()
+	return db.Wiring:GetBarDriver(MAIN_BAR, true);
 end
 
-function Pager:GetPageResponse()
-	return db('actionPageResponse') or self:GetDefaultPageResponse()
+-- @return target : bar or special type the bar shows, nil without rules
+function Pager:GetWiringTarget(barID)
+	return self:GetAttribute(OWNER_ATTRIBUTE:format(barID))
 end
 
 function Pager:GetCurrentPage()
-	return loadstring(format('local newstate = %d; %s; return newstate;',
-		tonumber(SecureCmdOptionParse(self:GetPageCondition())) or 1,
-		self:GetPageResponse()))()
+	local page = db.Wiring:GetActiveBar(MAIN_BAR)
+	return page ~= MAIN_BAR and page or GetActionBarPage();
 end
 
 function Pager:OnDataLoaded()
-	local driver, response = self:GetPageCondition(), self:GetPageResponse()
-	response = response .. self:GetHeaderResponse()
-	self:SetConditionAndResponse(driver, response)
-	if Gamepad then
-		self:SetAttribute('gamepadpagedfirst', db.Actionbar:GetSlotID(db.Actionbar:GetGamepadPagedBar(), 1))
-	end
-	return CPAPI.KeepMeForLater;
+	db.Wiring:Load()
+	self:SetAttribute('_onstate-'..PAGE_WATCHER, PAGE_RESPONSE)
+	RegisterStateDriver(self, PAGE_WATCHER, PAGE_CONDITION)
+	self:UpdateWiring()
+	return CPAPI.BurnAfterReading;
 end
 
-db:RegisterSafeCallback('Settings/actionPageCondition', Pager.OnDataLoaded, Pager)
-db:RegisterSafeCallback('Settings/actionPageResponse', Pager.OnDataLoaded, Pager)
+---------------------------------------------------------------
+-- Bar wiring
+---------------------------------------------------------------
+-- A bar with rules has its driver as a state, resolved by the
+-- input layer controller. Its slots name the bar and button they
+-- belong to, and every bar in use lists its slots, so a slot is
+-- resolved from the state alone. A state change sends the page to
+-- the headers.
+local SLOT_ATTRIBUTE = 'wiring%d';
+local SLOT_OWNER     = '%d:%d';
+local BAR_ATTRIBUTE  = 'wiringslots%d';
+
+function Pager:GetWiringAttributes()
+	local ActionBarAPI, Wiring = db.Actionbar, db.Wiring;
+	local attributes, owners = {}, {};
+	local function AddBar(barID)
+		local slots = {};
+		for index = 1, ActionBarAPI:GetBarWidth(barID) do
+			slots[index] = ActionBarAPI:GetSlotID(barID, index);
+		end
+		attributes[BAR_ATTRIBUTE:format(barID)] = table.concat(slots, ' ');
+		return slots;
+	end
+	for _, barID in ipairs(Wiring:GetOwners()) do
+		owners[barID] = Wiring:GetBarDriver(barID);
+		for index, slot in ipairs(AddBar(barID)) do
+			attributes[SLOT_ATTRIBUTE:format(slot)] = SLOT_OWNER:format(barID, index);
+		end
+		for _, rule in ipairs(Wiring:GetRules(barID)) do
+			if not Wiring:IsSpecialPage(rule.bar) then
+				AddBar(rule.bar)
+			end
+		end
+	end
+	return attributes, owners;
+end
+
+function Pager:UpdateWiring()
+	local attributes, owners = self:GetWiringAttributes()
+	for attribute in pairs(self.Wired or {}) do
+		if not attributes[attribute] then
+			self:SetAttribute(attribute, nil)
+		end
+	end
+	for attribute, value in pairs(attributes) do
+		self:SetAttribute(attribute, value)
+	end
+	for barID in pairs(self.Owners or {}) do
+		if not owners[barID] then
+			db.Layers:UnregisterStateDriver(self, OWNER_STATE:format(barID))
+			self:SetAttribute(OWNER_ATTRIBUTE:format(barID), nil)
+		end
+	end
+	for barID, driver in pairs(owners) do
+		local name = OWNER_STATE:format(barID)
+		self:SetAttribute('_onstate-'..name, PAGE_RESPONSE)
+		db.Layers:RegisterStateDriver(self, name, driver)
+	end
+	self.Wired, self.Owners = attributes, owners;
+	if not InCombatLockdown() then
+		self:Execute('local newstate; ' .. PAGE_RESPONSE)
+	end
+	db:TriggerEvent('OnBarWiringApplied')
+end
+
+db:RegisterSafeCallback('OnBarWiringChanged', Pager.UpdateWiring, Pager)
 
 ---------------------------------------------------------------
 -- Spell headers
@@ -136,8 +159,47 @@ db:RegisterSafeCallback('Settings/actionPageResponse', Pager.OnDataLoaded, Pager
 --  GetActionSpellInfo : spell information about an action slot
 --  IsHarmfulAction    : check if the action slot is harmful
 --  IsHelpfulAction    : check if the action slot is helpful
+--  ResolveTarget      : slot and page of a button on a wiring target
 ---------------------------------------------------------------
+local SPECIAL_PAGE, SPECIAL_PAGES = [[(special == %q and ( %s ))]], {};
+local LIVE_PAGE, LIVE_PAGES = [[(%s and %s() and %s())]], {};
+local TYPE_PAGE = [[(%s and ( not %s or %s() ) and %s())]];
+for _, state in ipairs(db.Wiring.Special) do
+	if state.index then
+		LIVE_PAGES[#LIVE_PAGES + 1] = LIVE_PAGE:format(state.has, state.has, state.index);
+	end
+end
+for i, state in ipairs(db.Wiring.Special) do
+	SPECIAL_PAGES[i] = SPECIAL_PAGE:format(state.type, state.index
+		and TYPE_PAGE:format(state.index, state.has, state.has, state.index)
+		or table.concat(LIVE_PAGES, ' or '));
+end
+
 Pager.Env = {
+	-----------------------------------------------------------
+	-- @param special : bar, or type of a special page
+	-- @param index   : button on the bar
+	-- @return slot, page
+	ResolveTarget = ([[
+		local special, index = ...
+		local below;
+		if special then
+			special, below = strsplit(':', special)
+		end
+		local bar = tonumber(special)
+		if bar then
+			local slots = self:GetAttribute('wiringslots' .. bar)
+			local slot = slots and select(index, strsplit(' ', slots))
+			return tonumber(slot), bar
+		end
+		local page = %s;
+		if page and page > 0 then
+			return ( ( page - 1 ) * %d ) + index, page
+		end
+		if below then
+			return self::ResolveTarget(below, index)
+		end
+	]]):format(table.concat(SPECIAL_PAGES, ' or '), NUM_ACTIONBAR_BUTTONS);
 	GetActionID = ([[
 		local id = ...
 		if id then
@@ -146,18 +208,16 @@ Pager.Env = {
 			if id >= 1 and id <= btns then
 				return ( ( page - 1 ) * btns ) + id
 			end
-			local gpFirst = self:GetAttribute('gamepadpagedfirst') or 0
-			if gpFirst > 0 and id >= gpFirst and id < gpFirst + %d then
-				local bonus = page - %d
-				if bonus >= 1 and bonus <= %d then
-					return %d + ( ( bonus - 1 ) * %d ) + ( id - gpFirst )
-				elseif bonus > %d then
-					return ( ( page - 1 ) * btns ) + ( id - gpFirst ) + 1
-				end
+			local wiring = self:GetAttribute('wiring' .. id)
+			if wiring then
+				local owner, index = strsplit(':', wiring)
+				local target = self:GetAttribute('state-wiringbar' .. owner)
+				index = tonumber(index)
+				return self::ResolveTarget(target, index) or id
 			end
 			return id
 		end
-	]]):format(NUM_ACTIONBAR_BUTTONS, GAMEPAD_WIDTH, NUM_ACTIONBAR_PAGES, GAMEPAD_FORMS, GAMEPAD_STANCE, GAMEPAD_WIDTH, GAMEPAD_FORMS);
+	]]):format(NUM_ACTIONBAR_BUTTONS);
 	GetActionInfo = [[
 		local id = self::GetActionID(...)
 		if id then

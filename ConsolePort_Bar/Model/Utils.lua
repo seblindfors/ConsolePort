@@ -537,8 +537,8 @@ function env:ApplyPresetOptions(preset)
 		preset.settings = nil;
 	end
 	if preset.pager then
-		for path, data in pairs(preset.pager) do
-			self.db('Settings/'..path, data)
+		if preset.pager.barWiring then
+			self.db('Settings/barWiring', preset.pager.barWiring)
 		end
 		preset.pager = nil;
 	end
