@@ -166,11 +166,19 @@ function env:ValidateSetID(rawName)
 	end
 end
 
+local STARTER_PAGES = 3;
+
 function env:GetStarterSet()
-	return {
+	local set = {
 		env.SecureHandlerMap.binding(db.Bindings.Custom.UnitMenu);
 		env.SecureHandlerMap.binding(db.Bindings.Custom.MenuRing);
-	}
+	};
+	if db.Actionbar.Gamepad then
+		for page = 1, STARTER_PAGES do
+			tinsert(set, env.SecureHandlerMap.page(page))
+		end
+	end
+	return set;
 end
 
 ---------------------------------------------------------------
