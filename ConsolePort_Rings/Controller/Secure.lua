@@ -27,7 +27,7 @@ Secure:CreateEnvironment({
 
 		local numActive = #RING;
 		local radius, itemSize = self::SetDynamicRadius(numActive)
-		local invertY = self:GetAttribute('axisInversion')
+		local invertY = self:GetAttribute('axisInversion') or 1;
 
 		self:SetAttribute(%q, self::GetButtonsHeld())
 		self:SetAttribute('state', set)
@@ -449,8 +449,9 @@ end
 
 function Secure:OnPositionChanged()
 	local pos = db('ringPosition')
+	local point = pos.point or 'CENTER';
 	self:ClearAllPoints()
-	self:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
+	self:SetPoint(point, UIParent, pos.relPoint or point, pos.x or 0, pos.y or 0)
 end
 
 function Secure:OnAcceptButtonChanged()
