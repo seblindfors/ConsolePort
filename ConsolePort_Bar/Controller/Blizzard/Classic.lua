@@ -36,6 +36,8 @@ function env.UIHandler:HideBagsBar()
 	end
 end
 
+env.UIHandler.HideMicroMenuArt = nop;
+
 local function NPE_LoadUI()
 	if not (Tutorials and Tutorials.AddSpellToActionBar) then return end
 
