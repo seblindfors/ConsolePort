@@ -90,6 +90,37 @@ if (SpellBookFrame and SpellBookCloseButton) then
 	SpellBookFrame.CloseButton = SpellBookCloseButton;
 end
 
+-- Forever class trainer:
+if CPAPI.IsCamelotVersion then
+	local function focusTrainIfClipped(trainer, row)
+		if row:GetAttribute(env.Attributes.IgnoreNode) and trainer.TrainButton:IsVisible()
+		and RegionUtil.IsDescendantOfOrSame(env.Cursor:GetCurrentNode(), row) then
+			env.Cursor:SetCurrentNodeIfActive(trainer.TrainButton)
+		end
+	end
+
+	local function updateTrainerRows(trainer)
+		-- A clipped row's full rectangle can obscure Train in the cursor scan.
+		local buttonTop = trainer.TrainButton:IsShown() and CPAPI.Scrub(trainer.TrainButton:GetTop());
+		for _, row in ipairs(trainer.ScrollBox:GetFrames()) do
+			local bottom = CPAPI.Scrub(row:GetBottom())
+			local ignore = buttonTop and bottom and bottom <= buttonTop or nil;
+			if row:GetAttribute(env.Attributes.IgnoreNode) ~= ignore then
+				row:SetAttribute(env.Attributes.IgnoreNode, ignore)
+				if ignore and env.Cursor and RegionUtil.IsDescendantOfOrSame(env.Cursor:GetCurrentNode(), row) then
+					RunNextFrame(GenerateClosure(focusTrainIfClipped, trainer, row))
+				end
+			end
+		end
+	end
+
+	_('Blizzard_TrainerUI', function()
+		local trainer = ClassTrainerFrame;
+		trainer.ScrollBox:RegisterCallback(ScrollBoxListMixin.Event.OnUpdate, updateTrainerRows, trainer)
+		updateTrainerRows(trainer)
+	end)
+end
+
 -- PVP match results:
 -- The PvP match results frame has a scroll box with a data provider that is recreated on every
 -- rendered frame. If the cursor focuses a line in the scroll box, it will flicker around the
