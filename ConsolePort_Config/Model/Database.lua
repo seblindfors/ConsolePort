@@ -156,6 +156,7 @@ ConsolePortConfig = {
 	GetEnvironment = CPAPI.Static(env);
 	CreatePanel    = function(_, ...) return env:CreatePanel(...) end;
 	IsLoaded       = CPAPI.Static(false);
+	IsShown        = CPAPI.Static(false);
 	Show = nop, Hide = nop;
 }; -- dummy until loaded.
 

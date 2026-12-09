@@ -19,8 +19,9 @@ local SlotButton = Mixin({
 			local prior = self:GetAttribute('state')
 			self:SetAttribute('state', state)
 			if not state then return true end;
+			local stateType = self:GetAttribute('labtype-' .. state)
 			if ( prior and prior ~= state and self:GetID() == 0 and not self:GetAttribute('wired')
-				and self:GetAttribute('labtype-' .. state) == self:GetAttribute('labtype-' .. prior)
+				and stateType ~= 'custom' and stateType == self:GetAttribute('labtype-' .. prior)
 				and self:GetAttribute('labaction-' .. state) == self:GetAttribute('labaction-' .. prior) ) then
 				return;
 			end
