@@ -39,6 +39,7 @@ function MockRingButton:OnLoad()
 end
 
 function MockRingButton:UpdateText()
+	if self:GetParent().iconsOnlyPreview then return end
 	RunNextFrame(function()
 		self:GetParent():SetSliceText(self:GetID(), self:GetActiveText())
 	end)

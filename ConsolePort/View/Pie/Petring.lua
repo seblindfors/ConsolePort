@@ -36,6 +36,10 @@ function Petring:UpdateButtons()
 	]]):format(NUM_PET_ACTION_SLOTS))
 end
 
+function Petring:CancelForDisconnect()
+	self:Hide()
+end
+
 function Petring:OnDataLoaded()
 	local sticks = db.Radial:GetStickStruct(db('petRingPrimaryStick'))
 	db.Radial:Register(self, 'UtilityRing', {
@@ -95,7 +99,7 @@ Petring:WrapScript(Petring, 'PreClick', (([[
 	if down then
 
 		self:Show()
-	else
+	elseif self:IsShown() then
 		local index = self:Run(GetIndex)
 		if index then
 			local button = self:GetFrameRef(tostring(index))

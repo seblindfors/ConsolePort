@@ -48,7 +48,7 @@ function Button:UpdateAlpha(closure, state)
 	if ( self.forceIgnore ~= nil  ) then
 		ignoreParentAlpha = self.forceIgnore;
 	end
-	self:SetIgnoreParentAlpha(ignoreParentAlpha)
+	self:SetIgnoreParentAlpha(ignoreParentAlpha and not env('dynamicBarHUD'))
 end
 
 function Button:OnLoad()
@@ -140,6 +140,7 @@ function CPGroupBar:OnLoad()
 	env:RegisterCallback('OnMasqueLoaded', self.OnMasqueLoaded, self)
 	env:RegisterCallbacks(self.OnVariableChanged, self,
 		'Settings/disableDND',
+		'Settings/dynamicBarHUD',
 		'Settings/showMainIcons',
 		'Settings/showCooldownText'
 	);
@@ -251,6 +252,7 @@ function CPGroupBar:OnVariableChanged()
 	local showMainIcons    = env('showMainIcons')
 	for _, button in pairs(self.buttons) do
 		button:DisableDragNDrop(disableDND)
+		button:UpdateAlpha()
 		button.Hotkey:SetShown(showMainIcons)
 	end
 end

@@ -24,12 +24,8 @@ local function OnCooldownDone(self)
 end
 
 function CPPetRingButton:Init(i)
-	local x, y, r = 0, 0, 68; -- index, xOffset, yOffset, radius
-	local angle = ( i - 4 ) * rad( 360 / (NUM_PET_ACTION_SLOTS) );
-
-	self.textureRotation = rad(270) - angle;
+	self.textureRotation = 0
 	self:SetAttribute('action', i)
-	self:SetPoint('CENTER', x + r * math.cos(angle), -(y + r * math.sin(angle)))
 
 	local name = self:GetName()
 	self.cooldown       = self.cooldown or _G[name..'Cooldown'];
@@ -52,7 +48,7 @@ function CPPetRingButton:Init(i)
 	if self.IconMask then
 		self.icon:RemoveMaskTexture(self.IconMask)
 	end
-	self.icon:AddMaskTexture(self:GetParent().Ring.Mask)
+	-- Each icon now occupies its own rectangular cell.
 	self.icon:SetRotation(self.textureRotation)
 	self.icon:SetAllPoints()
 
@@ -81,20 +77,13 @@ function CPPetRingButton:Init(i)
 	self.HighlightTexture = self:GetHighlightTexture()
 	self.CheckedTexture   = self:GetCheckedTexture()
 
-	self.PushedTexture:SetTexture(env.GetAsset'Textures\\Button\\Pet10Pushed')
-	self.PushedTexture:SetPoint('TOPLEFT', -6, 6)
-	self.PushedTexture:SetPoint('BOTTOMRIGHT', 6, -6)
-	self.PushedTexture:SetRotation(self.textureRotation)
-
-	self.HighlightTexture:SetTexture(env.GetAsset'Textures\\Button\\Pet10Hilite')
-	self.HighlightTexture:SetPoint('TOPLEFT', -6, 6)
-	self.HighlightTexture:SetPoint('BOTTOMRIGHT', 6, -6)
-	self.HighlightTexture:SetRotation(self.textureRotation)
-
-	self.CheckedTexture:SetTexture(env.GetAsset'Textures\\Button\\Pet10Checked')
-	self.CheckedTexture:SetPoint('TOPLEFT', -6, 6)
-	self.CheckedTexture:SetPoint('BOTTOMRIGHT', 6, -6)
-	self.CheckedTexture:SetRotation(self.textureRotation)
+	self.PushedTexture:SetColorTexture(1,1,1,.25)
+	self.HighlightTexture:SetColorTexture(1,1,1,.2)
+	self.CheckedTexture:SetColorTexture(1,.85,.2,.3)
+	for _,overlay in ipairs({self.PushedTexture,self.HighlightTexture,self.CheckedTexture}) do
+		overlay:ClearAllPoints()
+		overlay:SetAllPoints(self)
+	end
 
 	self.cooldown:SetDrawSwipe(false)
 	self.cooldown:SetDrawBling(false)
@@ -142,7 +131,7 @@ end
 
 function CPPetRingButton:OnSizeChanged(width, height)
 	local normalX, normalY = width * (46/32), height * (46/32);
-	self.PushedTexture:SetSize(normalX, normalY)
+	-- The pushed overlay follows the rectangular button anchors.
 	self.NormalTexture:SetSize(normalX, normalY)
 	self.NormalTexture2:SetSize(normalX, normalY)
 end
@@ -278,6 +267,9 @@ end
 function CPPetRing:SetProps(props)
 	self:SetDynamicProps(props)
 
+	self.Ring:Hide() -- circular backdrop only; portrait, health and power remain on the unit button
+	env:DockContext(self,80)
+	for i,button in ipairs(self.Buttons) do env:DockContext(button,80+i) end
 	local showStatus = props.status;
 	local hri = showStatus and -4 or 0;
 	self:SetHitRectInsets(hri, hri, hri, hri)

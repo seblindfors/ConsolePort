@@ -28,10 +28,17 @@ Ring:CreateEnvironment({
 	GetHoveredUnit = [[
 		if not self:IsShown() then return end;
 		local index = self::GetIndex()
-		return index and UNITS[index] or nil;
+		local unit = index and UNITS[index]
+		return unit and UnitExists(unit) and unit or nil
 	]];
 	OnUnitPoolChanged = [[
-		local list = ...;
+		local list, changedUnit = ...;
+		if list == unitList then
+			if changedUnit and self:IsShown() then self::CancelSelection() end
+			return
+		end
+		if self:IsShown() then self::CancelSelection() end
+		unitList = list
 		UNITS = wipe(UNITS)
 		for unit in list:gmatch('[^;]+') do
 			UNITS[#UNITS + 1] = unit;
@@ -43,15 +50,22 @@ Ring:CreateEnvironment({
 	SetAcceptBinding = [[
 		local enabled = ...;
 		local button, name = self:GetAttribute('acceptButton'), self:GetName();
+		layers::ReleaseAll(name)
+		if not enabled or not button then return end
 		for _, binding in ipairs({ self::GetBindingsForButton(button) }) do
-			if enabled then
-				layers::Claim(name, 'MODAL', binding, 'click', name, 'accept')
-			else
-				layers::Release(name, binding)
-			end
+			layers::Claim(name, 'MODAL', binding, 'click', name, 'accept')
 		end
 	]];
+	CancelSelection = [[
+		assistOpen = nil
+		self:SetAttribute('discardRelease', true)
+		self:SetAttribute(TYPE, nil)
+		self:SetAttribute('unit', nil)
+		self::SetAcceptBinding(false)
+		self:Hide()
+	]];
 	Open = [[
+		if self:IsShown() or #UNITS == 0 then return end
 		self:SetAttribute('unit', nil)
 		self::UpdateSize()
 		self:Show()
@@ -60,8 +74,8 @@ Ring:CreateEnvironment({
 		end
 	]];
 	Commit = [[
-		local index = self::GetIndex()
-		local unit = index and UNITS[index] or nil;
+		if assistOpen or not self:IsShown() then return end
+		local unit = self::GetHoveredUnit()
 		self:SetAttribute('unit', unit)
 		self:SetAttribute(TYPE, unit and 'target' or nil)
 		self::SetAcceptBinding(false)
@@ -87,10 +101,19 @@ Ring:CreateEnvironment({
 	]];
 })
 
+function Ring:CancelForDisconnect()
+	self:Run([[ self::CancelSelection() ]])
+end
+
 Ring:Wrap('PreClick', [[
 	self:SetAttribute(TYPE, nil)
+	if assistOpen then return end
+	if self:GetAttribute('discardRelease') then
+		if not down then return end
+		self:SetAttribute('discardRelease', nil)
+	end
 	if ( button == 'accept' ) then
-		if not down then self::Commit() end
+		if not down and not self:GetAttribute('pressAndHold') then self::Commit() end
 	elseif self:GetAttribute('pressAndHold') then
 		if down then self::Open() else self::Commit() end
 	elseif not down then
@@ -273,6 +296,7 @@ end
 
 function Unitbutton:SetUnit(unit)
 	self.unit = unit;
+	self.displayedGUID = not InCombatLockdown() and CPAPI.Scrub(UnitGUID(unit)) or nil
 	self:SetUnitEventsRegistered(Ring:IsShown())
 	SetPortraitTexture(self.Portrait, unit)
 	self.Border:SetVertexColor(Ring:GetUnitColor(unit):GetRGB())
@@ -320,12 +344,21 @@ function Ring:OnUnitsChanged(list)
 	for unit in list:gmatch('[^;]+') do
 		units[#units + 1] = unit;
 	end
-	self:UpdateButtons()
+	if self:IsShown() then self:UpdateButtons() end
+end
+
+function Ring:ReleaseUnitButtons()
+	for button in self:EnumerateActive() do
+		button:SetUnitEventsRegistered(false)
+		button.unit, button.displayedGUID = nil, nil
+	end
+	self:ReleaseAll()
+	wipe(self.Registry)
 end
 
 function Ring:UpdateButtons()
-	if not self.radialLoaded then return end;
-	self:ReleaseAll()
+	if not self.radialLoaded or not self:IsShown() then return end
+	self:ReleaseUnitButtons()
 	self.HealthPool:ReleaseAll()
 	wipe(self.Slices)
 
@@ -406,6 +439,7 @@ function Ring:SetUnitEventsRegistered(enabled)
 end
 
 function Ring:UpdateHealthSlices()
+	if not self:IsShown() then return end
 	for index in ipairs(self.Units) do
 		self:UpdateHealthSlice(index)
 	end
@@ -449,9 +483,9 @@ function Ring:BeginCast(isChannel)
 	if not self:IsShown() then return end;
 	local index = self:GetFocusIndex()
 	if not ( index and self.Units[index] ) then return end;
-	local name, _, _, startTimeMS, endTimeMS = (isChannel and UnitChannelInfo or UnitCastingInfo)('player')
+	local _, _, _, startTimeMS, endTimeMS = (isChannel and UnitChannelInfo or UnitCastingInfo)('player')
 	startTimeMS, endTimeMS = CPAPI.Scrub(startTimeMS), CPAPI.Scrub(endTimeMS)
-	if not ( name and startTimeMS and endTimeMS and endTimeMS > startTimeMS ) then return end;
+	if not ( startTimeMS and endTimeMS and endTimeMS > startTimeMS ) then return end;
 
 	local zoom = GetZoomForFraction(isChannel and 1 or 0)
 	self.CastSlice.Slice:SetTexCoord(0.5 - zoom, 0.5 + zoom, 0.5 - zoom, 0.5 + zoom)
@@ -503,7 +537,24 @@ function Ring:UNIT_SPELLCAST_STOP()          self:EndCast() end
 function Ring:UNIT_SPELLCAST_CHANNEL_STOP()  self:EndCast() end
 function Ring:UNIT_SPELLCAST_INTERRUPTED()   self:EndCast() end
 
-Ring:HookScript('OnHide', GenerateClosure(Ring.EndCast, Ring))
+Ring:HookScript('OnHide', function(self)
+	self:EndCast()
+	if self.FlashAnim then self.FlashAnim:Stop(); self.FlashSlice:Hide() end
+	if self.Unitframe then self.Unitframe:ClearUnit() end
+end)
+
+-- Restricted targeting operates on unit tokens. Outside combat, roster events
+-- can also identify a replacement occupant without any change in token order.
+function Ring:GROUP_ROSTER_UPDATE()
+	if not self:IsShown() or InCombatLockdown() then return end
+	for button in self:EnumerateActive() do
+		if button.displayedGUID and button.displayedGUID ~= CPAPI.Scrub(UnitGUID(button.unit)) then
+			return self:Run([[ self::CancelSelection() ]])
+		end
+	end
+end
+
+Ring.UNIT_PET = Ring.GROUP_ROSTER_UPDATE
 
 function Ring:PLAYER_ROLES_ASSIGNED()
 	for button in self:EnumerateActive() do
@@ -529,11 +580,14 @@ function Ring:OnPrimaryStickChanged()
 end
 
 function Ring:OnPressAndHoldChanged()
-	self:SetAttribute('pressAndHold', db('targetRingPressAndHold'))
+	local hold = db('targetRingPressAndHold')
+	if self:GetAttribute('pressAndHold') ~= hold and self:IsShown() then self:Run([[ self::CancelSelection() ]]) end
+	self:SetAttribute('pressAndHold', hold)
 end
 
 function Ring:OnAcceptButtonChanged()
 	self:SetAttribute('acceptButton', db('targetRingAcceptButton'))
+	self:Run([[ if self:IsShown() and not assistOpen and not self:GetAttribute('pressAndHold') then self::SetAcceptBinding(true) end ]])
 end
 
 function Ring:GetAssistSpells()
@@ -575,6 +629,8 @@ function Ring:RegisterEvents()
 		'UNIT_SPELLCAST_CHANNEL_STOP',
 	}) do self:RegisterUnitEvent(event, 'player') end
 	self:RegisterEvent('PLAYER_ROLES_ASSIGNED')
+	self:RegisterEvent('GROUP_ROSTER_UPDATE')
+	self:RegisterEvent('UNIT_PET')
 end
 
 function Ring:UpdateActiveState()
@@ -608,12 +664,10 @@ function Ring:UpdateActiveState()
 		self:RegisterEvents()
 		env.UnitPool:RegisterConsumer(self, 'TargetRing')
 	elseif self.radialLoaded then
+		self:Run([[ self::CancelSelection(); self::OnUnitPoolChanged('') ]])
 		env.UnitPool:UnregisterConsumer('TargetRing')
 		self:UnregisterAllEvents()
-		for button in self:EnumerateActive() do
-			button:UnregisterAllEvents()
-		end
-		self:ReleaseAll()
+		self:ReleaseUnitButtons()
 		if self.HealthPool then
 			self.HealthPool:ReleaseAll()
 			self.Unitframe:ClearUnit()

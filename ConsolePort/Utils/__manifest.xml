@@ -4,8 +4,11 @@
 	<Script file="Utils.lua"/>
 	<Script file="Macro.lua"/>
 	<Script file="Locale.lua"/>
+	<Script file="Client.lua"/>
 	<Script file="Const.lua"/>
 	<Script file="Wrapper.lua"/>
+	<Script file="Gameplay.lua"/>
+	<Script file="Disenchant.lua"/>
 	<Script file="Assets.lua"/>
 	<Script file="Color.lua"/>
 	<Script file="UIFade.lua"/>

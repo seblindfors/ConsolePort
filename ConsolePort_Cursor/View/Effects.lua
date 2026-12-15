@@ -13,6 +13,7 @@ function Cursor:SetAnchorForNode(node)
 end
 
 function Cursor:SetCustomAnchor(anchor, force)
+	self.anchorX, self.anchorY = nil, nil
 	self.customAnchor = anchor;
 	self.forceAnchor  = force;
 	if anchor then
@@ -28,8 +29,15 @@ end
 function Cursor:RefreshAnchor()
 	if not self:GetCustomAnchor() then
 		local node = self:GetCurrentNode()
-		self:ClearAllPoints()
-		self:SetPoint('CENTER', node, 'CENTER', Node.GetCenterPos(node))
+		local x, y = Node.GetCenterScaled(node)
+		if x and y then
+			local ratio = UIParent:GetEffectiveScale() / self:GetEffectiveScale()
+			x, y = x * ratio, y * ratio
+			if x == self.anchorX and y == self.anchorY then return end
+			self:ClearAllPoints()
+			self:SetPoint('CENTER', UIParent, 'BOTTOMLEFT', x, y)
+			self.anchorX, self.anchorY = x, y
+		end
 	end
 end
 
@@ -45,7 +53,7 @@ function Cursor:Move()
 	if node then
 		self:ClearHighlight()
 		local newX, newY = Node.GetCenter(node)
-		local oldX, oldY = self:GetCenter()
+		local oldX, oldY = CPAPI.Scrub(self:GetCenter())
 		if oldX and oldY and newX and newY and self:IsVisible() then
 			self.Enlarge:SetStartDelay(0.05)
 			self.ScaleInOut:ConfigureScale()
@@ -159,16 +167,17 @@ function Cursor:ClearHighlight()
 end
 
 function Cursor:SetHighlight(node)
-	if node and (not node.IsEnabled or node:IsEnabled())
-    and not node:GetAttribute(env.Attributes.IgnoreMime) then
-		self.Mime:SetNode(node)
-	else
-		self:ClearHighlight()
+	if Node.IsRelevant(node) and (not node.IsEnabled or CPAPI.Scrub(node:IsEnabled())) then
+		local ignore = node:GetAttribute(env.Attributes.IgnoreMime)
+		if not (issecretvalue and issecretvalue(ignore)) and not ignore then
+			return self.Mime:SetNode(node)
+		end
 	end
+	self:ClearHighlight()
 end
 
 function Cursor.Mime:SetFontString(region)
-	if region:IsShown() and region:GetFont() then
+	if CPAPI.Scrub(region:IsShown()) and CPAPI.Scrub(region:GetFont()) then
 		local obj = self.Fonts:Acquire()
 		obj:SetFont(obj.GetFont(region))
 		obj:SetText(obj.GetText(region))
@@ -184,12 +193,13 @@ function Cursor.Mime:SetFontString(region)
 end
 
 function Cursor.Mime:SetTexture(region)
-	if region:IsShown() then
+	if CPAPI.Scrub(region:IsShown()) then
 		local obj = self.Textures:Acquire()
-		if obj.GetAtlas(region) then
-			obj:SetAtlas(obj.GetAtlas(region))
+		local atlas = CPAPI.Scrub(obj.GetAtlas(region))
+		if atlas then
+			obj:SetAtlas(atlas)
 		else
-			local texture = obj.GetTexture(region)
+			local texture = CPAPI.Scrub(obj.GetTexture(region))
 			-- DEPRECATED: returns File Data ID <num> in 9.0
 			if (type(texture) == 'string') and texture:find('^[Cc]olor-') then
 				obj:SetColorTexture(CPAPI.Hex2RGB(texture:sub(7), true))
@@ -215,14 +225,14 @@ function Cursor.Mime:SetNode(node)
 	self:SetSize(node:GetSize())
 	self:SetScale(node:GetEffectiveScale() / Cursor:GetEffectiveScale())
 	self:Show()
-	for i=1, node:GetNumPoints() do
-		self:SetPoint(node:GetPoint(i))
-	end
+	self:SetPoint('CENTER', node, 'CENTER')
 	self.Scale:Stop()
 	self.Scale:Play()
 end
 
 function Cursor.Mime:Clear()
+	self.Scale:Stop()
+	self:ClearAllPoints()
 	self.Fonts:ReleaseAll()
 	self.Textures:ReleaseAll()
 	self:Hide()
@@ -230,7 +240,9 @@ end
 
 function Cursor.Mime:MimeRegions(region, ...)
 	if region then
-		if (region:GetDrawLayer() == 'HIGHLIGHT') then
+		if not (region.IsForbidden and region:IsForbidden())
+		and not (region.IsAnchoringRestricted and region:IsAnchoringRestricted())
+		and CPAPI.Scrub(region:GetDrawLayer()) == 'HIGHLIGHT' then
 			if (region:GetObjectType() == 'Texture') then
 				self:SetTexture(region)
 			elseif (region:GetObjectType() == 'FontString') then
@@ -276,10 +288,6 @@ function Cursor.Mime.Scale:OnPlay()
 
 	self.Enlarge:SetStartDelay(Cursor.ScaleInOut.Enlarge:GetStartDelay())
 	self.Shrink:SetStartDelay(Cursor.ScaleInOut.Shrink:GetStartDelay())
-end
-
-function Cursor.ScaleInOut:OnPlay()
-	Cursor.Mime:SetParent(Cursor:GetCurrentNode() or Cursor)
 end
 
 do  -- Set up animation scripts

@@ -23,7 +23,7 @@
 				<Alpha parentKey="PulseOut" childKey="BgRunes" startDelay="1.5" duration="1.5" order="1" fromAlpha="0" toAlpha="0"/>
 				<Scripts>
 					<OnLoad>
-						self:Play();
+						if not CPAPI.IsModernVersion then self:Play() end
 					</OnLoad>
 				</Scripts>
 			</AnimationGroup>
@@ -31,7 +31,7 @@
 				<Rotation childKey="BgRunes" duration="30" order="1" degrees="-360"/>
 				<Scripts>
 					<OnLoad>
-						self:Play();
+						if not CPAPI.IsModernVersion then self:Play() end
 					</OnLoad>
 				</Scripts>
 			</AnimationGroup>

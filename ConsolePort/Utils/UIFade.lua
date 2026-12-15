@@ -13,65 +13,119 @@ local function SetAlpha(frame, alpha)
 	getmetatable(frame).__index.SetAlpha(frame, alpha)
 end
 
+local active = {}
+local releaseFlash
 function FADE:Remove(frame)
-	tDeleteItem(self, frame)
+	if active[frame] then
+		active[frame] = nil
+		tDeleteItem(self, frame)
+		if #self == 0 then self:SetScript('OnUpdate', nil) end
+	end
 end
 
-function FADE:Add(frame, fadeInfo)
-	SetAlpha(frame, fadeInfo.startAlpha)
-	frame.fadeInfo = fadeInfo
-
-	local index = 1
-	while self[index] do
-		-- If frame is already set to fade then return
-		if self[index] == frame then
-			return
-		end
-		index = index + 1
+function FADE:Add(frame, info)
+	if releaseFlash then releaseFlash(frame) end
+	local previous = active[frame]
+	if previous then
+		-- Reversals start at the visible alpha. The latest completion owns the frame.
+		if previous.endAlpha == info.endAlpha and previous.timeToFade == info.timeToFade
+			and not previous.finishedFunc and not info.finishedFunc then return end
+		info.startAlpha = frame:GetAlpha()
 	end
-	tinsert(self, frame)
+	if not previous then tinsert(self, frame) end
+	info.fadeTimer = 0
+	active[frame] = info
+	SetAlpha(frame, info.startAlpha)
 	self:SetScript('OnUpdate', self.Update)
 end
 
 function FADE:Update(elapsed)
-	local index = 1
-	local frame, fadeInfo
-	while self[index] do
-		frame = self[index]
-		fadeInfo = self[index].fadeInfo
-		-- Reset the timer if there isn't one, this is just an internal counter
-		if ( not fadeInfo.fadeTimer ) then
-			fadeInfo.fadeTimer = 0
-		end
-		fadeInfo.fadeTimer = fadeInfo.fadeTimer + elapsed
-
-		-- If the fadeTimer is less then the desired fade time then set the alpha otherwise hold the fade state, call the finished function, or just finish the fade
-		if fadeInfo.fadeTimer < fadeInfo.timeToFade then
-			if fadeInfo.mode == 'IN' then
-				SetAlpha(frame, (fadeInfo.fadeTimer / fadeInfo.timeToFade) * (fadeInfo.endAlpha - fadeInfo.startAlpha) + fadeInfo.startAlpha)
-			elseif fadeInfo.mode == 'OUT' then
-				SetAlpha(frame, ((fadeInfo.timeToFade - fadeInfo.fadeTimer) / fadeInfo.timeToFade) * (fadeInfo.startAlpha - fadeInfo.endAlpha)  + fadeInfo.endAlpha)
-			end
-		else
-			SetAlpha(frame, fadeInfo.endAlpha)
-			-- If there is a fadeHoldTime then wait until its passed to continue on
-			if fadeInfo.fadeHoldTime and fadeInfo.fadeHoldTime > 0  then
-				fadeInfo.fadeHoldTime = fadeInfo.fadeHoldTime - elapsed
+	for index = #self, 1, -1 do
+		local frame = self[index]
+		local info = active[frame]
+		if info then
+			info.fadeTimer = info.fadeTimer + elapsed
+			if info.fadeTimer < info.timeToFade then
+				local t = info.fadeTimer / info.timeToFade
+				t = t*t*(3-2*t)
+				SetAlpha(frame, info.startAlpha + t*(info.endAlpha-info.startAlpha))
 			else
-				-- Complete the fade and call the finished function if there is one
-				self:Remove(frame)
-				if fadeInfo.finishedFunc then
-					fadeInfo.finishedFunc(fadeInfo.finishedArg1, fadeInfo.finishedArg2, fadeInfo.finishedArg3, fadeInfo.finishedArg4)
-					fadeInfo.finishedFunc = nil
+				SetAlpha(frame, info.endAlpha)
+				if info.fadeTimer >= info.timeToFade + (info.fadeHoldTime or 0) then
+					self:Remove(frame)
+					if info.settledObserver then info.settledObserver() end
+     if info.finishedFunc then info.finishedFunc(info.finishedArg1, info.finishedArg2, info.finishedArg3, info.finishedArg4) end
 				end
 			end
 		end
-
-		index = index + 1
 	end
+end
 
-	if #self == 0 then
-		self:SetScript('OnUpdate', nil)
+function db.Alpha.Goal(frame) return active[frame] and active[frame].endAlpha end
+
+-- A replaced or cancelled fade discards its observer along with its state.
+function db.Alpha.WhenSettled(frame,goal,callback)
+ local info=active[frame]
+ if info and info.endAlpha==goal then info.settledObserver=callback;return true end
+end
+
+function db.Alpha.Cancel(frame, alpha)
+	FADE:Remove(frame)
+	if alpha ~= nil then SetAlpha(frame, alpha) end
+end
+
+-- Native transform groups run only while visible and never own the frame's anchors.
+function db.Alpha.Transform(frame, from, to, a, b, duration)
+	local group=frame:CreateAnimationGroup()
+	if from~=to then
+		local scale=group:CreateAnimation('Scale')
+		scale:SetScaleFrom(from,from); scale:SetScaleTo(to,to); scale:SetDuration(duration); scale:SetSmoothing('OUT')
+	end
+	local fade=group:CreateAnimation('Alpha')
+	fade:SetFromAlpha(a); fade:SetToAlpha(b); fade:SetDuration(duration); fade:SetSmoothing('IN_OUT')
+	return group,fade
+end
+
+-- Leave tooltip content, comparisons, closure and native outgoing fades with the owner.
+function db.Alpha.AttachTooltip(tip)
+	local last,group,fade
+	tip:HookScript('OnShow',function(self)
+		if self:IsForbidden() or self:IsProtected() or CPAPI.IsObjectRestricted(self) then return end
+		local now=GetTime()
+		if last and now-last < .12 then return end
+		local alpha=CPAPI.Scrub(self:GetAlpha())
+		if not alpha or alpha<=0 then return end
+		if not group then group,fade=db.Alpha.Transform(self,1,1,0,1,.10) end
+		fade:SetFromAlpha(alpha*.82); fade:SetToAlpha(alpha); group:Play()
+	end)
+	tip:HookScript('OnHide',function() if group then group:Stop() end; last=GetTime() end)
+	return tip
+end
+
+-- Choose only a presentation delay. User-defined durations and actionable alerts
+-- keep their original animation and deadlines.
+function db.Alpha.AdaptRewardDuration(alert)
+	if alert:IsForbidden() or alert:IsProtected() or CPAPI.IsObjectRestricted(alert) then return end
+	local queue=alert.queue
+	if not queue or not alert.waitAndAnimOut or not alert.waitAndAnimOut:IsPlaying()
+		or not alert.ManagesOwnOutroAnimation
+		or not alert:ManagesOwnOutroAnimation() or alert:IsMouseOver() or not AlertFrame_PlayOutAnimation then return end
+	local duration=CPAPI.Scrub(alert.duration)
+	if (issecretvalue and issecretvalue(alert.duration)) or duration~=nil and duration~=4 then return end
+	local delay
+	if queue==MoneyWonAlertSystem then delay=2.8
+	elseif queue==LootAlertSystem and C_Item and C_Item.GetItemInfo then
+		local link=CPAPI.Scrub(alert.hyperlink)
+		if type(link)=='string' and link:find('item:',1,true) then
+			local quality=CPAPI.Scrub(select(3,C_Item.GetItemInfo(link)))
+			if quality and quality<=2 then delay=3 elseif quality and quality>=3 then delay=5.5 end
+		end
+	elseif queue==AchievementAlertSystem or queue==CriteriaAlertSystem or queue==WorldQuestCompleteAlertSystem
+		or queue==NewPetAlertSystem or queue==NewMountAlertSystem or queue==NewToyAlertSystem
+		or queue==NewCosmeticAlertFrameSystem or queue==LootUpgradeAlertSystem or queue==LegendaryItemAlertSystem then delay=5.5 end
+	if delay then
+		alert.waitAndAnimOut:Stop()
+		AlertFrame_PlayOutAnimation(alert,delay)
 	end
 end
 
@@ -125,11 +179,27 @@ db.Alpha.Fader = setmetatable({
 ---------------------------------------------------------------
 local FLASH = CreateFrame('FRAME')
 
+local flashing = {}
 local FlashTimers = {}
 local FlashTimerRefCount = {}
 
+releaseFlash = function(frame)
+	if not flashing[frame] then return end
+	flashing[frame]=nil
+	tDeleteItem(FLASH,frame)
+	frame.flashTimer=nil
+	local id=frame.syncId
+	if id and FlashTimerRefCount[id] then
+		FlashTimerRefCount[id]=FlashTimerRefCount[id]-1
+		if FlashTimerRefCount[id]==0 then FlashTimers[id],FlashTimerRefCount[id]=nil,nil end
+		frame.syncId=nil
+	end
+	if #FLASH==0 then FLASH:SetScript('OnUpdate',nil) end
+end
+
 -- Function to stop flashing
 function FLASH:Stop(frame, alpha)
+	flashing[frame]=nil
 	tDeleteItem(self, frame)
 	SetAlpha(frame, alpha or 1.0)
 	frame.flashTimer = nil
@@ -203,6 +273,7 @@ end;
 -- Function to start a frame flashing
 db.Alpha.Flash = function(frame, fadeInTime, fadeOutTime, flashDuration, showWhenDone, flashInHoldTime, flashOutHoldTime, syncId)
 	if frame then
+		FADE:Remove(frame)
 		local index = 1
 		-- If frame is already set to flash then return
 		while FLASH[index] do
@@ -238,6 +309,7 @@ db.Alpha.Flash = function(frame, fadeInTime, fadeOutTime, flashDuration, showWhe
 		-- How long to hold the faded out state
 		frame.flashOutHoldTime = flashOutHoldTime
 
+		flashing[frame]=true
 		tinsert(FLASH, frame)
 
 		FLASH:SetScript('OnUpdate', FLASH.Update)

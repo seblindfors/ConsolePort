@@ -16,7 +16,7 @@ CPActionBar = Mixin({
 		]];
 		OnRelease = [[
 			manager:SetAttribute(self:GetAttribute('signature'), self::IsOverrideApplicable())
-			manager::RefreshBindings(nil)
+			manager::RefreshBindings(self:GetName())
 		]];
 		IsOverrideApplicable = [[
 			local override = self:GetAttribute('override')

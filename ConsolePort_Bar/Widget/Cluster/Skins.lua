@@ -83,6 +83,8 @@ local function SetBackground(self, mask)
 end
 
 local function OnChargeCooldownSet(self)
+	env:RegisterHUDCooldown(self)
+	if self.SetHideCountdownNumbers then self:SetHideCountdownNumbers(true) end
 	self:SetUseCircularEdge(true)
 	self:SetEdgeTexture(Assets.CooldownEdge)
 end

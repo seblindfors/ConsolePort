@@ -53,7 +53,7 @@ end
 
 function InputAPI:GetActiveWidget(id, owner)
 	local widget = self.Widgets[id];
-	if (widget and widget:GetAttribute('owner') == owner) then
+	if (widget and not widget.refreshAfterCombat and widget.activeOverride and widget.activeOverride.owner == owner) then
 		return widget;
 	end
 end
@@ -82,6 +82,14 @@ function InputAPI:SetButton(id, owner, ...)
 end
 
 ---------------------------------------------------------------
+-- Use the focused bag slot through Blizzard's native secure item action.
+function InputAPI:SetBagUse(id,owner,bag,slot)
+	local widget=self:GetWidget(id,owner)
+	return widget:SetOverride({owner=owner,isPriority=true,attributes={
+		[CPAPI.ActionTypeRelease]='item',item=bag..' '..slot,
+	}})
+end
+
 -- @value : macrotext
 function InputAPI:SetMacro(id, owner, ...)
 	return self:GetWidget(id, owner):Macro(...)
@@ -109,7 +117,7 @@ end
 --  @isPriority : whether this binding should be prioritized
 --  @click      : (optional) emulated mouse button
 
-function InputMixin:Button(value, isPriority, click)
+function InputMixin:Button(value, isPriority, click, nativeOnly)
 	return self:SetOverride({
 		owner = self:GetAttribute('owner');
 		button = click;
@@ -117,6 +125,7 @@ function InputMixin:Button(value, isPriority, click)
 		attributes = {
 			[CPAPI.ActionTypeRelease] = 'click';
 			clickbutton = value;
+			nativeClickOnly = nativeOnly or false;
 		}
 	})
 end
@@ -146,11 +155,12 @@ function InputMixin:Global(value, isPriority, click)
 end
 
 function InputMixin:Command(isPriority, click, name, func, init, clear, ...)
-	self[name] = func
-	if init then
-		init(self, ...)
-	end
 	return self:SetOverride({
+		command = name;
+		func = func;
+		init = init;
+		args = init and {...};
+		numArgs = select('#', ...);
 		owner = self:GetAttribute('owner');
 		clear = clear;
 		button = click;
@@ -167,18 +177,43 @@ end
 ---------------------------------------------------------------
 function InputMixin:SetOverride(data)
 	self[data.isPriority and 1 or 2] = data
-	if data.attributes then
-		for attribute, value in pairs(data.attributes) do
-			self:SetAttribute(attribute, value)
-		end
-	end
-	self:SetOverrideBinding(
-		data.isPriority,
-		self:GetAttribute('id'),
-		data.target or self:GetName(),
-		data.button or 'LeftButton'
-	);
+	self:RefreshOverride()
 	return self
+end
+
+-- The secure layer registry identifies a widget by frame name. Publish only
+-- its winning slot so a later low-priority request cannot replace NAV.
+function InputMixin:RefreshOverride(reassert)
+	if InCombatLockdown() then
+		self.refreshAfterCombat = true
+		return
+	end
+	local winner = self[1] or self[2]
+	local previous = self.activeOverride
+	local resuming = self.refreshAfterCombat
+	self.refreshAfterCombat = nil
+	if previous ~= winner then
+		if self.state then self.discardRelease = true; self:Clear() end
+		if previous and previous.clear then previous.clear(self) end
+		if previous and previous.command then self[previous.command] = nil end
+		self.activeOverride = winner
+		if winner and winner.command then self[winner.command] = winner.func end
+	elseif not resuming and not reassert then
+		return
+	end
+	if not winner then
+		self:SetAttribute(CPAPI.ActionTypeRelease, nil)
+		self:ClearOverrideBinding()
+		if previous and CPAPI.JournalReadback then CPAPI.JournalReadback('bindingRelease',self) end
+		return
+	end
+	if resuming and previous == winner and winner.clear then winner.clear(self) end
+	if (previous ~= winner or resuming) and winner.init then
+		winner.init(self, unpack(winner.args, 1, winner.numArgs))
+	end
+	for attribute, value in pairs(winner.attributes) do self:SetAttribute(attribute, value) end
+	self:SetOverrideBinding(winner.isPriority, self:GetAttribute('id'),
+		winner.target or self:GetName(), winner.button or 'LeftButton')
 end
 
 function InputMixin:HasOwner(owner)
@@ -198,30 +233,10 @@ function InputMixin:GetOverride(isPriority)
 end
 
 function InputMixin:ClearOverride(owner)
-	if owner then
-		local i = self:HasOwner(owner)
-		if i then
-			self:ClearDataAndBinding(i)
-			local other = self[i % 2 + 1];
-			if other then -- reinstate other
-				return self:SetOverride(other)
-			end
-		end
-		return -- do nothing if owner is faulty
+	for i = 1, 2 do
+		if not owner or (self[i] and self[i].owner == owner) then self[i] = nil end
 	end
-	self:ClearDataAndBinding(1, 2)
-end
-
-function InputMixin:ClearDataAndBinding(...)
-	for i=1, select('#', ...) do
-		local idx = select(i, ...)
-		local data = self[idx]
-		if data and data.clear then
-			data.clear(self)
-		end
-		self[idx] = nil;
-	end
-	self:ClearOverrideBinding()
+	self:RefreshOverride()
 end
 
 ---------------------------------------------------------------
@@ -229,36 +244,86 @@ end
 ---------------------------------------------------------------
 InputMixin.timer = 0;
 
+local function suppressDisconnectedRelease(button, _, down)
+	if down then button.discardRelease = nil; return end
+	if button.discardRelease and not InCombatLockdown() then
+		button.suppressedAction = button:GetAttribute(CPAPI.ActionTypeRelease)
+		button:SetAttribute(CPAPI.ActionTypeRelease, nil)
+	elseif not button.discardRelease and CPAPI.JournalBagUse and button:GetAttribute(CPAPI.ActionTypeRelease)=='item' then
+		CPAPI.JournalBagUse(button:GetAttribute('item'))
+	end
+end
+
+local function restoreSuppressedAction(button)
+	if button.suppressedAction then
+		button:SetAttribute(CPAPI.ActionTypeRelease, button.suppressedAction)
+		button.suppressedAction = nil
+	end
+end
+
 function InputMixin:OnLoad(id)
 	self:RegisterForClicks('AnyUp', 'AnyDown')
 	self:SetAttribute(CPAPI.ActionPressAndHold, true)
 	self:SetAttribute('id', id)
+	self:SetFrameRef('layers', db.Layers)
+	self:SetAttribute('releaseAttribute', CPAPI.ActionTypeRelease)
+	self:HookScript('PreClick', suppressDisconnectedRelease)
+	self:HookScript('PostClick', restoreSuppressedAction)
 	self:SetAttribute('_childupdate-combat', [[
 		if message then
+			self:GetFrameRef('layers'):RunAttribute('Release', self:GetName(), self:GetAttribute('id'))
+			self:SetAttribute(self:GetAttribute('releaseAttribute'), nil)
 			self:SetAttribute('clickbutton', nil)
 			self:Hide()
-			self:CallMethod('Clear')
+			self:CallMethod('SuspendForCombat')
 		end
 	]])
 end
 
+function InputMixin:SuspendForCombat()
+	if self.state or CPAPI.IsCamelotVersion then self.discardRelease = true end
+	self:Clear()
+	self.refreshAfterCombat = true
+end
+
+function InputAPI:PLAYER_REGEN_ENABLED()
+	for _, widget in pairs(self.Widgets) do
+		if widget.refreshAfterCombat then widget:RefreshOverride() end
+	end
+end
+
+db:RegisterCallback('OnControllerDisconnected', function()
+	for _, widget in pairs(InputAPI.Widgets) do
+		if widget.state then
+			widget.discardRelease = true
+			widget:Clear()
+			CPAPI.JournalReleased(widget,widget:GetAttribute('id'))
+		end
+	end
+end)
+
 function InputMixin:OnMouseDown()
+	self.discardRelease = nil
 	local func  = self:GetAttribute(CPAPI.ActionTypeRelease)
 	local click = self:GetAttribute('clickbutton')
+	self.repeatHeld = 0
 	self.state, self.timer = true, self:GetAttribute('timer') or 0;
 
 	if self:IsSecureAction(func, click) then
+		if self:GetAttribute('nativeClickOnly') and func == 'click' then return end
 		return self:EmulateFrontend(click, 'PUSHED', 'OnMouseDown')
 	end
 	return self:CallFunc(func)
 end
 
 function InputMixin:OnMouseUp()
+	if self.discardRelease then return end
 	local func  = self:GetAttribute(CPAPI.ActionTypeRelease)
 	local click = self:GetAttribute('clickbutton')
 	self.state = false;
 
 	if self:IsSecureAction(func, click) then
+		if self:GetAttribute('nativeClickOnly') and func == 'click' then return end
 		return self:EmulateFrontend(click, 'NORMAL', 'OnMouseUp', true)
 	end
 	return self:CallFunc(func)
@@ -327,13 +392,13 @@ end
 -- leverage custom gamepad controls outside combat.
 
 do local function HandleConflict(owner, isPriority, key)
-		if ( owner == db.Layers ) then return end;
+		if owner == db.Layers or InCombatLockdown() then return end;
 		local formattedKey = tostring(key):upper()
 		if IsBindingForGamePad(formattedKey) then
 			local widget = InputAPI.Widgets[formattedKey];
 			local override = widget and widget:GetOverride(isPriority)
 			if override then
-				widget:SetOverride(override)
+				widget:RefreshOverride(true)
 			end
 		end
 	end

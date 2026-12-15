@@ -1,6 +1,7 @@
 local env, db = CPAPI.GetEnv(...);
 ---------------------------------------------------------------
 local Widgets, Cache, Owners = EnumUtil.MakeEnum('Any', 'UnitFrames', 'ActionBars'), {}, {};
+local Staging = {};
 local Scan = env:Register('Scan', CPAPI.CreateEventHandler({'Frame', '$parentScanHandler', ConsolePort}, {
 ---------------------------------------------------------------
 	'GROUP_ROSTER_UPDATE';
@@ -13,6 +14,7 @@ local Scan = env:Register('Scan', CPAPI.CreateEventHandler({'Frame', '$parentSca
 for _, typeIndex in pairs(Widgets) do
 	Cache[typeIndex]  = {};
 	Owners[typeIndex] = {};
+	Staging[typeIndex] = {};
 end
 
 ---------------------------------------------------------------
@@ -34,17 +36,19 @@ do	local HasScript, GetScript = Scan.HasScript, Scan.GetScript;
 	end
 
 	local function IsClickType(frame, clickType)
-		return GetModifiedAttribute(frame, 'type', 'LeftButton') == clickType;
+		return Scrub(GetModifiedAttribute(frame, 'type', 'LeftButton')) == clickType;
 	end
 
 	function GetUnitForFrame(frame)
-		if ( GetRaw(frame, 'unit') and ( IsUnitButton(frame) or IsClickType(frame, 'target') )) then
-			return GetModifiedUnit(frame)
+		if IsUnitButton(frame) or IsClickType(frame, 'target') then
+			local unit = Scrub(GetRaw(frame, 'unit'))
+			return unit and Scrub(GetModifiedUnit(frame)), true;
 		end
 	end
 
 	function GetActionForFrame(frame)
-		local action = tonumber(GetAttribute(frame, 'action'))
+		local attribute = Scrub(GetAttribute(frame, 'action'))
+		local action = tonumber(attribute)
 		if ( action and ( IsActionButton(frame) or IsClickType(frame, 'action') )) then
 			return action;
 		end
@@ -57,40 +61,62 @@ end
 -- Keeps the unit frame cache correct when secure headers
 -- reassign unit attributes without firing a scanned event.
 local HookUnitFrame;
-do	local hooked = {};
+do	local hooked = setmetatable({}, {__mode = 'k'});
 	local function OnUnitChanged(frame, attribute)
-		if ( attribute ~= 'unit' ) then return end;
+		if CPAPI.Scrub(attribute) ~= 'unit' or CPAPI.IsObjectRestricted(frame) then return end;
+		local staged = Staging[Widgets.Any][frame] ~= nil and not Staging[Widgets.ActionBars][frame];
+		local published = Cache[Widgets.Any][frame] ~= nil and not Cache[Widgets.ActionBars][frame];
+		if not (staged or published) then return end;
 		local unit = GetUnitForFrame(frame)
-		if ( Cache[Widgets.UnitFrames][frame] ~= unit ) then
+		if staged then Staging[Widgets.UnitFrames][frame] = unit end
+		if published and Cache[Widgets.UnitFrames][frame] ~= unit then
 			Cache[Widgets.UnitFrames][frame] = unit;
 			Scan:QueueAttributionUpdate()
 		end
 	end
+	local nativeContainers = setmetatable({}, {__mode = 'k'});
+	local observedSetters = {};
+	local function OnNativeUnitChanged(frame)
+		if nativeContainers[frame] then OnUnitChanged(frame, 'unit') end
+	end
 	HookUnitFrame = function(frame)
-		if not hooked[frame] then
-			hooked[frame] = true;
-			frame:HookScript('OnAttributeChanged', OnUnitChanged)
+		if hooked[frame] then return end
+		hooked[frame] = true;
+		-- The raid member button itself owns Blizzard's private-aura container.
+		-- Blizzard requires its attribute handler to be empty before installing its own.
+		local container = ContainerPrivateAuraBehaviorMixin;
+		if container and container.SetPrivateAuraAnchorSettings
+		and frame.SetPrivateAuraAnchorSettings == container.SetPrivateAuraAnchorSettings then
+			nativeContainers[frame] = true;
+			for _, name in ipairs({'CompactUnitFrame_SetUnit', 'CompactUnitFrame_UpdateInVehicle'}) do
+				if not observedSetters[name] and type(_G[name]) == 'function' then
+					hooksecurefunc(name, OnNativeUnitChanged);
+					observedSetters[name] = true;
+				end
+			end
+			return
 		end
+		frame:HookScript('OnAttributeChanged', OnUnitChanged)
 	end
 end
 
 ---------------------------------------------------------------
 -- Global scanning
 ---------------------------------------------------------------
-local ScanGlobal, ScanFrames;
+local ScanGlobal, ScanFrames, RequestGlobalScan;
 do	local Scrub, IsProtected, IsRestricted, GetChildren =
 		CPAPI.Scrub, Scan.IsProtected, CPAPI.IsObjectRestricted, Scan.GetChildren;
 	local debugprofilestop = debugprofilestop;
 	local SCAN_BUDGET_MS = 1.5; -- max processing time per frame
 
 	-- Classification
-	local function ClassifyNode(collect, node)
+	local function ClassifyNode(collect, node, includeEmptyUnitButtons)
 		local action = GetActionForFrame(node)
 		if action then
 			collect(node, Widgets.ActionBars, action)
 		else
-			local unit = GetUnitForFrame(node)
-			if unit then
+			local unit, isUnitButton = GetUnitForFrame(node)
+			if unit or (includeEmptyUnitButtons and isUnitButton) then
 				collect(node, Widgets.UnitFrames, unit)
 			end
 		end
@@ -98,7 +124,7 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 
 	ScanFrames = function(collect, node, iterator, includeAll)
 		while node do
-			if Scrub(IsProtected(node)) then
+			if not IsRestricted(node) and Scrub(IsProtected(node)) then
 				if includeAll then
 					collect(node)
 				else
@@ -110,15 +136,11 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 	end;
 
 	-- Staging
-	local Staging = {};
-	for _, typeIndex in pairs(Widgets) do
-		Staging[typeIndex] = {};
-	end
-
 	local function StageNode(node, widgetType, value)
 		Staging[Widgets.Any][node] = false;
 		if widgetType then
 			Staging[widgetType][node] = value;
+			if widgetType == Widgets.UnitFrames then HookUnitFrame(node) end
 		end
 	end
 
@@ -130,9 +152,6 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 				cache[node] = value;
 			end
 			wipe(staged)
-		end
-		for node in pairs(Cache[Widgets.UnitFrames]) do
-			HookUnitFrame(node)
 		end
 		self:FireCallbacks(Widgets.Any)
 	end
@@ -152,6 +171,10 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 	end
 
 	local function SliceGlobalScan(self)
+		if InCombatLockdown() then
+			self.scanQueued = true;
+			return self:StopGlobalScan()
+		end
 		local expires = debugprofilestop() + SCAN_BUDGET_MS;
 		while ( scanDepth > 0 ) do
 			local node = ScanStack[scanDepth];
@@ -159,7 +182,7 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 			scanDepth = scanDepth - 1;
 			if not IsRestricted(node) then
 				if Scrub(IsProtected(node)) then
-					ClassifyNode(StageNode, node)
+					ClassifyNode(StageNode, node, true)
 				end
 				PushChildren(Scrub(GetChildren(node)))
 			end
@@ -167,21 +190,18 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 				return -- over budget; nodes are never processed partially
 			end
 		end
-		self:StopGlobalScan()
-		if InCombatLockdown() then
-			self.scanQueued = true;
-		else
-			CommitGlobalScan(self)
-		end
+		self:SetScript('OnUpdate', nil)
+		CommitGlobalScan(self)
+		if self.scanQueued then ScanGlobal() end
 	end
 
 	-- Start / stop
 	function Scan:StartGlobalScan()
-		for _, staged in pairs(Staging) do
-			wipe(staged)
+		if InCombatLockdown() or self:IsScanActive() then
+			self.scanQueued = true;
+			return
 		end
-		wipe(ScanStack)
-		scanDepth = 0;
+		self.scanQueued = nil;
 		for name in db('scanContainers'):gmatch('[^,%s]+') do
 			local container = _G[name];
 			if C_Widget.IsFrameWidget(container) then
@@ -198,6 +218,9 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 
 	function Scan:StopGlobalScan()
 		self:SetScript('OnUpdate', nil)
+		wipe(ScanStack)
+		scanDepth = 0;
+		for _, staged in pairs(Staging) do wipe(staged) end
 	end
 
 	function Scan:IsScanActive()
@@ -205,16 +228,14 @@ do	local Scrub, IsProtected, IsRestricted, GetChildren =
 	end
 
 	-- Global scan request
-	ScanGlobal = CPAPI.Debounce(function(self)
-		if InCombatLockdown() then
-			self.scanQueued = true;
-			return CPAPI.Log('Raid cursor scan failed due to combat lockdown. Waiting for combat to end...')
-		end
-		self.scanQueued = nil;
-		self:StartGlobalScan()
-	end, Scan);
+	ScanGlobal = CPAPI.Debounce(Scan.StartGlobalScan, Scan);
 
-	db:RegisterSafeCallback('Settings/scanContainers', function() ScanGlobal() end)
+	RequestGlobalScan = function()
+		if not Scan:HasInterest() then return end
+		Scan.scanQueued = true;
+		if not InCombatLockdown() and not Scan:IsScanActive() then ScanGlobal() end
+	end
+	db:RegisterSafeCallback('Settings/scanContainers', RequestGlobalScan)
 end
 
 ---------------------------------------------------------------
@@ -225,11 +246,13 @@ local Interest = {};
 function Scan:SetInterest(owner, enabled)
 	Interest[owner] = enabled or nil;
 	if enabled then
-		ScanGlobal()
+		RequestGlobalScan()
 	elseif not next(Interest) then
 		ScanGlobal.Cancel()
+		self.QueueAttributionUpdate.Cancel()
 		self.scanQueued = nil;
 		self:StopGlobalScan()
+		for _, nodes in pairs(Cache) do wipe(nodes) end
 	end
 end
 
@@ -241,16 +264,10 @@ end
 -- Events
 ---------------------------------------------------------------
 function Scan:GROUP_ROSTER_UPDATE()
-	if not self:HasInterest() then return end;
-	if InCombatLockdown() then
-		self.scanQueued = true;
-	else
-		ScanGlobal()
-	end
+	RequestGlobalScan()
 end
 
 function Scan:PLAYER_REGEN_DISABLED()
-	ScanGlobal.Cancel()
 	if self:IsScanActive() then
 		self.scanQueued = true;
 		self:StopGlobalScan()
@@ -266,9 +283,7 @@ end
 function Scan:OnDataLoaded()
 	self:RegisterEvent('ADDON_LOADED')
 	self.ADDON_LOADED = self.GROUP_ROSTER_UPDATE;
-	if self:HasInterest() then
-		ScanGlobal()
-	end
+	RequestGlobalScan()
 end
 
 Scan.PLAYER_ENTERING_WORLD = Scan.GROUP_ROSTER_UPDATE;

@@ -116,34 +116,71 @@ end
 
 function Auto:ToggleExtraActionButton(enabled)
 	if not CPAPI.IsModernVersion then return end
-
-	if enabled and CPAPI.IsRetailVersion then
-		self:AssignAction(SecureHandlerMap.action(EXTRA_ACTION_ID), 1)
-		self.hasExtraActionButton = true;
-	else
-		self:ClearActionByAttribute(DEFAULT_SET, 'action', EXTRA_ACTION_ID)
-		self.hasExtraActionButton = false;
+	local set=self.Data and self.Data[DEFAULT_SET]
+	if not set then return end
+	local slot=ExtraActionButton1 and ExtraActionButton1.action or EXTRA_ACTION_ID
+	local hasAction=C_ActionBar and C_ActionBar.HasAction or HasAction
+	local active=enabled and CPAPI.IsRetailVersion and HasExtraActionBar and HasExtraActionBar()
+		and hasAction and hasAction(slot)
+	local kept,changed
+	local meta=set[0]
+	local sticky=meta and set[meta.sticky]
+	for i=#set,1,-1 do
+		local e=set[i]
+		-- The extra-action generator is the sole producer of automatic raw action slots.
+		if e.type=='action' and e.autoassigned then
+			if active and e.action==slot and not kept then kept=true
+			else self:RemoveSavedVar(DEFAULT_SET,i);changed=true end
+		end
 	end
+	if active and not self:SearchActionByAttribute(DEFAULT_SET,'action',slot) then
+		local entry=SecureHandlerMap.action(slot)
+		entry.autoassigned=true
+		self:AddSavedVar(DEFAULT_SET,1,entry);changed=true
+	end
+	if changed then
+		if sticky then
+			meta.sticky=nil
+			for i,e in ipairs(set) do if e==sticky then meta.sticky=i;break end end
+		end
+		self:RefreshAll()
+		local index=self:SearchActionByAttribute(DEFAULT_SET,'action',slot)
+		CPAPI.JournalAdventure('utility','extraSlotReconciled',index and slot or 'absent')
+		if CPAPI.JournalCheckpoint then
+			local visible=not not index
+			CPAPI.JournalCheckpoint('extraSlot',active and not visible and 'mismatch' or 'observed',not not active,visible,
+				visible and set[index] and set[index].autoassigned and 'automatic' or visible and 'manual' or 'absent')
+		end
+	end
+	self.hasExtraActionButton=not not active
 end
 
 function Auto:ToggleZoneAbilities()
+	if not (C_ZoneAbility and C_ZoneAbility.GetActiveAbilities and C_ActionBar and C_ActionBar.FindSpellActionButtons and C_Spell and C_Spell.GetSpellTexture) then return end
 	local zoneAbilities = CPAPI.GetActiveZoneAbilities()
+	if not zoneAbilities then zoneAbilities={} end
+	local wanted = {};
 	table.sort(zoneAbilities, function(lhs, rhs)
 		return lhs.uiPriority < rhs.uiPriority;
 	end)
 
 	for i, zoneAbility in ipairs(zoneAbilities) do
 		local spellID = zoneAbility.spellID;
-		if not C_ActionBar.FindSpellActionButtons(spellID) then
-			local wasAdded = self:AssignAction(SecureHandlerMap.spellID(spellID))
-			if wasAdded then
+		local slots = C_ActionBar.FindSpellActionButtons(spellID)
+		if (not slots or not next(slots)) and C_Spell.GetSpellTexture(spellID) then
+			local info = SecureHandlerMap.spellID(spellID)
+			wanted[info.spell] = true;
+			info.cpZoneAbility = true;
+			if not self:SearchActionByAttribute(DEFAULT_SET, 'spell', spellID) and self:AssignAction(info) then
 				self:AnnounceAddition((C_Spell.GetSpellLink(spellID)))
 			end
-		else
-			local index, set = self:SearchActionByAttribute(DEFAULT_SET, 'spell', spellID)
-			if index and set and IsActionAutoAssigned(set[index]) then
-				self:RemoveAction(DEFAULT_SET, index)
-			end
+		end
+	end
+	local set = self.Data[DEFAULT_SET] or {};
+	for index = #set, 1, -1 do
+		local entry = set[index];
+		if entry.cpZoneAbility and not wanted[entry.spell] then
+			self:RemoveAction(DEFAULT_SET, index)
 		end
 	end
 end

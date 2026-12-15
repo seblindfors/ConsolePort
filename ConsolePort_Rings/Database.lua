@@ -14,23 +14,30 @@ env.Variables = {
 		name = 'Bind Cursor Items';
 		desc = 'Press a ring binding to place a cursor item into the bound ring.';
 	};
-	ringPressAndHold = _{Data.Bool(true);
-		name = 'Press and Hold';
-		desc = 'Use press and hold to navigate and use rings. Press, point, release.';
-		note = 'When disabled, you will need to press the accept button to confirm a selection.';
-	};
-	ringHoldToEdit = _{Data.Bool(true);
-		name = 'Hold to Edit';
-		desc = 'Hold a ring binding without moving the stick to open the ring editor.';
-		note = 'When disabled, rings can only be edited from the ConsolePort settings.';
-	};
-	ringStickySelect = _{Data.Bool(false);
+	ringPressAndHold = _{Data.Bool(true); hide = true; };
+	ringGenerateall = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGenerateall)); name = 'Generate all managed rings'; desc = 'Enable automatic generation for every supported managed ring. Clear to manage them manually.'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGenerateall); };
+	ringGeneratetravel = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratetravel)); name = 'Generate Travel Ring'; desc = 'Automatically update this ring. Clearing the check makes it manual.'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratetravel); };
+	ringGeneratemounts = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratemounts)); name = 'Generate Mount Ring'; desc = 'Automatically update this ring. Clearing the check makes it manual.'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratemounts); };
+	ringMountFavoritesOnly = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringMountFavoritesOnly)); name = 'Only favorite mounts'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringMountFavoritesOnly); };
+	ringGenerateprofessions = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGenerateprofessions)); name = 'Generate Profession Ring'; desc = 'Automatically update this ring. Clearing the check makes it manual.'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGenerateprofessions); };
+	ringGeneratemarkers = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratemarkers)); name = 'Generate Marker Ring'; desc = 'Automatically update this ring. Clearing the check makes it manual.'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratemarkers); };
+	ringGeneratepings = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratepings)); name = 'Generate Ping Ring'; desc = 'Automatically update the Ping Ring.'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratepings); };
+	ringPetsEnabled = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringPetsEnabled)); name = 'Enable Battle Pet Ring'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringPetsEnabled); };
+	ringGeneratepets = _{deps = { ringPetsEnabled = true }; Data.Bool(true); name = 'Automatically generate Battle Pet Ring'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratepets); };
+	ringPetLevel = _{deps = { ringPetsEnabled = true }; Data.Bool(true); name = 'Prefer higher-level pets'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringPetLevel); };
+	ringPetFavorites = _{deps = { ringPetsEnabled = true }; Data.Bool(true); name = 'Prefer favorites in ties'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringPetFavorites); };
+	ringPetUnique = _{deps = { ringPetsEnabled = true }; Data.Bool(true); name = 'One pet per species'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringPetUnique); };
+	ringPetFavoritesOnly = _{deps = { ringPetsEnabled = true }; Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringPetFavoritesOnly)); name = 'Only favorite pets'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringPetFavoritesOnly); };
+	smartCommunicationRing = _{Data.Bool(true); name='Communication Ring'; desc='Show contextual chat phrases and favorites in the Smart Ring. Selecting a phrase sends it to the displayed channel.'; };
+	ringGenerateaddons = _{Data.Bool(true); name = 'Generate Addon Ring'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGenerateaddons); };
+	ringGeneratesmart = _{Data.Bool(not not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratesmart)); name = 'Generate Smart Ring'; desc = 'Automatically update this ring. Clearing the check makes it manual.'; hide = not (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratesmart); };
+	ringStickySelect = _{Data.Bool(true);
 		name = 'Sticky Selection';
 		desc = 'Selecting an item on a ring will stick until another item is chosen.';
 	};
 	ringPrimaryStick = _{Data.Select(DEFAULT, DEFAULT, 'Movement', 'Camera', 'Gyro');
-		name = 'Primary Stick';
-		desc = 'Stick to use for this ring. Default follows the radial menu primary stick.';
+		name = 'Utility ring stick override';
+		desc = 'Choose the stick for utility rings. Default uses the default ring stick. Mount and Travel use the camera stick.';
 		advd = true;
 	};
 	ringPosition = _{Data.Point {
@@ -39,7 +46,7 @@ env.Variables = {
 			x        = { Data.Number(0, 1, true) };
 			y        = { Data.Number(0, 1, true) };
 		};
-		name  = 'Position';
+		name  = 'Utility ring position';
 		desc  = 'Screen position of the ring.';
 		frame = 'ConsolePortUtilityToggle';
 	};
@@ -126,6 +133,31 @@ function env:GetAvailableSets(skipValidation)
 	for setID, set in pairs(data) do
 		sets[setID] = set;
 	end
+	local addons=sets.Addons
+	if addons and env.DiscoverAddonButtons then
+		env.DiscoverAddonButtons()
+		local visible={}
+		for i,entry in ipairs(addons) do
+			if entry.addonButton and env.AddonButtons[entry.addonButton]
+				or entry.addonOverflow and #env.AddonNames>12
+				or not entry.addonButton and not entry.addonOverflow then visible[#visible+1]=entry end
+		end
+		if #visible==0 then sets.Addons=nil
+		elseif #visible~=#addons then visible[0]=addons[0];sets.Addons=visible end
+	end
+	if not sets.Addons and sets.Smart then
+		local smart=sets.Smart
+		for _,entry in ipairs(smart) do
+			if entry.ring=='Addons' then
+				local visible={[0]=smart[0]}
+				for _,action in ipairs(smart) do if action.ring~='Addons' then visible[#visible+1]=action end end
+				sets.Smart=visible
+				break
+			end
+		end
+	end
+	local pets = sets.BattlePets
+	if pets and pets[0] and pets[0].battlePetRing and not db('ringPetsEnabled') then sets.BattlePets = nil end
 	return sets;
 end
 

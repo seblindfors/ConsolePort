@@ -17,8 +17,11 @@ end
 
 function Tooltip:Readjust()
 	self.NineSlice:Hide()
-	self:SetWidth(self:GetParent():GetWidth() - 100)
-	self:GetTooltipStrings(1):Hide()
+	local parent = self:GetParent()
+	local width = math.max(36, parent:GetWidth() - 100)
+	if math.abs(self:GetWidth() - width) > 1 then self:SetWidth(width) end
+	local first = self:GetTooltipStrings(1)
+	if first then first:Hide() end
 	self:SetHeight(max(36, self:GetHeight()))
 	local i, left, right = 2, self:GetTooltipStrings(2)
 	while left and right do
@@ -33,24 +36,13 @@ function Tooltip:Readjust()
 	if statusBar:IsVisible() then
 		statusBar:ClearAllPoints()
 		statusBar:SetPoint('TOPLEFT', self, 'TOPLEFT',
-			-self:GetOwner().tooltipOffsetX + STATUSBAR_X_OFFSET,
+			-((self:GetOwner() or {}).tooltipOffsetX or 0) + STATUSBAR_X_OFFSET,
 			STATUSBAR_Y_OFFSET + statusBar.offset);
 		statusBar:SetPoint('TOPRIGHT', self, 'TOPRIGHT',
 			STATUSBAR_X_OFFSET + 4, STATUSBAR_Y_OFFSET + statusBar.offset)
 	end
-	self:GetParent():FixHeight()
+	if parent.FixHeight then parent:FixHeight() end
 end
-
-function Tooltip:OnUpdate(elapsed)
-	self.tooltipUpdate = self.tooltipUpdate + elapsed
-	if self.tooltipUpdate > 0.25 then
-		self:Readjust()
-		self.tooltipUpdate = 0
-	end
-end
-
-Tooltip.tooltipUpdate = 0;
-Tooltip:HookScript('OnUpdate', Tooltip.OnUpdate)
 
 do -- Configure status bar
 	local statusBar = Tooltip:GetStatusBar()

@@ -88,7 +88,8 @@ end
 
 function CPBagFlyoutButton:OnEnter()
 	GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
-	GameTooltip:SetBagItem(self.bagID, self.slotIndex)
+	if ConsolePort.SetVRBagTooltip then ConsolePort:SetVRBagTooltip(GameTooltip, self.bagID, self.slotIndex)
+	else GameTooltip:SetBagItem(self.bagID, self.slotIndex) end
 	GameTooltip_AddInstructionLine(GameTooltip, L'Click to equip this bag in the slot.')
 	GameTooltip:Show()
 end

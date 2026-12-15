@@ -29,9 +29,9 @@ function Panel:OnIndexChanged()
 		-- The data set has been regenerated, so the old references
 		-- are no longer valid. We need to find the new data set, or
 		-- clear the active data if it no longer exists.
-		for _, group in env.table.spairs(self.index) do
+		for groupName, group in env.table.spairs(self.index) do
 			for head, data in env.table.spairs(group) do
-				if ( head == self.activeText ) then
+				if head == self.activeText and (not self.activeGroup or self.activeGroup == groupName) then
 					self.activeData = data;
 					return Refresh(self);
 				end
@@ -49,7 +49,12 @@ function Panel:OnSubcatClicked(text, set)
 		data.checked = data.childData == set or nil;
 	end, false)
 	left:GetScrollView():ReinitializeFrames()
+	local changed = self.activeData ~= set
 	self:SetActiveCategory(text, set)
+	if changed then
+		local _, right = self:GetLists()
+		if right.ScrollBox.ScrollToBegin then right.ScrollBox:ScrollToBegin() end
+	end
 end
 
 do -- Dependency reconciliation
@@ -145,6 +150,10 @@ function Panel:OnFlushLeft()
 end
 
 function Panel:SetActiveCategory(text, data)
+	self.activeGroup = nil
+	for groupName, group in pairs(self.index or {}) do
+		if group[text] == data then self.activeGroup = groupName; break end
+	end
 	self.activeText = text;
 	self.activeData = data;
 	self:RenderSettings()

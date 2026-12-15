@@ -15,15 +15,273 @@ function CPPieMenuMixin:OnPreLoad()
 	end
 end
 
+
+-- Both the original menu and the other sliced rings render this artwork.
+CPMenuRingBackgroundMixin = {}
+local Backdrop = CPMenuRingBackgroundMixin
+function Backdrop:GetSpecializationVisual(specID) specID = specID or CPAPI.GetSpecialization();
+    local visual = self.SpecializationVisuals[specID];
+    local atlas = visual and ('talents-background-%s'):format(visual)
+    if atlas and C_Texture.GetAtlasInfo(atlas) then
+        return atlas, true;
+    end
+    return CPAPI.GetAsset([[Art\Background\%s]]):format(CPAPI.GetClassFile()), false;
+end
+
+Backdrop.SpecializationVisuals = {
+	-- DK
+	[0250] = 'deathknight-blood';
+	[0251] = 'deathknight-frost';
+	[0252] = 'deathknight-unholy';
+
+	-- DH
+	[0577] = 'demonhunter-havoc';
+	[0581] = 'demonhunter-vengeance';
+
+	-- Druid
+	[0102] = 'druid-balance';
+	[0103] = 'druid-feral';
+	[0104] = 'druid-guardian';
+	[0105] = 'druid-restoration';
+
+	-- Evoker
+	[1467] = 'evoker-devastation';
+	[1468] = 'evoker-preservation';
+	[1473] = 'evoker-augmentation';
+
+	-- Hunter
+	[0253] = 'hunter-beastmastery';
+	[0254] = 'hunter-marksmanship';
+	[0255] = 'hunter-survival';
+
+	-- Mage
+	[0062] = 'mage-arcane';
+	[0063] = 'mage-fire';
+	[0064] = 'mage-frost';
+
+	-- Monk
+	[0268] = 'monk-brewmaster';
+	[0269] = 'monk-windwalker';
+	[0270] = 'monk-mistweaver';
+
+	-- Paladin
+	[0065] = 'paladin-holy';
+	[0066] = 'paladin-protection';
+	[0070] = 'paladin-retribution';
+
+	-- Priest
+	[0256] = 'priest-discipline';
+	[0257] = 'priest-holy';
+	[0258] = 'priest-shadow';
+
+	-- Rogue
+	[0259] = 'rogue-assassination';
+	[0260] = 'rogue-outlaw';
+	[0261] = 'rogue-subtlety';
+
+	-- Shaman
+	[0262] = 'shaman-elemental';
+	[0263] = 'shaman-enhancement';
+	[0264] = 'shaman-restoration';
+
+	-- Warlock
+	[0265] = 'warlock-affliction';
+	[0266] = 'warlock-demonology';
+	[0267] = 'warlock-destruction';
+
+	-- Warrior
+	[0071] = 'warrior-arms';
+	[0072] = 'warrior-fury';
+	[0073] = 'warrior-protection';
+};
+
+function Backdrop:GetTargetOffsets(target)
+	local relScale = self:GetEffectiveScale() / target:GetEffectiveScale();
+	local targetX, targetY = target:GetCenter();
+	if targetX and targetY and relScale > 0 then return targetX / relScale, targetY / relScale end
+end
+
+function Backdrop:UpdateSpecializationArt()
+	local visual, isAtlas = self:GetSpecializationVisual()
+	if isAtlas then
+		self.Background:SetTexCoord(0, 1, 0, 1)
+		self.Background:SetAtlas(visual, true)
+	else
+		self.Background:SetTexCoord(0, 1, 0, 0.8)
+		self.Background:SetTexture(visual)
+	end
+end
+
+do
+	local x, y = 4, 5;
+	function Backdrop:InterpolatePoints(config, center)
+		local pF = { self:GetPoint()            };
+		local p1 = { self.Gradient:GetPoint(1)  };
+		local p2 = { self.Gradient:GetPoint(2)  };
+		local lt = { self.TopLine:GetPoint()    };
+		local lb = { self.BottomLine:GetPoint() };
+		local duration, elapsed = 1.0, 0.0;
+
+		local targetX, targetY
+		if not self.followRing then
+			targetX, targetY = self:GetTargetOffsets(center)
+			if not targetX then return self:SetScript('OnUpdate', nil) end
+			if not pF[1] then pF = { 'CENTER', UIParent, 'BOTTOMLEFT', targetX, targetY } end
+		end
+
+		self:SetScript("OnUpdate", function(self, dt)
+			elapsed = elapsed + dt;
+			local t = math.min(elapsed / duration, 1);
+			p1[x], p1[y] = Lerp(p1[x], config.tlX, t), Lerp(p1[y], config.tlY, t)
+			p2[x], p2[y] = Lerp(p2[x], config.brX, t), Lerp(p2[y], config.brY, t)
+			lt[y], lb[y] = Lerp(lt[y], config.ltY, t), Lerp(lb[y], config.lbY, t)
+			if not self.followRing then
+				pF[x], pF[y] = Lerp(pF[x], targetX, t), Lerp(pF[y], targetY, t)
+				self:SetPoint(unpack(pF))
+			end
+			self.Gradient:SetPoint(unpack(p1))
+			self.Gradient:SetPoint(unpack(p2))
+			self.TopLine:SetPoint(unpack(lt))
+			self.BottomLine:SetPoint(unpack(lb))
+			if t >= 1.0 then
+				self:SetScript('OnUpdate', nil)
+			end
+		end)
+	end
+
+	-- Textures can only hold a limited number of masks, so swap
+	-- between the ring and line masks instead of stacking them.
+	function Backdrop:UpdateMasks(isRing)
+		if ( self.isRingMasked == isRing ) then return end;
+		local addMask    = isRing and self.InnerMask or self.LineMask;
+		local removeMask = isRing and self.LineMask  or self.InnerMask;
+		for _, texture in ipairs({self.Gradient, self.Background}) do
+			if ( self.isRingMasked ~= nil ) then
+				texture:RemoveMaskTexture(removeMask)
+			end
+			texture:AddMaskTexture(addMask)
+		end
+		self.isRingMasked = isRing;
+	end
+
+end
+function Backdrop:NewRingLayout()
+	return {
+			tlX = -700, tlY =  350, brX =  700, brY = -350;
+			ltY =  168, lbY = -184;
+			isRing  = true;
+			visible = false;
+		}
+end
+
+function CPPieMenuMixin:MeasureMenuRingExtents(layout, scale)
+	if not self:IsVisible() then return end
+	local fL, fR = self:GetLeft(), self:GetRight();
+	if not fL or not fR then return end
+	for slice in self.SlicePool:EnumerateActive() do
+		local rect = slice.Line2;
+		local sL, sR = rect:GetLeft(), rect:GetRight();
+		if sL and sR then fL, fR = math.min(fL, sL), math.max(fR, sR) end
+	end
+	local extent = (fR - fL) / (2 * (scale or 1));
+	layout.tlX = -extent;
+	layout.brX =  extent;
+end
+
+local function sizeRingBackground(ring, art)
+    local width, height = ring:GetSize()
+    if width > 0 and height > 0 then art:SetScale(math.min(width, height) / 450) end
+end
+
+function CPPieMenuMixin:ShowMenuRingBackground()
+    local art = self.menuRingBackground
+    if art and art.presented then return end
+    if not art then
+        art = CreateFrame('Frame', nil, self, 'CPMenuRingBackground')
+        self.menuRingBackground = art
+        art.followRing = true
+        art.layout = art:NewRingLayout()
+        art:SetPoint('CENTER', self, 'CENTER')
+        art:UpdateMasks(true)
+        art:SetScript('OnEvent', art.UpdateSpecializationArt)
+    end
+    art:SetFrameLevel(math.max(0, self:GetFrameLevel() - 1))
+    art.presented = true
+    sizeRingBackground(self, art)
+    art:UpdateSpecializationArt()
+    art:RegisterEvent('ACTIVE_PLAYER_SPECIALIZATION_CHANGED')
+    art:InterpolatePoints(art.layout, self)
+end
+
 function CPPieMenuMixin:CreateFramePool(template, mixin, resetterFunc)
 	CPFocusPoolMixin.CreateFramePool(self, 'CheckButton', template, mixin, resetterFunc)
 end
 
+-- A shared, mouse-transparent band can finish closing after secure input is released.
+local ringArt, lastRing
+local makeTransition=db.Alpha.Transform
+local function presentRing(ring,opening)
+	local set = ring==ConsolePortUtilityToggle and ring:GetAttribute('state')
+	if ring.skipRingPresentation or opening and set and set~='Smart' and tostring(set)~=tostring(CPAPI.DefaultRingSetID) then
+		if lastRing==ring and ringArt then
+			ringArt.open:Stop();ringArt.close:Stop();ringArt:Hide()
+			lastRing=nil
+		end
+		return
+	end
+	if not (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) then return end
+	if opening then
+		if ring.immersionOpen or not ring:IsVisible() then return end
+		ring.immersionOpen=true
+		if not ring.immersionFade then
+			ring.immersionFade,ring.immersionAlpha=makeTransition(ring,1,1,.72,1,.13)
+		end
+		local alpha=ring:GetAlpha()
+		ring.immersionAlpha:SetFromAlpha(alpha*.72); ring.immersionAlpha:SetToAlpha(alpha)
+		ring.immersionFade:Play()
+		lastRing=ring
+		if not ringArt then
+			ringArt=CreateFrame('Frame',nil,UIParent)
+			ringArt:EnableMouse(false)
+			local band=ringArt:CreateTexture(nil,'ARTWORK')
+			band:SetAllPoints(); band:SetTexture([[Interface\AddOns\ConsolePort\Assets\Textures\Pie\Pie_Band.blp]])
+			ringArt.open=makeTransition(ringArt,.965,1,.25,0,.13)
+			ringArt.close=makeTransition(ringArt,1,.955,.36,0,.12)
+			local function finish() ringArt:Hide() end
+			ringArt.open:SetScript('OnFinished',finish); ringArt.close:SetScript('OnFinished',finish)
+		end
+	else
+		ring.immersionOpen=nil
+		if ring.immersionFade then ring.immersionFade:Stop() end
+		if not ringArt or lastRing~=ring then return end
+		lastRing=nil
+	end
+	local x,y=ring:GetCenter()
+	ringArt.open:Stop(); ringArt.close:Stop()
+	if x and y then
+		local scale=ring:GetEffectiveScale()/UIParent:GetEffectiveScale()
+		ringArt:SetFrameStrata(ring:GetFrameStrata())
+		ringArt:SetFrameLevel(ring:GetFrameLevel()+1)
+		ringArt:SetSize(ring:GetWidth()*scale,ring:GetHeight()*scale)
+		ringArt:ClearAllPoints(); ringArt:SetPoint('CENTER',UIParent,'BOTTOMLEFT',x*scale,y*scale)
+	elseif opening then ringArt:Hide(); return end
+	ringArt:Show()
+	if opening then ringArt.open:Play() else ringArt.close:Play() end
+end
+
 function CPPieMenuMixin:OnPostShow()
+	presentRing(self,true)
+	if self.isSlicedPie and (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and self ~= ConsolePortMenuRing then self:ShowMenuRingBackground() end
 	self:UpdatePieSlices(true)
 end
 
 function CPPieMenuMixin:OnPostHide()
+	presentRing(self,false)
+	if self.menuRingBackground then
+		self.menuRingBackground.presented = nil
+		self.menuRingBackground:SetScript('OnUpdate', nil)
+		self.menuRingBackground:UnregisterEvent('ACTIVE_PLAYER_SPECIALIZATION_CHANGED')
+	end
 	CPFocusPoolMixin.OnPostHide(self)
 	self.Arrow:SetAlpha(0)
 	self.BG:SetVertexColor(1, 1, 1, 0)
@@ -31,6 +289,7 @@ function CPPieMenuMixin:OnPostHide()
 end
 
 function CPPieMenuMixin:OnPostSizeChanged()
+	if self.menuRingBackground then sizeRingBackground(self, self.menuRingBackground) end
 	local width, height = self:GetSize()
 	local x, y = (BG_POINT_INSET * width) - width, (BG_POINT_INSET * height) - height;
 	self.Arrow:SetSize(width * ARROW_SIZE_W_FRACTION, height * ARROW_SIZE_H_FRACTION)
@@ -150,6 +409,20 @@ function CPPieMenuMixin:SetSliceText(index, text)
 	local slice = self:GetSlice(index)
 	if slice then
 		slice:SetText(text)
+		local art = self.menuRingBackground
+		if art and art.presented and not art.extentsPending then
+			art.extentsPending = true
+			RunNextFrame(function()
+				art.extentsPending = nil
+				if art.presented then
+					self:MeasureMenuRingExtents(art.layout, art:GetScale())
+					if not art:GetScript('OnUpdate') then
+						art.Gradient:SetPoint('TOPLEFT', art.layout.tlX, art.layout.tlY)
+						art.Gradient:SetPoint('BOTTOMRIGHT', art.layout.brX, art.layout.brY)
+					end
+				end
+			end)
+		end
 		return true;
 	end
 end

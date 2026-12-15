@@ -52,15 +52,10 @@ local WEIGHT_DEF_GRAVITY = 0.005;
 
 function Scheduler:ResumeWork()
 	self.workEndTime = GetTimePreciseSec() + TIME_PER_FRAME_SEC;
-	coroutine.resume(self.workingCoroutine);
-end
-
-function Scheduler:FinishWork()
-	self.workEndTime = nil;
-	if self.workingCoroutine then
-		coroutine.resume(self.workingCoroutine);
-		self.workingCoroutine = nil;
-		self:DisplayResults()
+	local ok, err = coroutine.resume(self.workingCoroutine);
+	if not ok then
+		env:CancelSuggestions()
+		error(err)
 	end
 end
 
@@ -91,23 +86,14 @@ function Scheduler:StepAutoCompleteSearchCoroutine(searchText)
 	local lowerSearchText, len = searchText:lower(), #searchText;
 	local gravity = len > 0 and WEIGHT_DEF_GRAVITY or 0.1;
 
-	local candidates = {};
+	local criteria, results = len / 2, self.bestResults;
 	for word, weight in pairs(dict) do
 		self:CheckYield();
-		tinsert(candidates, {
-			word  = word;
-			score = ScoreStrings(lowerSearchText, word, weight * gravity, len);
-		})
-	end
-
-	local criteria = len / 2;
-	for _, candidate in ipairs(candidates) do
-		self:CheckYield();
-
-		if candidate.score < criteria then
-			BinaryInsert(self.bestResults, candidate);
-			if #self.bestResults > self.maxResults then
-				self.bestResults[#self.bestResults] = nil;
+		if type(word) == 'string' and type(weight) == 'number' then
+			local score = ScoreStrings(lowerSearchText, word, weight * gravity, len);
+			if score < criteria and (#results < self.maxResults or score < results[#results].score) then
+				BinaryInsert(results, {word = word, score = score})
+				if #results > self.maxResults then results[#results] = nil end
 			end
 		end
 	end
@@ -148,8 +134,9 @@ local function IterateResults(results)
 end
 
 function Scheduler:DisplayResults()
-	self.callback(self.bestResults, IterateResults);
-	self:Hide()
+	local callback, results = self.callback, self.bestResults;
+	env:CancelSuggestions()
+	callback(results, IterateResults);
 end
 
 function Scheduler:Init(word, callback, maxResults)
@@ -169,6 +156,12 @@ Scheduler:SetScript('OnUpdate', Scheduler.OnUpdate);
 ---------------------------------------------------------------
 -- Get word suggestions
 ---------------------------------------------------------------
+function env:CancelSuggestions()
+	Scheduler.dirty, Scheduler.workingCoroutine, Scheduler.callback = nil, nil, nil;
+	Scheduler.searchTerm, Scheduler.bestResults, Scheduler.workEndTime = nil, nil, nil;
+	Scheduler:Hide()
+end
+
 function env:GetAutoCorrectSuggestions(word, callback, maxResults)
 	word = word:lower();
 	Scheduler:Init(word, callback, maxResults);

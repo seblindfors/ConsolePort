@@ -25,7 +25,8 @@ local GetScreenHeight, SetPoint = GetScreenHeight, PixelUtil.SetPoint;
 local UIParent, GetCVar, tonumber = UIParent, GetCVar, tonumber;
 
 function Crosshair:Move()
-	SetPoint(self, 'CENTER', UIParent, 'BOTTOM', 0, GetScreenHeight() * tonumber(GetCVar('CursorCenteredYPos')))
+	local offset = tonumber(GetCVar('CursorCenteredYPos'))
+	if offset then SetPoint(self, 'CENTER', UIParent, 'BOTTOM', 0, GetScreenHeight() * offset) end
 end
 
 ---------------------------------------------------------------
@@ -49,9 +50,10 @@ end
 
 function Crosshair:DriveNativeReticle(alpha)
 	if CPAPI.IsNativeNavigationActive() then
-		if ( NativeReticle:GetAlpha() ~= 1 ) then
+		if self.lastReticleAlpha and NativeReticle:GetAlpha() == self.lastReticleAlpha then
 			NativeReticle:SetAlpha(1)
 		end
+		self.lastReticleAlpha = nil
 		return;
 	end
 	if not NativeReticle:IsShown() then
@@ -59,19 +61,33 @@ function Crosshair:DriveNativeReticle(alpha)
 		NativeReticle:Show()
 	end
 	NativeReticle:SetAlpha(alpha)
+	if CPAPI.IsCamelotVersion then self.lastReticleAlpha = alpha end
 end
 
 function Crosshair:ReleaseNativeReticle()
-	if not NativeReticle or CPAPI.IsNativeNavigationActive() then return end;
+	if not NativeReticle then return end;
+	if self.nativeDotOriginal then
+		local dot = NativeReticle.Icons.StandardIcon
+		local original = self.nativeDotOriginal
+		dot:SetSize(original[1], original[2])
+		dot:SetVertexColor(unpack(original, 3, 6))
+		self.nativeDotOriginal = nil
+	end
+	if CPAPI.IsNativeNavigationActive() then self:DriveNativeReticle(1); return end;
 	self:SetNativeSwingTimer(false)
-	self:SetNativeDot(DOT_DEFAULT_SIZE, 1, 1, 1, 1)
+	if not CPAPI.IsCamelotVersion then self:SetNativeDot(DOT_DEFAULT_SIZE, 1, 1, 1, 1) end
 	NativeReticle:SetAlpha(1)
+	self.lastReticleAlpha = nil
 	NativeReticle:Hide()
 end
 
 function Crosshair:SetNativeDot(size, r, g, b, a)
 	local dot = NativeReticle and NativeReticle.Icons and NativeReticle.Icons.StandardIcon;
 	if not dot then return end;
+	if CPAPI.IsCamelotVersion and not self.nativeDotOriginal then
+		local w, h = dot:GetSize()
+		self.nativeDotOriginal = {w, h, dot:GetVertexColor()}
+	end
 	dot:SetSize(size, size)
 	dot:SetVertexColor(r, g, b, a)
 end
@@ -98,6 +114,33 @@ function Crosshair:OnNativeNavigationChanged(active)
 	end
 end
 
+local contextColors = {
+	friendly = {0.2, 1, 0.25},
+	hostile = {1, 0.15, 0.15},
+	interact = {1, 0.9, 0.1},
+}
+function Crosshair:UpdateContext()
+	if not self.contextColor or InCombatLockdown() then return end
+	local context
+	if CPAPI.Scrub(UnitExists('softinteract')) and CPAPI.GetInteractionRange('softinteract') then
+		context = 'interact'
+	elseif CPAPI.Scrub(UnitCanAttack('player', 'softenemy')) then
+		context = 'hostile'
+	elseif CPAPI.Scrub(UnitIsFriend('player', 'softfriend')) then
+		context = 'friendly'
+	end
+	if self.context == context then return end
+	self.context = context
+	local r, g, b, a = self.baseColor:GetRGBA()
+	local color = contextColors[context]
+	if color then r, g, b = unpack(color) end
+	if self:UsesNativeReticle() then
+		self:SetNativeDot(self.dotSize, r, g, b, a)
+	else
+		for _, obj in ipairs(LINES) do self[obj]:SetColorTexture(r, g, b, a) end
+	end
+end
+
 function Crosshair:OnUpdate(elapsed)
 	timer = timer + elapsed;
 	if (timer > throttle) then
@@ -106,6 +149,7 @@ function Crosshair:OnUpdate(elapsed)
 		self:SetAlpha(alpha)
 		if drawn then
 			self:Move()
+			self:UpdateContext()
 		end
 		if self:UsesNativeReticle() then
 			self:DriveNativeReticle(alpha)
@@ -129,7 +173,10 @@ function Crosshair:OnDataLoaded()
 	for _, obj in ipairs(LINES) do
 		self[obj]:SetShown(not useNative)
 	end
-	local r, g, b, a = CPAPI.CreateColorFromHexString(db('crosshairColor')):GetRGBA()
+	self.baseColor = CPAPI.CreateColorFromHexString(db('crosshairColor'))
+	self.contextColor, self.context = db('crosshairContext'), nil
+	self.dotSize = db('crosshairDotSize')
+	local r, g, b, a = self.baseColor:GetRGBA()
 	if useNative then
 		self:SetNativeSwingTimer(db('reticleSwingTimer'))
 		self:SetNativeDot(db('crosshairDotSize'), r, g, b, a)
@@ -163,6 +210,7 @@ end
 db:RegisterCallbacks(Crosshair.OnDataLoaded, Crosshair,
 	'Settings/crosshairEnable',
 	'Settings/crosshairStyle',
+	'Settings/crosshairContext',
 	'Settings/reticleSwingTimer',
 	'Settings/crosshairSizeX',
 	'Settings/crosshairSizeY',
@@ -174,3 +222,13 @@ db:RegisterCallbacks(Crosshair.OnDataLoaded, Crosshair,
 db:RegisterCallback('OnRadialShown', function(_, shown) RadialShown = shown end)
 db:RegisterCallback('OnPopupShown', function(_, shown) PopupShown = shown end)
 db:RegisterCallback('OnNativeNavigationChanged', Crosshair.OnNativeNavigationChanged, Crosshair)
+if CPAPI.IsCamelotVersion and not NativeReticle then
+	EventUtil.ContinueOnAddOnLoaded('Blizzard_Gamepad', function()
+		NativeReticle = GamepadReticle
+		if NativeReticle then
+			db.Variables.crosshairStyle.hide = nil
+			db.Variables.crosshairDotSize.hide = nil
+			if Crosshair.baseColor then Crosshair:OnDataLoaded() end
+		end
+	end)
+end

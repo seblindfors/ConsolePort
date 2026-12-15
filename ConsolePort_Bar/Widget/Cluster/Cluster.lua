@@ -37,6 +37,8 @@ function Cluster:Show()
 end
 
 function Cluster:Hide()
+	if db.CompanionView and db.CompanionView.dockButton==self:GetMainButton() then db.CompanionView:Dock(nil) end
+	if env.contextAnchor == self:GetMainButton() then env:SetContextAnchor(nil) end
 	for _, button in self:Enumerate() do
 		button:ToggleShown(false)
 	end
@@ -133,6 +135,9 @@ function Cluster:OnPropsUpdated()
 	self:Show()
 	self:SetPoint(pos.point, self:GetParent(), pos.relPoint, pos.x, pos.y)
 	self:SetDirection(props.dir)
+	if self.buttonID == 'PAD3' and db.CompanionView then db.CompanionView:Dock(self:GetMainButton()) end
+	if self.buttonID == 'PADDRIGHT' then env:SetContextAnchor(self:GetMainButton()) end
+
 	self:SetSize(props.size) -- TODO: flyout size is not consistent
 	self:ToggleFlyouts(not not props.showFlyouts)
 
@@ -182,15 +187,32 @@ local FlyoutCooldown = CreateFromMixins(env.ProxyCooldown);
 
 function FlyoutCooldown:OnLoad()
 	env.ProxyCooldown.OnLoad(self)
-	self.text = self:GetRegions()
-	-- Flyout cluster buttons should have smaller CD font
-	local file, height, flags = self.text:GetFont()
-	self.text:SetFont(file, height * 0.75, flags)
+	if self.SetCountdownFont then self:SetCountdownFont('ConsolePortHUDCooldownFont') end
+	local plate = self:CreateTexture(nil, 'ARTWORK', nil, 1)
+	plate:SetColorTexture(0, 0, 0, 0.82)
+	plate:SetSize(31, 20)
+	plate:SetPoint('CENTER')
+	plate:Hide()
+	self.readabilityPlate = plate
+	env:RegisterCallbacks(function(cooldown)
+		cooldown:SetReadableCountdown(cooldown.readableCountdown)
+	end, self, 'Settings/showCooldownText', 'Settings/dynamicBarHUD')
 	if ( CPAPI.IsModernVersion and self.SetCooldownFromDurationObject ) then
 		hooksecurefunc(self, 'SetCooldownFromDurationObject', function(cooldown, duration)
 			cooldown:GetParent():OnDurationCooldownSet(cooldown, duration)
 		end)
 	end
+end
+
+function FlyoutCooldown:SetReadableCountdown(show)
+	self.readableCountdown = show
+	local visible = not not (show and env('showCooldownText'))
+	local independent = visible and not env('dynamicBarHUD')
+	if self.countdownVisible == visible and self.independentCountdown == independent then return end
+	self.countdownVisible = visible
+	self.independentCountdown = independent
+	self:SetIgnoreParentAlpha(independent)
+	if self.readabilityPlate then self.readabilityPlate:SetShown(visible) end
 end
 
 function FlyoutCooldown:SetDrawBling(enabled, force)
@@ -258,7 +280,7 @@ end
 
 function FlyoutButton:OnMouseMotionFocus()
 	self:UpdateAlpha(self.AlphaState.MouseOver, true)
-	self:SetIgnoreParentAlpha(true)
+	self:SetIgnoreParentAlpha(not env('dynamicBarHUD'))
 end
 
 function FlyoutButton:OnMouseMotionClear()
@@ -317,51 +339,78 @@ function FlyoutButton:OnLoad()
 	end
 end
 
-function FlyoutButton:OnCooldownSet(cooldown, _, duration)
-	local onCooldown = (cooldown and duration and duration > 0);
-	local fadeInForCD = onCooldown and duration > FLYOUT_COOLDOWN_THRESHOLD;
-	local hotkey1, hotkey2 = self.Hotkey1, self.Hotkey2;
-	if hotkey1 then hotkey1:SetShown(not onCooldown) end;
-	if hotkey2 then hotkey2:SetShown(not onCooldown) end;
-	self:UpdateAlpha(self.AlphaState.OnCooldown, fadeInForCD)
-end
-
 local function cancelCooldownReveal(button)
+	button.restrictedCooldown = nil
 	if button.cooldownRevealTimer then
 		button.cooldownRevealTimer:Cancel()
 		button.cooldownRevealTimer = nil;
 	end
 end
 
-local function setCooldownReveal(button, show)
-	local flag = button.AlphaState.OnCooldown;
-	if flag(button.alpha, show) ~= button.alpha then
-		button:UpdateAlpha(flag, show)
+local function updateCooldownDisplay(button, countdown, reveal)
+	button.cooldown:SetReadableCountdown(countdown)
+	local icons = not countdown and not not button.showFlyoutIcons
+	if button.cooldownIconsShown ~= icons then
+		button.cooldownIconsShown = icons
+		button:ToggleHotkeys(icons)
 	end
+	local flag = button.AlphaState.OnCooldown;
+	if flag(button.alpha, reveal) ~= button.alpha then
+		button:UpdateAlpha(flag, reveal)
+	end
+end
+
+function FlyoutButton:OnCooldownSet(cooldown, _, duration)
+	cancelCooldownReveal(self)
+	duration = CPAPI.Scrub(duration) or 0
+	updateCooldownDisplay(self, duration > 0, duration > FLYOUT_COOLDOWN_THRESHOLD)
 end
 
 function FlyoutButton:OnDurationCooldownSet(cooldown, duration)
 	if not duration:HasSecretValues() then
 		cancelCooldownReveal(self)
-		return setCooldownReveal(self, duration:GetTotalDuration() > FLYOUT_COOLDOWN_THRESHOLD);
+		local show = duration:GetTotalDuration() > FLYOUT_COOLDOWN_THRESHOLD
+		return updateCooldownDisplay(self, show, show)
 	end
 	-- Wait out the global cooldown when the duration cannot be compared in Lua.
-	if not self.cooldownRevealTimer then
-		self.cooldownRevealTimer = C_Timer.NewTimer(FLYOUT_COOLDOWN_THRESHOLD, function()
-			if cooldown:IsShown() then setCooldownReveal(self, true) end;
+	if not self.restrictedCooldown or self.revealAction ~= self._state_action or self.revealType ~= self._state_type then
+		cancelCooldownReveal(self)
+		self.restrictedCooldown = true
+		self.revealAction, self.revealType = self._state_action, self._state_type
+		updateCooldownDisplay(self, false, false)
+		local timer
+		timer = C_Timer.NewTimer(FLYOUT_COOLDOWN_THRESHOLD, function()
+			if self.cooldownRevealTimer ~= timer then return end
+			self.cooldownRevealTimer = nil
+			local shown = cooldown:IsShown()
+			if issecretvalue and issecretvalue(shown) then
+				-- The native cooldown controls its own visibility. Its text and
+				-- child plate follow it without inferring the hidden state in Lua.
+				cooldown:SetReadableCountdown(true)
+			elseif shown then
+				updateCooldownDisplay(self, true, true)
+			end
 		end);
+		self.cooldownRevealTimer = timer
 	end
 end
 
 function FlyoutButton:OnCooldownClear()
 	cancelCooldownReveal(self)
-	self:ToggleHotkeys(self.showFlyoutIcons)
-	self:UpdateAlpha(self.AlphaState.OnCooldown, false)
+	updateCooldownDisplay(self, false, false)
+end
+
+-- A recharge may be the only timer while another charge remains usable.
+-- Use the same skinned swipe and countdown as a normal secondary cooldown.
+function FlyoutButton:PreferRecharge(normal)
+	return not normal or (not normal:HasSecretValues() and normal:GetTotalDuration() <= FLYOUT_COOLDOWN_THRESHOLD)
 end
 
 function FlyoutButton:OnShowFlyoutIcons(enabled)
 	self.showFlyoutIcons = enabled;
-	self:ToggleHotkeys(enabled)
+	local show = enabled and not self.cooldown.readableCountdown
+	self.cooldownIconsShown = not not show
+	self:ToggleHotkeys(show)
 end
 
 function FlyoutButton:SetAlpha(alpha, force)
@@ -383,25 +432,34 @@ function FlyoutButton:UpdateVisibility(closure, state)
 	self:ToggleShown(self.shown == 0)
 end
 
-function FlyoutButton:SetBindings(primary, allBindings)
+function FlyoutButton:GetEffectiveCombination(state)
+	state = state or self:GetAttribute('state') or NOMOD
+	local owner = db.Gamepad.Index.Modifier.Owner[self.id]
+	if owner then state = env.ModComplement(state, owner) end
+	-- SHIFT, CTRL and their combination have physical flyouts. ALT selects
+	-- their alternate bank. Swap the active chord with that bank's base.
+	local bank = state:sub(1, #ALT) == ALT and ALT or NOMOD
+	local chord = bank .. self.mod
+	return state == chord and bank or chord, self.id
+end
+
+function FlyoutButton:SetBindings(_, allBindings)
 	local emulation = db.Gamepad.Index.Modifier.Owner[self.id];
 	if emulation and env.IsModSubset(emulation, self.mod) then
 		return self:UpdateVisibility(self.VisibilityState.NoBinding, true)
 	end
+	self.frontCooldownStates = wipe(self.frontCooldownStates or {})
+	local front = self:GetParent().frontBindings
 	for modifier in pairs(allBindings) do
-		if not env.IsModSubset(self.mod, modifier) then
-			self:RefreshBinding(modifier, primary)
-		else
-			self:RefreshBinding(modifier, emulation and allBindings[NOMOD] or primary)
+		local chord = self:GetEffectiveCombination(modifier)
+		local active = emulation and env.ModComplement(modifier, emulation) or modifier
+		local binding = allBindings[chord]
+		if binding and binding ~= '' then
+			self.frontCooldownStates[modifier] = binding == allBindings[active] or (front and front[modifier] and front[modifier][binding])
 		end
+		self:RefreshBinding(modifier, binding)
 	end
-	self:RefreshBinding(self.mod, allBindings[NOMOD])
-	self:RefreshBinding(ALT..self.mod, allBindings[ALT..self.mod])
 	self:UpdateVisibility(self.VisibilityState.NoBinding, false)
-end
-
-function FlyoutButton:GetEffectiveCombination()
-	return self.mod, self.id;
 end
 
 ---------------------------------------------------------------
@@ -410,6 +468,9 @@ local MainButton = { OnCooldownClear = nop };
 
 function MainButton:OnLoad()
 	env:RegisterCallback('Settings/showMainIcons', self.ToggleHotkeys, self)
+	env:RegisterCallback('Settings/dynamicBarHUD', function(button, enabled)
+		if enabled then button:SetIgnoreParentAlpha(false) end
+	end, self)
 	self:ToggleHotkeys(env('showMainIcons'))
 
 	self:HookScript('OnEnter', self.OnMouseMotionFocus)
@@ -422,7 +483,7 @@ function MainButton:OnMouseMotionFocus()
 	if self.mouseMotionTimeout then
 		self.mouseMotionTimeout = self.mouseMotionTimeout:Cancel()
 	end
-	self:SetIgnoreParentAlpha(true)
+	self:SetIgnoreParentAlpha(not env('dynamicBarHUD'))
 end
 
 function MainButton:OnMouseMotionClear()
@@ -461,6 +522,39 @@ end
 local Button = Mixin({ SetNormalTexture = nop }, env.ProxyButton);
 ---------------------------------------------------------------
 
+-- Index the live spell on slot changes (including paging and loadout swaps).
+-- Notify only flyouts for that spell when its first/last front copy changes.
+local function trackSpell(bar, spell, button, adding)
+	local index = bar.cooldownSpells
+	if not index then index = {}; bar.cooldownSpells = index end
+	local entry = index[spell]
+	if not entry then entry = {front=0, flyouts={}}; index[spell] = entry end
+	if button.mod == NOMOD then
+		local wasVisible = entry.front > 0
+		entry.front = entry.front + (adding and 1 or -1)
+		if wasVisible ~= (entry.front > 0) then
+			for flyout in pairs(entry.flyouts) do
+				flyout.frontSpellDuplicate = entry.front > 0
+				if flyout.RefreshCooldown then flyout:RefreshCooldown() else flyout:UpdateAction(true) end
+			end
+		end
+	else
+		entry.flyouts[button] = adding or nil
+		button.frontSpellDuplicate = adding and entry.front > 0 or nil
+	end
+	if entry.front == 0 and not next(entry.flyouts) then index[spell] = nil end
+end
+
+function Button:UpdateTrackedCooldownSpell()
+	local spell = self.trackCooldownShown and CPAPI.Scrub(self:GetSpellId()) or nil
+	local bar = self:GetParent()
+	if spell == self.trackedSpell and (not spell or bar == self.trackedSpellBar) then return end
+	if self.trackedSpell then trackSpell(self.trackedSpellBar, self.trackedSpell, self, false) end
+	self.trackedSpell, self.trackedSpellBar = spell, spell and bar
+	if spell then trackSpell(bar, spell, self, true) end
+	return true
+end
+
 function Button:OnLoad(modifier, layoutData)
 	env.ProxyButton.OnLoad(self)
 	self:SetAttribute(CPAPI.SkipHotkeyRender, true)
@@ -489,6 +583,10 @@ function Button:ToggleHotkeys(enabled)
 end
 
 function Button:ToggleShown(enabled)
+	if CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion then
+		self.trackCooldownShown = enabled
+		self:UpdateTrackedCooldownSpell()
+	end
 	self:SetShown(enabled)
 	self:SetAttribute(env.Attributes.Hidden, not enabled)
 end
@@ -548,6 +646,7 @@ end
 
 function CPClusterBar:OnNewBindings(bindings)
 	if not env:IsActive(self) then return end;
+	self:IndexFrontBindings(self.props and self.props.children, bindings)
 	for buttonID, set in pairs(bindings) do
 		env:Map(CLUSTER_HANDLE, buttonID, function(cluster)
 			if ( cluster:GetParent() == self ) then
@@ -569,8 +668,27 @@ function CPClusterBar:OnDriverChanged()
 	]], db.Layers:GetActiveLayer())
 end
 
+-- Rebuilt only when the layout or bindings change. Cooldown events use
+-- the resolved state flag and never scan the other buttons.
+function CPClusterBar:IndexFrontBindings(clusters, bindings)
+	local front = {}
+	for id in pairs(clusters or {}) do
+		local set = bindings and bindings[id]
+		local owner = db.Gamepad.Index.Modifier.Owner[id]
+		for state in pairs(set or {}) do
+			local binding = set[owner and env.ModComplement(state, owner) or state]
+			if binding and binding ~= '' then
+				front[state] = front[state] or {}
+				front[state][binding] = true
+			end
+		end
+	end
+	self.frontBindings = front
+end
+
 function CPClusterBar:UpdateClusters(clusters)
 	self:OnRelease()
+	self:IndexFrontBindings(clusters, env.Manager:GetBindings())
 	for buttonID, props in pairs(clusters) do
 		local cluster = env:Acquire(CLUSTER_HANDLE, buttonID, self)
 		if ( cluster:GetParent() ~= self ) then

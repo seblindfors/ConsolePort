@@ -41,29 +41,10 @@
 							<Anchor point="BOTTOMRIGHT" relativeKey="$parent.RingContainer" x="0" y="0"/>
 						</Anchors>
 					</Frame>
-					<Frame parentKey="Tutorial" hidden="true" inherits="VerticalLayoutFrame" frameLevel="5">
-						<Size x="320"/>
-						<Anchors>
-							<Anchor point="LEFT" x="20" y="0"/>
-						</Anchors>
-						<KeyValues>
-							<KeyValue key="spacing" value="4" type="number"/>
-						</KeyValues>
-						<Layers>
-							<Layer level="BACKGROUND">
-								<Texture parentKey="Background" inherits="CPCardNormalTexture" alpha="0.5">
-									<Anchors>
-										<Anchor point="TOPLEFT" x="-20" y="20"/>
-										<Anchor point="BOTTOMRIGHT" x="20" y="-20"/>
-									</Anchors>
-									<KeyValues>
-										<KeyValue key="atlas" value="glues-characterselect-card-drag" type="string"/>
-										<KeyValue key="ignoreInLayout" value="true" type="boolean"/>
-									</KeyValues>
-								</Texture>
-							</Layer>
-						</Layers>
-					</Frame>
+					<Button parentKey="PreferencesButton" inherits="UIPanelButtonTemplate" hidden="true">
+						<Size x="164" y="26"/>
+						<Anchors><Anchor point="TOPLEFT" x="20" y="-16"/></Anchors>
+					</Button>
 					<Frame parentKey="Details" setAllPoints="true" hidden="false">
 						<Frames>
 							<Frame parentKey="IconSelector" inherits="CPIconSelector" frameStrata="HIGH">
@@ -80,15 +61,17 @@
 								</KeyValues>
 							</Frame>
 							<Frame parentKey="OptionsHeader" inherits="CPPopupHeaderTemplate">
-								<Size x="680" y="38"/>
+								<Size y="38"/>
 								<Anchors>
-									<Anchor point="TOP" x="0" y="-6"/>
+									<Anchor point="TOPLEFT" x="14" y="-6"/>
+                                    <Anchor point="TOPRIGHT" x="-14" y="-6"/>
 								</Anchors>
 							</Frame>
 							<Frame parentKey="IconHeader" inherits="CPPopupHeaderTemplate">
-								<Size x="680" y="38"/>
+								<Size y="38"/>
 								<Anchors>
-									<Anchor point="BOTTOM" relativeKey="$parent.IconSelector" relativePoint="TOP" x="0" y="8"/>
+									<Anchor point="BOTTOMLEFT" relativeKey="$parent.IconSelector" relativePoint="TOPLEFT" y="8"/>
+                                    <Anchor point="BOTTOMRIGHT" relativeKey="$parent.IconSelector" relativePoint="TOPRIGHT" y="8"/>
 								</Anchors>
 							</Frame>
 							<Frame parentKey="IconType" inherits="DropdownWithSteppersTemplate" mixin="DropdownWithSteppersMixin">

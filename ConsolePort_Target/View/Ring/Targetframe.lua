@@ -37,9 +37,11 @@ local UNIT_EVENTS = {
 local function GetPowerColor(unit)
 	local powerType, powerToken, r, g, b = UnitPowerType(unit)
 	if CPAPI.IsSecret(powerType) then return end;
-	return PowerBarColor[CPAPI.Scrub(powerToken)]
-		or PowerBarColor[powerType]
-		or CreateColor(r, g, b);
+	local color = PowerBarColor[CPAPI.Scrub(powerToken)] or PowerBarColor[powerType];
+	if color then return color end;
+	if CPAPI.Scrub(r) and CPAPI.Scrub(g) and CPAPI.Scrub(b) then
+		return CreateColor(r, g, b);
+	end
 end
 
 ---------------------------------------------------------------
@@ -151,13 +153,19 @@ function Unitframe:SetUnit(unit)
 	self:UpdateHealth(true)
 	self:UpdatePower(true)
 	self:Show()
+	if CPAPI.JournalReadback then CPAPI.JournalReadback('targetPlate',self) end
 end
 
 function Unitframe:ClearUnit()
-	self.unit = nil;
-	Ring.ActiveSlice:SetLineColorOverride(nil)
-	self:UnregisterAllEvents()
-	self:Hide()
+	if self.unit then
+		self.unit = nil;
+		Ring.ActiveSlice:SetLineColorOverride(nil)
+		self:UnregisterAllEvents()
+		self.Buffs:SetEnabled(false)
+		self.Debuffs:SetEnabled(false)
+	end
+	if self:IsShown() then self:Hide() end
+	if CPAPI.JournalReadback then CPAPI.JournalReadback('targetPlate',self,false) end
 end
 
 function Unitframe:UpdateHealth(snap)
@@ -176,6 +184,7 @@ function Unitframe:UpdatePower(snap)
 end
 
 function Unitframe:OnEvent(event)
+	if not self.unit then return end;
 	if ( event == 'UNIT_PORTRAIT_UPDATE' ) then
 		SetPortraitTexture(self.Portrait, self.unit)
 	elseif event:find('POWER') then
@@ -191,8 +200,5 @@ function Unitframe:OnShow()
 end
 
 function Unitframe:OnHide()
-	self.Buffs:SetEnabled(false)
-	self.Debuffs:SetEnabled(false)
-	self:UnregisterAllEvents()
-	self:Hide()
+	self:ClearUnit()
 end

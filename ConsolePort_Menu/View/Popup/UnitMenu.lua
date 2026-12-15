@@ -16,20 +16,21 @@ local UnitMenu = db:Register('UnitMenu', CPAPI.EventHandler(Mixin(ConsolePortUni
 		party    = 'PARTY';
 	};
 	UnitMenuTypePredicates = {
-		function(unit) return UnitIsUnit(unit, 'player')               and 'SELF' end;
-		function(unit) return UnitIsUnit(unit, 'vehicle')              and 'VEHICLE' end;
-		function(unit) return UnitIsUnit(unit, 'pet')                  and 'PET' end;
-		function(unit) return UnitIsOtherPlayersBattlePet(unit)        and 'OTHERBATTLEPET' end;
-		function(unit) return UnitIsOtherPlayersPet(unit)              and 'OTHERPET' end;
-		function(unit) return UnitIsPlayer(unit) and UnitInRaid(unit)  and 'RAID_PLAYER' end;
-		function(unit) return UnitIsPlayer(unit) and UnitInParty(unit) and 'PARTY' end;
-		function(unit) return UnitIsPlayer(unit)                       and 'PLAYER' end;
-		function(unit) return UnitIsUnit(unit, 'target')               and 'TARGET' end;
+		function(unit) return CPAPI.Scrub(UnitIsUnit(unit, 'player'))               and 'SELF' end;
+		function(unit) return CPAPI.Scrub(UnitIsUnit(unit, 'vehicle'))              and 'VEHICLE' end;
+		function(unit) return CPAPI.Scrub(UnitIsUnit(unit, 'pet'))                  and 'PET' end;
+		function(unit) return CPAPI.Scrub(UnitIsOtherPlayersBattlePet(unit))        and 'OTHERBATTLEPET' end;
+		function(unit) return CPAPI.Scrub(UnitIsOtherPlayersPet(unit))              and 'OTHERPET' end;
+		function(unit) return CPAPI.Scrub(UnitIsPlayer(unit)) and CPAPI.Scrub(UnitInRaid(unit))  and 'RAID_PLAYER' end;
+		function(unit) return CPAPI.Scrub(UnitIsPlayer(unit)) and CPAPI.Scrub(UnitInParty(unit)) and 'PARTY' end;
+		function(unit) return CPAPI.Scrub(UnitIsPlayer(unit))                       and 'PLAYER' end;
+		function(unit) return CPAPI.Scrub(UnitIsUnit(unit, 'target'))               and 'TARGET' end;
 	};
 	Events = {
 		'PLAYER_DIFFICULTY_CHANGED';
 		'PLAYER_LOOT_SPEC_UPDATED';
 		'PLAYER_TARGET_CHANGED';
+		'PLAYER_FOCUS_CHANGED';
 		'RAID_TARGET_UPDATE';
 	};
 	ReplaceIcons = {};
@@ -40,7 +41,9 @@ local UnitMenu = db:Register('UnitMenu', CPAPI.EventHandler(Mixin(ConsolePortUni
 -- Main
 ---------------------------------------------------------------
 function UnitMenu:SetUnit(unit, isSecure)
-	if not unit then return self:Hide() end;
+	if type(unit) ~= 'string' or not CPAPI.Scrub(UnitExists(unit)) then return self:Hide() end
+	self.BackButton:Reset()
+	self.index = 1
 	self.contextData = self:CreateInitialContextData(unit, isSecure);
 	if not self.contextData then return self:Hide() end;
 	local contextData = self.contextData;
@@ -51,7 +54,7 @@ function UnitMenu:SetUnit(unit, isSecure)
 	local menu = self:GetMenu(contextData.which);
 	if not menu then return self:Hide() end;
 
-	local entries = menu:AssembleMenuEntries(contextData);
+	local entries = {unpack(menu:AssembleMenuEntries(contextData))};
 	tinsert(entries, self.Emotes)
 
 	self:RenderEntries(entries, contextData)
@@ -68,10 +71,14 @@ end
 -- Context data
 ---------------------------------------------------------------
 local function SafeIsEntryEnabled(contextData, entry)
-	if not entry:GetInteractDistance() or not InCombatLockdown() then
-		return UnitPopupSharedUtil.IsEnabled(contextData, entry)
+	if not InCombatLockdown() or not entry:GetInteractDistance() then
+		return CPAPI.Scrub(UnitPopupSharedUtil.IsEnabled(contextData, entry))
 	end
-	return true;
+	return false
+end
+
+function UnitMenu:IsCurrentContext(context)
+	return context and context == self.contextData and context.guid and CPAPI.Scrub(UnitGUID(context.unit)) == context.guid
 end
 
 function UnitMenu:CreateInitialContextData(unit, isSecure)
@@ -90,7 +97,7 @@ function UnitMenu:CreateInitialContextData(unit, isSecure)
 	end
 
 	if not which then return end;
-	return { unit = unit, which = which, isSecure = isSecure };
+	return { unit = unit, which = which, guid = CPAPI.Scrub(UnitGUID(unit)), isSecure = isSecure };
 end
 
 function UnitMenu:AddAdditionalContextData(contextData)
@@ -118,16 +125,18 @@ function UnitMenu:CreateEntries(root, entry, contextData, parent)
 			self:CustomizeEntry(child, entry, contextData)
 		end
 
-		if entries then
+		if child and entries then
 			child.refreshOnClick = false;
+			child.navigationOnly = true
 			child.onClickHandler = function()
-				self.BackButton:Acquire(parent, entries, self.index)
+				local submenu = {unpack(entries)}
+				self.BackButton:Acquire(parent, submenu, self.index)
 
 				local header = CreateFromMixins(UnitPopupSubsectionTitleMixin)
 				header.GetText = GenerateClosure(entry.GetText, entry)
-				tinsert(entries, 2, header)
+				tinsert(submenu, 2, header)
 
-				self:RenderEntries(entries, contextData)
+				self:RenderEntries(submenu, contextData)
 				if contextData.isSecure then
 					self:SetFocusByIndex(1)
 				end
@@ -155,15 +164,15 @@ function UnitMenu:SetTooltip(contextData, color)
 end
 
 function UnitMenu:GetTitleColor(unit)
-	if UnitIsPlayer(unit) then
-		local class = select(2, UnitClass(unit));
+	if CPAPI.Scrub(UnitIsPlayer(unit)) then
+		local class = CPAPI.Scrub(select(2, UnitClass(unit)));
 		if class then
-			return RAID_CLASS_COLORS[class];
+			return RAID_CLASS_COLORS[class] or NORMAL_FONT_COLOR;
 		end
 	else
-		local reaction = UnitReaction(unit, 'player');
+		local reaction = CPAPI.Scrub(UnitReaction(unit, 'player'));
 		if reaction then
-			return FACTION_BAR_COLORS[reaction];
+			return FACTION_BAR_COLORS[reaction] or NORMAL_FONT_COLOR;
 		end
 	end
 	return NORMAL_FONT_COLOR;
@@ -181,7 +190,7 @@ function UnitMenu:ModifyAppearance(contextData)
 	SetPortraitTexture(self.Portrait.Icon, contextData.unit)
 	self.Name:SetText(contextData.name)
 	self.Name:SetTextColor(color:GetRGB())
-	self.Desc:SetText(contextData.server)
+	self.Desc:SetText(contextData[NAME_PART_KEY])
 	self:SetTooltip(contextData, color)
 end
 
@@ -213,17 +222,26 @@ function UnitMenu:OnHide()
 	self.contextData = nil;
 	self.BackButton:Reset()
 	self.SecureProxy:SetAttribute('clickbutton', nil)
+	db.UnitMenuSecure:ReleaseIfHidden()
 end
 
 function UnitMenu:OnShow()
 	ConsolePort:SetCursorObstructor(self, true)
 	CPAPI.RegisterFrameForEvents(self, self.Events)
-	self.updateTicker = C_Timer.NewTicker(0.1, function()
-		if not self.contextData.isSecure and not UnitExists(self.contextData.unit) then
+	local ticker
+	ticker = C_Timer.NewTicker(0.1, function()
+		local context = self.contextData
+		if self.updateTicker ~= ticker or not context then return end
+		if not CPAPI.Scrub(UnitExists(context.unit)) then
 			return self:Hide()
+		end
+		local guid = CPAPI.Scrub(UnitGUID(context.unit))
+		if guid and guid ~= context.guid then
+			return self:SetUnit(context.unit, context.isSecure)
 		end
 		self:UpdateAll()
 	end)
+	self.updateTicker = ticker
 end
 
 ---------------------------------------------------------------
@@ -253,7 +271,7 @@ end
 function UnitMenu:Layout()
 	local height = 0;
 	local lastFrame = self:GetLastFrame()
-	if lastFrame:IsTitle() then
+	if lastFrame and lastFrame:IsTitle() then
 		-- Remove the last frame if it's a title,
 		-- since nothing interesting is going to be below it.
 		lastFrame:Hide()
@@ -270,7 +288,9 @@ function UnitMenu:Layout()
 		end
 		height = height + frame:GetHeight() + 8;
 	end
-	self:SetTargetHeight(self:GetTop() - self.LayoutFrames[#self.LayoutFrames]:GetBottom() + self.bottomPadding)
+	local last = self:GetLastFrame()
+	local top, bottom = self:GetTop(), last and last:GetBottom()
+	self:SetTargetHeight((top and bottom and top - bottom or self.Tooltip:GetHeight() + height + 48) + self.bottomPadding)
 end
 
 function UnitMenu:GetLayoutIndex()
@@ -303,8 +323,14 @@ end
 -- Events
 ---------------------------------------------------------------
 function UnitMenu:PLAYER_TARGET_CHANGED()
-	if UnitIsUnit(self.contextData.unit, 'target') then
+	if self.contextData and self.contextData.unit == 'target' then
 		self:SetUnit(self.contextData.unit, self.contextData.isSecure)
+	end
+end
+
+function UnitMenu:PLAYER_FOCUS_CHANGED()
+	if self.contextData and self.contextData.unit == 'focus' then
+		self:SetUnit('focus', self.contextData.isSecure)
 	end
 end
 
@@ -319,7 +345,7 @@ UnitMenu.PLAYER_DIFFICULTY_CHANGED = UnitMenu.RAID_TARGET_UPDATE;
 -- Commands
 ---------------------------------------------------------------
 function UnitMenu:Execute(command)
-	if self[command] then
+	if self:IsShown() and self.contextData and self[command] then
 		self[command](self)
 	end
 end
@@ -330,7 +356,7 @@ function UnitMenu:ExecuteButtonScript(button, script)
 end
 
 function UnitMenu:ExecuteClick(button)
-	if not button or not button:IsEnabled() then return end;
+	if not button or not button:CanActivate() then return end;
 	button:Click()
 end
 
@@ -350,6 +376,7 @@ function UnitMenu:ACCEPT()
 end
 
 function UnitMenu:CANCEL()
+	if not self.entries then return end
 	if ( self.entries[1] == self.BackButton ) then
 		self:ExecuteClick(self.ButtonFrames[1])
 	elseif not InCombatLockdown() then
@@ -376,6 +403,14 @@ function UnitMenu:CreateButtonBase(text, onClick, pool)
 	tinsert(self.LayoutFrames, widget)
 	tinsert(self.ButtonFrames, widget)
 	self:ExecuteButtonScript(widget, 'OnLeave')
+	widget.contextData = self.contextData
+	widget.revision = (widget.revision or 0) + 1
+	widget.IsEnabled = UnitMenu.DefaultEntryEnabled
+	widget.refreshOnClick = nil
+	widget.navigationOnly = nil
+	widget.actionType = nil
+	widget.onEnterHandler = nil
+	widget:SetEnabled(true)
 	widget:SetMotionScriptsWhileDisabled(true)
 	widget:SetText(text)
 	widget:Show()
@@ -385,6 +420,10 @@ function UnitMenu:CreateButtonBase(text, onClick, pool)
 	widget.onClickHandler = onClick;
 	widget:SetAttribute(CPAPI.ActionPressAndHold, true)
 	widget:SetAttribute(CPAPI.ActionTypeRelease, nil)
+	widget:SetAttribute('macrotext', nil)
+	widget:SetAttribute('unit', nil)
+	widget:SetAttribute('marker', nil)
+	widget:SetAttribute('action', nil)
 	widget:AttachTexture():SetTexture(nil)
 	return widget;
 end
@@ -450,12 +489,20 @@ end
 local UnitMenuButton = CreateFromMixins(db.PopupMenuButton)
 ---------------------------------------------------------------
 function UnitMenuButton:OnLoad()
+	self:HookScript('OnMouseDown', function(row) row.pressedRevision = row.revision end)
+	self:HookScript('PreClick', function(row)
+		if row.actionType then
+			row:SetAttribute(CPAPI.ActionTypeRelease, row:CanActivate() and row.actionType or nil)
+		end
+	end)
+	self:SetScript('OnEnter', self.OnEnter)
 	self:HookScript('OnClick', self.ExecuteClick)
 	self:HookScript('OnHide', self.OnLeave)
 	self:SetScript('OnLeave', self.OnLeave)
 end
 
-function UnitMenuButton:OnEnter()
+function UnitMenuButton:OnEnter(...)
+	if self.onEnterHandler then self.onEnterHandler(self, ...) end
 	db.PopupMenuButton.OnEnter(self)
 	self.Icon:SetIgnoreParentAlpha(true)
 end
@@ -472,15 +519,25 @@ function UnitMenuButton:AddInitializer(initializer)
 end
 
 function UnitMenuButton:SetOnEnter(handler)
-	self:SetScript('OnEnter', handler)
-	self:HookScript('OnEnter', self.OnEnter)
+	self.onEnterHandler = handler
+end
+
+function UnitMenuButton:CanActivate()
+	local menu = self:GetParent()
+	return self:IsVisible() and self.contextData == menu.contextData
+		and (self.navigationOnly or menu:IsCurrentContext(self.contextData))
+		and (not self.pressedRevision or self.pressedRevision == self.revision) and self:IsEnabled()
 end
 
 function UnitMenuButton:ExecuteClick()
+	local current = self:CanActivate()
+	self.pressedRevision = nil
+	if not current then return end
+	local revision = self.revision
 	if self.onClickHandler then
 		self.onClickHandler(self)
 	end
-	if self.refreshOnClick then
+	if self.refreshOnClick and self:IsVisible() and self.revision == revision and self:GetParent():IsCurrentContext(self.contextData) then
 		self:GetParent():Refresh()
 	end
 end
@@ -498,8 +555,9 @@ function UnitMenuButton:Update()
 end
 
 function UnitMenuButton:IsEnabled()
-	-- UnitPopupSharedUtil.IsEnabled(contextData, entry)
+	return true
 end
+UnitMenu.DefaultEntryEnabled = UnitMenuButton.IsEnabled
 
 function UnitMenuButton:IsTitle()
 	return false;
@@ -596,10 +654,13 @@ function UnitMenu.BackButton:CreateMenuDescription(rootDescription, contextData)
 		self.Icon:SetTexCoord(0, 1, 0, 1)
 		self.Icon:SetAtlas('common-icon-undo')
 	end)
+	element.navigationOnly = true
+	return element
 end
 
 function UnitMenu.BackButton:Return(rootDescription, contextData)
 	local entries, index = self:Pop()
+	if not entries then return end
 	rootDescription:RenderEntries(entries, contextData)
 	if contextData.isSecure then
 		rootDescription:SetFocusByIndex(index)
@@ -634,6 +695,8 @@ function UnitMenu.RollButton:CreateMenuDescription(rootDescription, contextData)
 		self.Icon:SetTexCoord(0, 1, 0, 1)
 		self.Icon:SetTexture([[Interface\Buttons\UI-GroupLoot-Dice-Up]])
 	end)
+	element.navigationOnly = true
+	return element
 end
 
 ---------------------------------------------------------------
@@ -738,9 +801,11 @@ end
 do -- Focus handling
 	local function SetOrClearFocus(description, unit)
 		if unit then
+			description.actionType = 'focus'
 			description:SetAttribute(CPAPI.ActionTypeRelease, 'focus')
 			description:SetAttribute('unit', unit)
 		else
+			description.actionType = 'macro'
 			description:SetAttribute(CPAPI.ActionTypeRelease, 'macro')
 			description:SetAttribute('macrotext', '/clearfocus')
 		end
@@ -775,6 +840,7 @@ end
 
 if CPAPI.IsRetailVersion then -- Raid target marker handling
 	local function SetRaidTarget(description, unit, marker)
+		description.actionType = 'raidtarget'
 		description:SetAttribute(CPAPI.ActionTypeRelease, 'raidtarget')
 		description:SetAttribute('unit', unit)
 		description:SetAttribute('marker', marker)

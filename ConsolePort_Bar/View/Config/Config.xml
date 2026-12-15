@@ -54,15 +54,6 @@
 				<ScrollChild>
 					<Frame parentKey="ScrollChild" inherits="ResizeLayoutFrame" frameLevel="10">
 						<Frames>
-							<Frame parentKey="Options" inherits="VerticalLayoutFrame" hidden="true">
-								<KeyValues>
-									<KeyValue key="layoutIndex" value="1" type="number"/>
-									<KeyValue key="spacing" value="4" type="number"/>
-								</KeyValues>
-								<Anchors>
-									<Anchor point="TOPLEFT"/>
-								</Anchors>
-							</Frame>
 							<Frame parentKey="Loadout" inherits="VerticalLayoutFrame" hidden="true">
 								<KeyValues>
 									<KeyValue key="layoutIndex" value="2" type="number"/>

@@ -66,11 +66,11 @@ function Details:OnLoad()
 
 	self.OptionsHeader.Text:SetText(OPTIONS)
 	self.OptionsHeader.Text:ClearAllPoints()
-	self.OptionsHeader.Text:SetPoint('LEFT', 40, 0)
+	self.OptionsHeader.Text:SetPoint('LEFT', 8, 0)
 
 	self.IconHeader.Text:SetText(EMBLEM_SYMBOL)
 	self.IconHeader.Text:ClearAllPoints()
-	self.IconHeader.Text:SetPoint('LEFT', 40, 0)
+	self.IconHeader.Text:SetPoint('LEFT', 8, 0)
 
 	self.BindingText = self.Bind:CreateFontString(nil, 'ARTWORK', 'CPGameFontDisableMed2')
 	self.BindingText:SetPoint('RIGHT', -8, 0)

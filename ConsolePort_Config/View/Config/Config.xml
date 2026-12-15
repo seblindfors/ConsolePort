@@ -9,19 +9,11 @@
 			<KeyValue key="nonExclusive" value="true" type="boolean"/>
 		</KeyValues>
 		<Frames>
-			<Button parentKey="Credits" frameLevel="10">
+			<Frame parentKey="Credits" frameLevel="10" enableMouse="false">
 				<Size x="72" y="72"/>
-				<Anchors>
-					<Anchor point="TOPLEFT" x="-12" y="8"/>
-				</Anchors>
-				<NormalTexture file="Interface\AddOns\ConsolePort\Assets\Textures\Logo\CP"/>
-				<PushedTexture file="Interface\AddOns\ConsolePort\Assets\Textures\Logo\CP">
-					<Size x="72" y="72"/>
-					<Anchors>
-						<Anchor point="CENTER" y="-2"/>
-					</Anchors>
-				</PushedTexture>
-			</Button>
+				<Anchors><Anchor point="TOPLEFT" x="-12" y="8"/></Anchors>
+				<Layers><Layer level="ARTWORK"><Texture setAllPoints="true" file="Interface\AddOns\ConsolePort\Assets\Textures\Logo\CP"/></Layer></Layers>
+			</Frame>
 			<ScrollFrame parentKey="Nav" inherits="CPNavBarWrapper">
 				<Anchors>
 					<Anchor point="TOPLEFT" x="52" y="-5"/>
@@ -165,6 +157,7 @@
 	</Frame>
 
 	<Script file="Config.lua"/>
+	<Script file="FullBackup.lua"/>
 	<Script file="ImportExport.lua"/>
 	<Script file="DataBrowser.lua"/>
 	<Script file="IconSelector.lua"/>

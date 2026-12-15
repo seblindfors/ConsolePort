@@ -5,14 +5,18 @@
 	<Script file="Pager.lua"/>
 	<Script file="Layers.lua"/>
 	<Script file="Radial.lua"/>
+	<Script file="Questie/Abandoned.lua"/>
+	<Script file="Questie/Icons.lua"/>
+	<Script file="Compatibility.lua"/>
 	<Script file="Mouse.lua"/>
 	<Script file="Movement.lua"/>
+	<Script file="DynamicCamera.lua"/>
+	<Script file="FeedbackDevices.lua"/>
+	<Script file="GamepadLight.lua"/>
 	<Script file="Targeting.lua"/>
 	<Script file="Slash.lua"/>
 	<Script file="Bindings.lua"/>
+	<Script file="ConfigTransfer.lua"/>
 	<Script file="Convenience.lua"/>
-	<Script file="LED.lua"/>
 	<Script file="ExtraActions.lua"/>
-	<Script file="GamepadActions.lua"/>
-	<Script file="NativeGamepad.lua"/>
 </Ui>

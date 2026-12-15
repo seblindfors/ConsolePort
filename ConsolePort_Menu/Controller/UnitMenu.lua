@@ -54,15 +54,29 @@ function UnitMenuSecure:GetPreferredUnit()
 		or 'player';
 end
 
+local function ClearHiddenUnit(controller)
+	controller.hiddenCleanupQueued = nil
+	if controller:GetAttribute('unit') and not db.UnitMenu:IsShown() then
+		controller:SetUnit(nil)
+	end
+end
+
+function UnitMenuSecure:ReleaseIfHidden()
+	if self.hiddenCleanupQueued or not self:GetAttribute('unit') then return end
+	self.hiddenCleanupQueued = true
+	RunNextFrame(function() db:RunSafe(ClearHiddenUnit, self) end)
+end
+
 function UnitMenuSecure:ToggleMenu(unit)
 	local insecureMenu = db.UnitMenu;
-	insecureMenu:SetUnit(unit, true)
-
-	local handle = self:ToggleHintFocus(unit)
-	if unit then
+	local opened = insecureMenu:SetUnit(unit, true)
+	local handle = self:ToggleHintFocus(opened)
+	if opened then
 		for cmd, hint in pairs(self.Hints) do
 			handle:AddHint(self.Buttons[cmd], hint)
 		end
+	elseif unit then
+		self:ReleaseIfHidden()
 	end
 end
 
@@ -179,6 +193,9 @@ local UnitMenuTrigger = {
 
 function UnitMenuTrigger:OnLoad()
 	CPTimedButtonContextMixin.OnLoad(self)
+	db:RegisterCallback('OnControllerDisconnected', function(button)
+		if button.contextTimer then button:OnTimedContext(button.contextButton, false) end
+	end, self)
 	self:SetAttribute(CPAPI.ActionPressAndHold, true)
 	self:SetAttribute('macrotext', self.macrotext)
 	self:SetAttribute('binding', self.binding)
@@ -195,8 +212,13 @@ function UnitMenuTrigger:ClearOverrides()
 	db.Layers:ReleaseAll(self)
 end
 
+function UnitMenuTrigger:OnTimedContext(button, enable)
+	self.targetGUID = enable and CPAPI.Scrub(UnitGUID('target')) or nil
+	CPTimedButtonContextMixin.OnTimedContext(self, button, enable)
+end
+
 function UnitMenuTrigger:IsTimedContextValid()
-	return not InCombatLockdown() and UnitExists('target')
+	return not InCombatLockdown() and self.targetGUID and self.targetGUID == CPAPI.Scrub(UnitGUID('target'))
 		and not not db('trgtEnablePlayerInteract');
 end
 

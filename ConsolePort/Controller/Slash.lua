@@ -43,12 +43,17 @@ local function ProcessVarUpdate(var, ...)
 	end
 end
 
-local function ToggleConfig()
+local function ToggleConfig(opener)
 	if not C_AddOns.IsAddOnLoaded(CPAPI.ConfigAddOn) then
 		C_AddOns.EnableAddOn(CPAPI.ConfigAddOn, db.Modules:GetCharacter())
-		C_AddOns.LoadAddOn(CPAPI.ConfigAddOn)
+		local loaded, reason = C_AddOns.LoadAddOn(CPAPI.ConfigAddOn)
+		if not loaded then
+			CPAPI.Log('Could not open ConsolePort VR settings: %s', tostring(reason))
+			return
+		end
 	end
 	local config = ConsolePortConfig:Load()
+	if opener == GameMenuFrame and opener and not config:IsShown() then HideUIPanel(opener) end
 	config:SetShown(not config:IsShown())
 end
 
@@ -384,8 +389,7 @@ do local GMB = CreateFrame('Button', '$parent'.._, GameMenuFrame)
 	GMB.GetPushedTexture = nop;
 	GMB:SetScript('OnClick', function()
 		if not InCombatLockdown() then
-			HideUIPanel(GameMenuFrame)
-			ConsolePort()
+			ToggleConfig(GameMenuFrame)
 		end
 	end)
 end

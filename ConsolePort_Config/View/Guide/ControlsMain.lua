@@ -783,7 +783,7 @@ local SchemeContent = {}; do
 		splash:SetPoint('BOTTOMRIGHT', -2, 2)
 
 		local device = Gamepad.Active;
-		splash:SetTexture(CPAPI.GetAsset('Splash\\Gamepad\\'..db('Gamepad/Index/Splash/'..device.Name)))
+		splash:SetTexture(CPAPI.GetAsset('Splash\\Gamepad\\'..(db('Gamepad/Index/Splash/'..device.Name) or 'DS5')))
 
 		local texW, texH = 1024, 1024;
 		local cropX, cropY = 700, 250;
@@ -826,134 +826,21 @@ local SchemeContent = {}; do
 		return icon;
 	end
 
-	local function GetGamepadEnvironment()
-		local device = Gamepad.Active;
-		local environment = device and device.Environment;
-		if not environment then return device, false end;
-		return device, true, environment.Console, environment.Settings;
-	end
-
-	local function GetBindingsTemplate()
-		return Gamepad:FlattenBindings(Gamepad:GetBindingsTemplate())
-	end
-
-	local function GetCurrentBindings()
-		return Gamepad:FlattenBindings(Gamepad:GetBindings(true))
-	end
-
-	local function GetPresetBindings()
-		return Gamepad.Active:GetPresetBindings() -- already flattened
-	end
-
-	local cmp = env.table.compare;
 	tinsert(SchemeContent, {
-		-- Row 5: Defaults
 		text = DEFAULTS;
-		desc = L.DEFAULTS_GENERAL_INFO;
+		desc = 'Start with Universal Guide bindings.';
 		type = SchemeSelect;
-		{ -- 5.1 Import settings
-			text = SETTINGS;
-			desc = function()
-				local device, hasEnvironment, console, settings = GetGamepadEnvironment();
-				if not hasEnvironment then
-					return L.DEFAULTS_SETTINGS_NOTWEAK:format(device.Name);
-				end
-				local desc = L.DEFAULTS_SETTINGS_DESC:format(device.Name):trim();
-				if console then
-					for varID, value in env.table.spairs(console) do
-						local metadata, head = db.Console:GetMetadata(varID);
-						if metadata then
-							desc = desc .. MakeValuePoint(YELLOW_FONT_COLOR,
-								L[head], L[metadata.name], value == 0 and OFF or value == 1 and ENABLE or value);
-						end
-					end
-				end
-				if settings then
-					for varID, value in env.table.spairs(settings) do
-						local metadata = db.Variables[varID];
-						if metadata then
-							desc = desc .. MakeValuePoint(YELLOW_FONT_COLOR,
-								L[metadata.head], L[metadata.name], value);
-						end
-					end
-				end
-				return desc;
-			end;
-			predicate = function()
-				local _, hasEnvironment, console, settings = GetGamepadEnvironment();
-				if not hasEnvironment then return false end;
-				local matchesSettings = true;
-				if console then
-					for varID, value in pairs(console) do
-						local metadata = db.Console:GetMetadata(varID);
-						if metadata and db:GetCVar(varID, value) ~= value then
-							matchesSettings = false;
-							break;
-						end
-					end
-				end
-				if settings then
-					for varID, value in pairs(settings) do
-						if value ~= db('Settings/'..varID) then
-							matchesSettings = false;
-							break;
-						end
-					end
-				end
-				return matchesSettings;
-			end;
+		{
+			text = EMPTY;
+			desc = 'Clear gameplay bindings and apply the Universal Guide bindings.';
+			predicate = function() return true end;
 			execute = function(self)
-				local device = GetGamepadEnvironment();
-				if not device:ApplyPresetVars() then
-					self:SetChecked(false)
-					return CPAPI.Log(L.DEFAULTS_SETTINGS_NOTWEAK:format(device.Name):trim());
-				end
-				CPAPI.Log(L.DEFAULTS_SETTINGS_APPLIED:format(device.Name):trim());
+				local ok,reason=Gamepad:ApplyUniversalGuideDefaults(true)
+				if not ok then CPAPI.Log('Empty preset: %s',tostring(reason)) end
 				self:Update()
 			end;
 			init = function(self)
-				local icon = FinalButtonInit(self)
-				local _, hasEnvironment = GetGamepadEnvironment()
-				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Settings.png]])
-				icon:SetDesaturated(not hasEnvironment)
-			end;
-		};
-		{ -- 5.2 Import bindings
-			text = KEY_BINDINGS_MAC;
-			desc = L.DEFAULTS_BINDINGS_PRESET_DESC;
-			recommend = true;
-			subscribe = { 'Config.Controls.OnBindingsImported' };
-			predicate = function()
-				return cmp(GetCurrentBindings(), GetPresetBindings())
-			end;
-			execute = function()
-				for combination, binding in pairs(GetPresetBindings()) do
-					env:SetBinding(combination, binding)
-				end
-				db:TriggerEvent('Config.Controls.OnBindingsImported')
-			end;
-			init = function(self)
-				local icon = FinalButtonInit(self)
-				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Bindings.png]])
-			end;
-		};
-		{ -- 5.3 Empty bindings
-			text = EMPTY;
-			desc = L.DEFAULTS_BINDINGS_EMPTY_DESC;
-			advanced = true;
-			subscribe = { 'Config.Controls.OnBindingsImported' };
-			predicate = function()
-				return cmp(GetCurrentBindings(), GetBindingsTemplate())
-			end;
-			execute = function(self)
-				for combination, binding in pairs(GetBindingsTemplate()) do
-					env:SetBinding(combination, binding)
-				end
-				db:TriggerEvent('Config.Controls.OnBindingsImported')
-			end;
-			init = function(self)
-				local icon = FinalButtonInit(self)
-				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]])
+				FinalButtonInit(self):SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]])
 			end;
 		}
 	})

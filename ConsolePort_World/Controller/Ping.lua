@@ -3,15 +3,13 @@ local env, db = CPAPI.GetEnv(...);
 ---------------------------------------------------------------
 local PING_ROW_INDEX = env.QMenuID();
 ---------------------------------------------------------------
--- Ping data: enum value (0-indexed), slash arg (1-indexed), atlas, label
+-- Each visible button uses a named Blizzard ping macro.
 ---------------------------------------------------------------
 local PingTypes = {
-	{ textureKit = 'Attack',    label = PING_TYPE_ATTACK };
-	{ textureKit = 'Warning',   label = PING_TYPE_WARNING };
-	{ textureKit = 'OnMyWay',   label = PING_TYPE_ON_MY_WAY };
-	{ textureKit = 'Assist',    label = PING_TYPE_ASSIST };
-	{ textureKit = 'NonThreat', label = PING_TYPE_NOT_THREAT };
-	{ textureKit = 'Threat',    label = PING_TYPE_THREAT };
+	{ command = 'attack', label = PING_TYPE_ATTACK };
+	{ command = 'warning', label = PING_TYPE_WARNING };
+	{ command = 'onmyway', label = PING_TYPE_ON_MY_WAY };
+	{ command = 'assist', label = PING_TYPE_ASSIST };
 };
 
 ---------------------------------------------------------------
@@ -24,16 +22,15 @@ function PingButton:OnLoad()
 	self:RegisterForClicks('AnyDown')
 
 	env.QMenu:Hook(self, 'PreClick', [[
-		local id = tostring(self:GetID())
+		local id = self:GetAttribute('pingCommand')
 		local body;
 		if button == 'MiddleButton' then
 			body = '/ping [@player] ' .. id
 		elseif button == 'RightButton' then
-			body = '/console GamePadCursorCentering 1\n/ping ' .. id .. '\n/console GamePadCursorCentering 0'
-		elseif UnitExists('target') then
-			body = '/ping [@target] ' .. id
+			body = '/ping [@target,exists] ' .. id
 		else
-			body = '/console GamePadCursorCentering 1\n/ping ' .. id .. '\n/console GamePadCursorCentering 0'
+			local units = id == 'assist' and '[@softfriend,exists][@softenemy,exists]' or '[@softenemy,exists][@softfriend,exists]'
+			body = '/ping ' .. units .. '[@softinteract,exists] ' .. id
 		end
 		self:SetAttribute('macrotext', body)
 	]])
@@ -58,6 +55,7 @@ end
 
 function PingButton:SetData(data)
 	self.pingData = data;
+	self:SetAttribute('pingCommand', data.command)
 end
 
 function PingButton:Update()
@@ -65,14 +63,14 @@ function PingButton:Update()
 	if not data then return end;
 	local icon = self.icon or self.Icon;
 	if icon then
-		icon:SetAtlas('Ping_Marker_Icon_'..data.textureKit)
+		icon:SetAtlas('Ping_Marker_Icon_'..CPAPI.PingTextureKits[data.command])
 		icon:SetDesaturated(false)
 		icon:SetPoint('TOPLEFT', 10, -9)
 		icon:SetPoint('BOTTOMRIGHT', -9, 9)
 	end
 	local mt = CPAPI.Index(self.NormalTexture)
-	mt.SetAtlas(self.NormalTexture, 'Ping_UnitMarker_BG_'..data.textureKit)
-	mt.SetAtlas(self.HighlightTexture, 'Ping_OVMarker_Pointer_'..data.textureKit)
+	mt.SetAtlas(self.NormalTexture, 'Ping_UnitMarker_BG_'..CPAPI.PingTextureKits[data.command])
+	mt.SetAtlas(self.HighlightTexture, 'Ping_OVMarker_Pointer_'..CPAPI.PingTextureKits[data.command])
 end
 
 function PingButton:OnEnter()
@@ -87,8 +85,8 @@ function PingButton:UpdateTooltip()
 	GameTooltip:SetText(data.label)
 	local hasAddedLine = false;
 	for _, info in ipairs({
-		{ 'LeftButton',   BINDING_NAME_TARGETFOCUS };
-		{ 'RightButton',  BINDING_NAME_TARGETMOUSEOVER };
+		{ 'LeftButton',   'Reticle unit' };
+		{ 'RightButton',  TARGET };
 		{ 'MiddleButton', BINDING_NAME_TARGETSELF };
 		{ 'CancelButton', CLOSE };
 	}) do
@@ -104,7 +102,7 @@ function PingButton:UpdateTooltip()
 end
 
 function PingButton:OnLeave()
-	GameTooltip:Hide()
+	if CPAPI.Scrub(GameTooltip:IsOwned(self)) then GameTooltip:Hide() end
 	self:UnlockHighlight()
 end
 

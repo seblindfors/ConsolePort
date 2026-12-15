@@ -77,17 +77,6 @@ end
 Header.OnHide = Header.Release;
 
 ---------------------------------------------------------------
-local SettingsHeader = CreateFromMixins(Header);
----------------------------------------------------------------
-
-function SettingsHeader:OnClick()
-	local parent = self:GetParent()
-	parent.hiddenGroups[self.groupID] = not parent.hiddenGroups[self.groupID];
-	parent:ReleaseAll()
-	parent:OnShow()
-end
-
----------------------------------------------------------------
 local HeaderOwner = {};
 ---------------------------------------------------------------
 
@@ -110,100 +99,19 @@ function HeaderOwner:ReleaseHeaders()
 end
 
 ---------------------------------------------------------------
-local Settings = Mixin({
----------------------------------------------------------------
-	DisplaySort = function(fields, a, b)
-		local iA, iB = fields[a].field.sort, fields[b].field.sort;
-		if iA and not iB then
-			return true;
-		elseif iB and not iA then
-			return false;
-		elseif iA and iB then
-			return iA < iB;
-		else
-			return a < b;
-		end
-	end;
-}, CPIndexPoolMixin, HeaderOwner);
-
-function Settings:OnLoad(inputHandler, headerPool)
-	CPIndexPoolMixin.OnLoad(self)
-	HeaderOwner.OnLoad(self, SettingsHeader)
-	self.owner = inputHandler;
-	self.headerPool = headerPool;
-	self.hiddenGroups = {};
-	self:CreateFramePool('CheckButton', 'CPPopupButtonTemplate', Setting, nil, self)
-	env:RegisterCallback('OnDependencyChanged', self.OnShow, self)
-	self:OnShow()
-	CPAPI.Start(self)
-end
-
-function Settings:DrawGroup(group, set, layoutIndex)
-	for name, data in db.table.spairs(set, Settings.DisplaySort) do
-		local widget, newObj = self:TryAcquireRegistered(group..':'..name)
-		if newObj then
-			widget:OnCreate()
-		end
-		widget:Mount({
-			name     = name;
-			varID    = data.varID;
-			field    = data.field;
-			newObj   = newObj;
-			owner    = self.owner;
-			registry = env;
-		})
-		widget.layoutIndex = layoutIndex()
-		widget:Show()
-	end
-end
-
-function Settings:OnShow()
-	self:ReleaseHeaders()
-	self:MarkDirty()
-
-	local sortedGroups, layoutIndex = {}, CreateCounter();
-	foreach(env.Variables, function(var, data)
-		local group = ('%s | %s'):format(data.main or SETTINGS, data.head or MISCELLANEOUS);
-
-		if data.hide then
-			local widget = self:GetObjectByIndex(group..':'..data.name)
-			return widget and widget:Hide()
-		end
-
-		if not sortedGroups[group] then
-			sortedGroups[group] = {}
-		end
-		sortedGroups[group][data.name] = {
-			varID = var;
-			field = data;
-		};
-	end)
-
-	for group, set in db.table.spairs(sortedGroups) do
-		local header = self:CreateHeader(group)
-		header.layoutIndex = layoutIndex()
-		if not self.hiddenGroups[group] then
-			self:DrawGroup(group, set, layoutIndex)
-		end
-	end
-end
-
----------------------------------------------------------------
 local SettingsContainer = {};
 ---------------------------------------------------------------
 
 function SettingsContainer:OnLoad()
 	self.Tabs:AddTabs({
-		{ text = OPTIONS,        data = 'Options' },
 		{ text = L'Layout',      data = 'Loadout' },
-		{ text = ADVANCED_LABEL, data = 'Advanced' },
+		{ text = L'Paging & Visibility', data = 'Advanced' },
 	})
 	self.Tabs:RegisterCallback(ButtonGroupBaseMixin.Event.Selected, self.OnTabSelected, self)
-	self.Tabs:SelectAtIndex(1)
 	self.headerPool = CreateFramePool('Button', self, 'CPPopupHeaderTemplate')
-	Mixin(self.ScrollChild.Options, Settings):OnLoad(self:GetParent(), self.headerPool)
 	Mixin(self.ScrollChild.Loadout, env.SharedConfig.Loadout):OnLoad(self:GetParent(), self.headerPool)
 	Mixin(self.ScrollChild.Advanced, env.SharedConfig.Advanced):OnLoad(self:GetParent(), self.headerPool)
+	self.Tabs:SelectAtIndex(1)
 	CPAPI.Start(self)
 end
 
@@ -298,7 +206,7 @@ end
 ---------------------------------------------------------------
 -- Factory
 ---------------------------------------------------------------
-env:RegisterSafeCallback('OnConfigToggle', function()
+env:RegisterSafeCallback('OnConfigToggle', function(openLayout)
 	if not env.Config then
 		C_AddOns.LoadAddOn('ConsolePort_Config');
 		env.Config, env.SharedConfig.Env = CPAPI.CreateConfigFrame(Config, 'Frame', 'ConsolePortActionBarConfig', UIParent, 'CPActionBarConfig')
@@ -308,6 +216,7 @@ env:RegisterSafeCallback('OnConfigToggle', function()
 		env.Config:OnLoad()
 	end
 	env.Config:SetShown(not env.Config:IsShown())
+	if openLayout == true then env.Config.SettingsContainer.Tabs:SelectAtIndex(1) end
 end)
 
 env.SharedConfig = {

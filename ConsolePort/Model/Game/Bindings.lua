@@ -169,6 +169,125 @@ Bindings.Proxied = {
 	ToggleWorldMap    = 'TOGGLEWORLDMAP';
 };
 
+-- The restore button lives outside UIParent so hiding the interface cannot hide its binding.
+if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and SetUIVisibility then
+	local name = 'ConsolePortImmersiveScreenshot'
+	local button = CreateFrame('Button', name, WorldFrame, 'SecureHandlerStateTemplate')
+	button:RegisterForClicks('AnyUp')
+	button:SetAttribute('_onstate-combat', [[if newstate == 'on' then self:ClearBindings() end]])
+	RegisterStateDriver(button, 'combat', '[combat] on; off')
+	local hidden
+	local function restore()
+		if not hidden then return end
+		hidden = nil
+		SetUIVisibility(true)
+		if not InCombatLockdown() then button:Execute([[self:ClearBindings()]]) end
+		button:UnregisterAllEvents()
+	end
+	function button:Toggle(restoreKey)
+		if hidden then return restore() end
+		if InCombatLockdown() then return end
+		if restoreKey then
+			button:Execute(('self:SetBindingClick(true, %q, %q, "LeftButton")'):format(restoreKey,name))
+		end
+		hidden = true
+		for _,event in ipairs({'PLAYER_REGEN_DISABLED','GAME_PAD_DISCONNECTED','PLAYER_LEAVING_WORLD','PLAYER_LOGOUT'}) do button:RegisterEvent(event) end
+		SetUIVisibility(false)
+	end
+	button:SetScript('OnClick',function() button:Toggle() end)
+	button:SetScript('OnEvent',restore)
+	table.insert(Bindings.Special,{binding='CLICK '..name..':LeftButton'; name='Immersive Screenshot Mode';})
+end
+
+if CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion then
+	if C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs and C_EquipmentSet.GetEquipmentSetInfo and C_EquipmentSet.UseEquipmentSet then
+		local gear=CreateFrame('Button','ConsolePortEquipmentSetRing',UIParent,'SecureHandlerClickTemplate')
+		gear:RegisterForClicks('AnyUp')
+		table.insert(Bindings.Special,{binding='CLICK ConsolePortEquipmentSetRing:LeftButton',name='Equipment Set Ring'})
+	end
+	local communication=CreateFrame('Button','ConsolePortCommunicationRing',UIParent,'SecureHandlerClickTemplate')
+	communication:RegisterForClicks('AnyUp')
+	table.insert(Bindings.Special,{binding='CLICK ConsolePortCommunicationRing:LeftButton',name='Communication Ring'})
+	local button = CreateFrame('Button','ConsolePortContextEmotes',UIParent,'SecureHandlerClickTemplate')
+	button:RegisterForClicks('AnyUp')
+	table.insert(Bindings.Special,{binding='CLICK ConsolePortContextEmotes:LeftButton',name='Emote Ring'})
+end
+
+if CPAPI.IsRetailVersion or (CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.smartFishingBinding) then
+	local fishing = CreateFrame('Button', 'ConsolePortFishingCast', UIParent, 'SecureActionButtonTemplate')
+	fishing:RegisterForClicks('AnyUp', 'AnyDown')
+	fishing:SetAttribute('type','spell')
+	fishing:SetAttribute('spell',131474)
+	table.insert(Bindings.Special, {binding = 'CLICK ConsolePortFishingCast:LeftButton'; name = 'Cast fishing';})
+	-- The hardware press still runs the original client interaction.
+	-- The same key casts outside a Fishing channel.
+	local controller = CreateFrame('Frame')
+	local castBinding = 'CLICK ConsolePortFishingCast:LeftButton'
+	local pending
+	local function synchronizeFishing()
+		if InCombatLockdown() then
+			pending = true
+			return
+		end
+		pending = nil
+		ClearOverrideBindings(controller)
+		if not db('smartFishingBinding') then return end
+		local fishingSpell = C_Spell.GetSpellName(131474)
+		local channelName = CPAPI.Scrub(UnitChannelInfo('player'))
+		if not fishingSpell or channelName ~= fishingSpell then return end
+		local keys = CPAPI.IsCamelotVersion and db.Gamepad:GetBindingKey(castBinding, true) or {GetBindingKey(castBinding)}
+		for _, key in ipairs(keys) do
+			SetOverrideBinding(controller, false, key, 'INTERACTTARGET')
+		end
+	end
+	local function configureFishing()
+		controller:UnregisterAllEvents()
+		controller:RegisterEvent('PLAYER_REGEN_ENABLED')
+		if db('smartFishingBinding') then
+			for _, event in ipairs({'UNIT_SPELLCAST_CHANNEL_START', 'UNIT_SPELLCAST_CHANNEL_STOP',
+				'UNIT_SPELLCAST_CHANNEL_UPDATE', 'UNIT_SPELLCAST_INTERRUPTED'}) do
+				controller:RegisterUnitEvent(event, 'player')
+			end
+			controller:RegisterEvent('UPDATE_BINDINGS')
+			controller:RegisterEvent('PLAYER_ENTERING_WORLD')
+		end
+		synchronizeFishing()
+	end
+	controller:SetScript('OnEvent', function(_, event)
+		if event == 'PLAYER_REGEN_ENABLED' then
+			if pending then synchronizeFishing() end
+		else
+			RunNextFrame(synchronizeFishing)
+		end
+	end)
+	db:RegisterCallback('Settings/smartFishingBinding', configureFishing, controller)
+	db:RegisterCallback('OnDataLoaded', configureFishing, controller)
+end
+
+if CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion then
+	if CameraZoomOut then
+		local camera = CreateFrame('Button', 'ConsolePortCameraClearance', UIParent)
+		camera:RegisterForClicks('LeftButtonUp')
+		camera:SetScript('OnClick', function()
+			CameraZoomOut(2)
+			if CPAPI.JournalCheckpoint then CPAPI.JournalCheckpoint('cameraBack','requested','zoom out', 'unverified') end
+		end)
+		table.insert(Bindings.Special, {binding = 'CLICK ConsolePortCameraClearance:LeftButton'; name = 'Move camera back';})
+	end
+	local friendly = CreateFrame('Button', 'ConsolePortFriendlyTarget', UIParent, 'SecureActionButtonTemplate')
+	friendly:RegisterForClicks('AnyUp', 'AnyDown')
+	friendly:SetAttribute('type', 'macro')
+	friendly:SetAttribute('macrotext', '/targetfriendplayer [nohelp][dead]')
+	table.insert(Bindings.Special, {binding = 'CLICK ConsolePortFriendlyTarget:LeftButton'; name = 'Keep friendly target or acquire friendly player';})
+end
+if CPAPI.IsModernVersion then
+	local button = CreateFrame('Button', 'ConsolePortClearTarget', UIParent, 'SecureActionButtonTemplate')
+	button:RegisterForClicks('AnyUp', 'AnyDown')
+	button:SetAttribute('type', 'macro')
+	button:SetAttribute('macrotext', '/cleartarget')
+	table.insert(Bindings.Special, { binding = 'CLICK ConsolePortClearTarget:LeftButton'; name = 'Clear target'; })
+end
+
 Bindings.Primary = {
 	---------------------------------------------------------------
 	-- Mouse
@@ -263,7 +382,7 @@ if CPAPI.IsCamelotVersion then
 	Bindings.Custom.Inspect        = reserved(2);
 	Bindings.Custom.TargetFriendly = 'GAMEPADLEFTTARGETMODIFIER';
 	Bindings.Custom.TargetHostile  = 'GAMEPADRIGHTTARGETMODIFIER';
-	Bindings.Custom.TargetAny      = ('CLICK %sTargetAny:LeftButton'):format(_);
+	Bindings.Custom.TargetAny      = CPAPI.CanTargetAny() and ('CLICK %sTargetAny:LeftButton'):format(_) or nil;
 	Bindings.Macroable.Interact    = true;
 	Bindings.Macroable.Inspect     = true;
 
@@ -290,11 +409,13 @@ if CPAPI.IsCamelotVersion then
 				name    = L.NAME_TARGET_HOSTILE;
 				desc    = L.DESC_TARGET_HOSTILE;
 			})
-			tinsert(Bindings.Primary, index + 3, {
-				binding = Bindings.Custom.TargetAny;
-				name    = L.NAME_TARGET_ANY;
-				desc    = L.DESC_TARGET_ANY;
-			})
+			if Bindings.Custom.TargetAny then
+				tinsert(Bindings.Primary, index + 3, {
+					binding = Bindings.Custom.TargetAny;
+					name    = L.NAME_TARGET_ANY;
+					desc    = L.DESC_TARGET_ANY;
+				})
+			end
 			break;
 		end
 	end
@@ -326,14 +447,14 @@ do -- Handle custom rings
 		if ( type(binding) == 'string' ) then
 			local name = binding:gsub(self.Custom.CustomRing, '%1')
 			return ( name ~= binding ) and
-				((tonumber(name) and L.FORMAT_RING_NUMERICAL:format(name) or name)) or nil;
+				((tonumber(name) and L.FORMAT_RING_NUMERICAL:format(name) or name == '~Consumables' and 'Consumables' or name == 'BattlePets' and 'Battle Pets' or name == '~ContextEmotes' and 'Emote Ring' or name == 'TargetMarkers' and 'Target Markers' or name)) or nil;
 		end
 	end
 
 	function Bindings:ConvertRingSetIDToDisplayName(setID)
 		return (tonumber(setID) == CPAPI.DefaultRingSetID and L.NAME_RING_UTILITY)
 			or (tonumber(setID) and L.FORMAT_RING_NUMERICAL:format(setID))
-			or (tostring(setID));
+			or (setID == '~Consumables' and 'Consumables' or setID == 'BattlePets' and 'Battle Pets' or setID == '~ContextEmotes' and 'Emote Ring' or setID == 'TargetMarkers' and 'Target Markers' or tostring(setID));
 	end
 
 	local function FindBindingInCollection(binding, collection)
@@ -476,8 +597,9 @@ do local function custom(id) return ([[Interface\AddOns\ConsolePort_Bar\Assets\T
 		[Bindings.Custom.RaidCursorToggle] = CustomIcons.Group;
 		[Bindings.Custom.RaidCursorFocus]  = CustomIcons.Group;
 		[Bindings.Custom.RaidCursorTarget] = CustomIcons.Group;
-		[Bindings.Custom.TargetRing]       = CustomIcons.Ring;
-		[Bindings.Custom.UtilityRing]      = CustomIcons.Ring;
+		[Bindings.Custom.TargetRing]       = CustomIcons.TNEnemy;
+		[Bindings.Custom.UtilityRing]      = client 'INV_Misc_Bag_08';
+		[Bindings.Custom.PetRing]          = client 'INV_Box_PetCarrier_01';
 		[Bindings.Custom.MenuRing]         = CustomIcons.Menu;
 		[Bindings.Custom.UICursorToggle]   = CustomIcons.Menu;
 		[Bindings.Custom.QuickMenu]        = CustomIcons.Menu;
@@ -485,6 +607,307 @@ do local function custom(id) return ([[Interface\AddOns\ConsolePort_Bar\Assets\T
 		--[Bindings.Custom.FocusButton]    = client 'VAS_RaceChange';
 		---------------------------------------------------------------
 	};
+	-- Static Retail commands. Spell, item, macro and paged slots supply live textures.
+	if CPAPI.IsModernVersion then
+		local icons = Bindings.DefaultIcons
+		icons.ACTIONPAGE1 = client 'INV_Misc_Book_07'
+		icons.ACTIONPAGE2 = client 'INV_Misc_Book_07'
+		icons.ACTIONPAGE3 = client 'INV_Misc_Book_07'
+		icons.ACTIONPAGE4 = client 'INV_Misc_Book_07'
+		icons.ACTIONPAGE5 = client 'INV_Misc_Book_07'
+		icons.ACTIONPAGE6 = client 'INV_Misc_Book_07'
+		icons.ALLNAMEPLATES = CustomIcons.TWNeutral
+		icons.ASSISTTARGET = CustomIcons.TWNeutral
+		icons.CENTERCAMERA = client 'INV_Misc_Spyglass_03'
+		icons.CHATBOTTOM = CustomIcons.Chat
+		icons.CHATPAGEDOWN = CustomIcons.Chat
+		icons.CHATPAGEUP = CustomIcons.Chat
+		icons.CHECK_FOR_SCOREBOARD = CustomIcons.Group
+		icons['CLICK ConsolePortCameraClearance:LeftButton'] = CustomIcons.ZoomOut
+		icons['CLICK ConsolePortClearTarget:LeftButton'] = CustomIcons.Target
+		icons['CLICK ConsolePortFishingCast:LeftButton'] = client 'Trade_Fishing'
+		icons['CLICK ConsolePortFriendlyTarget:LeftButton'] = CustomIcons.TWFriend
+		icons['CLICK ConsolePortPager:2'] = client 'INV_Misc_Book_07'
+		icons['CLICK ConsolePortPager:3'] = client 'INV_Misc_Book_07'
+		icons['CLICK ConsolePortPager:4'] = client 'INV_Misc_Book_07'
+		icons['CLICK ConsolePortPager:5'] = client 'INV_Misc_Book_07'
+		icons['CLICK ConsolePortPager:6'] = client 'INV_Misc_Book_07'
+		icons.COMBATLOGBOTTOM = CustomIcons.Chat
+		icons.COMBATLOGPAGEDOWN = CustomIcons.Chat
+		icons.COMBATLOGPAGEUP = CustomIcons.Chat
+		icons.COMMENTATORFOLLOW1 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW10 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW10SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW11 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW11SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW12 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW12SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW1SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW2 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW2SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW3 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW3SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW4 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW4SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW5 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW5SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW6 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW6SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW7 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW7SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW8 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW8SNAP = CustomIcons.Group
+		icons.COMMENTATORFOLLOW9 = CustomIcons.Group
+		icons.COMMENTATORFOLLOW9SNAP = CustomIcons.Group
+		icons.COMMENTATORLOOKAT1 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT10 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT11 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT12 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT2 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT3 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT4 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT5 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT6 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT7 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT8 = CustomIcons.Group
+		icons.COMMENTATORLOOKAT9 = CustomIcons.Group
+		icons.COMMENTATORLOOKATNONE = CustomIcons.Group
+		icons.COMMENTATORMOVESPEEDDECREASE = CustomIcons.Group
+		icons.COMMENTATORMOVESPEEDINCREASE = CustomIcons.Group
+		icons.COMMENTATORRESET = CustomIcons.Group
+		icons.COMMENTATORRESETZOOM = CustomIcons.Group
+		icons.COMMENTATORZOOMIN = CustomIcons.Group
+		icons.COMMENTATORZOOMOUT = CustomIcons.Group
+		icons.COPYTOOLTIP = client 'INV_Misc_Wrench_01'
+		icons.CYCLEFOLLOWTRANSITONSPEED = CustomIcons.Group
+		icons.DISMOUNT = client 'INV_Misc_Wrench_01'
+		icons.DUMPMOVEMENTCAPTURE = client 'INV_Misc_Wrench_01'
+		icons.FLIPCAMERAYAW = client 'INV_Misc_Spyglass_03'
+		icons.FOCUSARENA1 = CustomIcons.TWNeutral
+		icons.FOCUSARENA2 = CustomIcons.TWNeutral
+		icons.FOCUSARENA3 = CustomIcons.TWNeutral
+		icons.FOCUSARENA4 = CustomIcons.TWNeutral
+		icons.FOCUSARENA5 = CustomIcons.TWNeutral
+		icons.FOLLOWTARGET = CustomIcons.TNFriend
+		icons.FORCEFOLLOWTRANSITON = CustomIcons.Group
+		icons.FRIENDNAMEPLATES = CustomIcons.Group
+		icons.FSTACK = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_BASICDECOR_ROTATELEFT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_BASICDECOR_ROTATERIGHT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_BACK = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_DOWN = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_FORWARD = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_LEFT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_RIGHT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_ROTATELEFT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_ROTATERIGHT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_SCALEDOWN = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_SCALEUP = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORINCREMENT_UP = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORROTATESUBMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORROTATION_NEXTAXIS = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORSCALESUBMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_EXPERTDECORTRANSLATESUBMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTCAMERA_DOWN = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTCAMERA_LEFT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTCAMERA_RIGHT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTCAMERA_UP = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTCAMERA_ZOOM_IN = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTCAMERA_ZOOM_OUT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTFLOOR_DOWN = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_LAYOUTFLOOR_UP = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_REMOVEDECOR = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_ROTATEROOMLEFT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_ROTATEROOMRIGHT = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLEBASICDECORMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLECLEANUPMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLECUSTOMIZEMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLEDECORGRIDVISIBILITY = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLEDECORNUDGEMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLEDECORSNAPMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLEEDITOR = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLEEXPERTDECORMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLEEXTERIORCUSTOMIZEMODE = client 'INV_Misc_Wrench_01'
+		icons.HOUSING_TOGGLELAYOUTMODE = client 'INV_Misc_Wrench_01'
+		icons.INTERACTMOUSEOVER = CustomIcons.TWNeutral
+		icons.ITEMCOMPARISONCYCLING = client 'INV_Misc_Wrench_01'
+		icons.MASTERVOLUMEDOWN = client 'INV_Misc_Wrench_01'
+		icons.MASTERVOLUMEUP = client 'INV_Misc_Wrench_01'
+		icons.MOVEANDSTEER = CustomIcons.Run
+		icons.MOVEBACKWARD = CustomIcons.Run
+		icons.MOVEFORWARD = CustomIcons.Run
+		icons.NAMEPLATES = CustomIcons.TWNeutral
+		icons.NEXTACTIONPAGE = client 'INV_Misc_Book_07'
+		icons.NEXTVIEW = client 'INV_Misc_Spyglass_03'
+		icons.OPENCHATSLASH = CustomIcons.Chat
+		icons.PINGASSIST = client 'INV_Misc_Horn_03'
+		icons.PINGATTACK = client 'Ability_SteelMelee'
+		icons.PINGONMYWAY = client 'INV_Misc_Horn_03'
+		icons.PINGWARNING = client 'INV_Misc_Horn_03'
+		icons.PITCHDOWN = CustomIcons.Run
+		icons.PITCHUP = CustomIcons.Run
+		icons.PREVIOUSACTIONPAGE = client 'INV_Misc_Book_07'
+		icons.PREVVIEW = client 'INV_Misc_Spyglass_03'
+		icons.RAIDTARGET1 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_1]]
+		icons.RAIDTARGET2 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_2]]
+		icons.RAIDTARGET3 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_3]]
+		icons.RAIDTARGET4 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_4]]
+		icons.RAIDTARGET5 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_5]]
+		icons.RAIDTARGET6 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_6]]
+		icons.RAIDTARGET7 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_7]]
+		icons.RAIDTARGET8 = [[Interface\TargetingFrame\UI-RaidTargetingIcon_8]]
+		icons.RAIDTARGETNONE = CustomIcons.Target
+		icons.RELOADUI = client 'INV_Misc_Wrench_01'
+		icons.REPEATCONSOLECOMMAND = client 'INV_Misc_Wrench_01'
+		icons.REPLY = CustomIcons.Chat
+		icons.REPLY2 = CustomIcons.Chat
+		icons.RESETVIEW1 = client 'INV_Misc_Spyglass_03'
+		icons.RESETVIEW2 = client 'INV_Misc_Spyglass_03'
+		icons.RESETVIEW3 = client 'INV_Misc_Spyglass_03'
+		icons.RESETVIEW4 = client 'INV_Misc_Spyglass_03'
+		icons.RESETVIEW5 = client 'INV_Misc_Spyglass_03'
+		icons.RESET_SCORE_COUNT = CustomIcons.Group
+		icons.SAVEVIEW1 = client 'INV_Misc_Spyglass_03'
+		icons.SAVEVIEW2 = client 'INV_Misc_Spyglass_03'
+		icons.SAVEVIEW3 = client 'INV_Misc_Spyglass_03'
+		icons.SAVEVIEW4 = client 'INV_Misc_Spyglass_03'
+		icons.SAVEVIEW5 = client 'INV_Misc_Spyglass_03'
+		icons.SCREENSHOT = client 'INV_Misc_Wrench_01'
+		icons.SETVIEW1 = client 'INV_Misc_Spyglass_03'
+		icons.SETVIEW2 = client 'INV_Misc_Spyglass_03'
+		icons.SETVIEW3 = client 'INV_Misc_Spyglass_03'
+		icons.SETVIEW4 = client 'INV_Misc_Spyglass_03'
+		icons.SETVIEW5 = client 'INV_Misc_Spyglass_03'
+		icons.SITORSTAND = CustomIcons.Run
+		icons.STARTAUTORUN = CustomIcons.Run
+		icons.STOPATTACK = client 'Ability_SteelMelee'
+		icons.STOPAUTORUN = CustomIcons.Run
+		icons.STOPCASTING = client 'INV_Misc_Wrench_01'
+		icons.STRAFELEFT = CustomIcons.Run
+		icons.STRAFERIGHT = CustomIcons.Run
+		icons.SWAPUNITFRAMES = CustomIcons.Group
+		icons.TARGETARENA1 = CustomIcons.TWNeutral
+		icons.TARGETARENA2 = CustomIcons.TWNeutral
+		icons.TARGETARENA3 = CustomIcons.TWNeutral
+		icons.TARGETARENA4 = CustomIcons.TWNeutral
+		icons.TARGETARENA5 = CustomIcons.TWNeutral
+		icons.TARGETFOCUS = CustomIcons.TWNeutral
+		icons.TARGETLASTHOSTILE = CustomIcons.TWNeutral
+		icons.TARGETLASTTARGET = CustomIcons.TWNeutral
+		icons.TARGETMOUSEOVER = CustomIcons.TWNeutral
+		icons.TARGETPARTYPET1 = client 'INV_Box_PetCarrier_01'
+		icons.TARGETPARTYPET2 = client 'INV_Box_PetCarrier_01'
+		icons.TARGETPARTYPET3 = client 'INV_Box_PetCarrier_01'
+		icons.TARGETPARTYPET4 = client 'INV_Box_PetCarrier_01'
+		icons.TARGETTALKER = CustomIcons.TWNeutral
+		icons.TEAM_1_ADD_SCORE = CustomIcons.Group
+		icons.TEAM_1_REMOVE_SCORE = CustomIcons.Group
+		icons.TEAM_2_ADD_SCORE = CustomIcons.Group
+		icons.TEAM_2_REMOVE_SCORE = CustomIcons.Group
+		icons.TEXT_TO_SPEECH_STOP = CustomIcons.Chat
+		icons.TOGGLEACHIEVEMENT = CustomIcons.Menu
+		icons.TOGGLEACTIONBARLOCK = client 'INV_Misc_Book_07'
+		icons.TOGGLEANIMKITDISPLAY = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEAUTORUN = CustomIcons.Run
+		icons.TOGGLEAUTOSELFCAST = client 'INV_Misc_Book_07'
+		icons.TOGGLEBACKPACK = CustomIcons.Bags
+		icons.TOGGLEBAG1 = CustomIcons.Bags
+		icons.TOGGLEBAG2 = CustomIcons.Bags
+		icons.TOGGLEBAG3 = CustomIcons.Bags
+		icons.TOGGLEBAG4 = CustomIcons.Bags
+		icons.TOGGLEBATTLEFIELDMINIMAP = CustomIcons.Map
+		icons.TOGGLECAMERACOLLISION = CustomIcons.Group
+		icons.TOGGLECHARACTER2 = CustomIcons.Menu
+		icons.TOGGLECHARACTER4 = CustomIcons.Menu
+		icons.TOGGLECHATTAB = CustomIcons.Menu
+		icons.TOGGLECOLLECTIONS = client 'inv_misc_enggizmos_19'
+		icons.TOGGLECOLLECTIONSHEIRLOOM = client 'inv_misc_enggizmos_19'
+		icons.TOGGLECOLLECTIONSMOUNTJOURNAL = client 'inv_misc_enggizmos_19'
+		icons.TOGGLECOLLECTIONSPETJOURNAL = client 'inv_misc_enggizmos_19'
+		icons.TOGGLECOLLECTIONSTOYBOX = client 'inv_misc_enggizmos_19'
+		icons.TOGGLECOLLECTIONSWARDROBE = client 'inv_misc_enggizmos_19'
+		icons.TOGGLECOLLISION = client 'INV_Misc_Wrench_01'
+		icons.TOGGLECOLLISIONDISPLAY = client 'INV_Misc_Wrench_01'
+		icons.TOGGLECOMMENTATOR = client 'INV_Misc_Wrench_01'
+		icons.TOGGLECOOLDOWNVIEWERSETTINGS = CustomIcons.Menu
+		icons.TOGGLECURRENCY = CustomIcons.Menu
+		icons.TOGGLECUSTOMIZATIONDEBUGINFO = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEDEBUGAIDISPLAY = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEDUNGEONSANDRAIDS = [[Interface\LFGFRAME\UI-LFG-PORTRAIT]]
+		icons.TOGGLEENCOUNTERJOURNAL = client 'INV_Misc_Book_07'
+		icons.TOGGLEFPS = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEFRIENDSTAB = CustomIcons.Group
+		icons.TOGGLEGARRISONLANDINGPAGE = CustomIcons.Menu
+		icons.TOGGLEGRAPHICSSETTINGS = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEGROUPFINDER = [[Interface\LFGFRAME\UI-LFG-PORTRAIT]]
+		icons.TOGGLEGUILDTAB = CustomIcons.Group
+		icons.TOGGLEHOUSINGDASHBOARD = CustomIcons.Menu
+		icons.TOGGLEMINIMAP = CustomIcons.Map
+		icons.TOGGLEMUSIC = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEPERFORMANCEVALUES = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEPERFORMANCEVALUES_OLD = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEPETBOOK = client 'INV_Box_PetCarrier_01'
+		icons.TOGGLEPINGLISTENER = client 'INV_Misc_Horn_03'
+		icons.TOGGLEPINGTARGET = client 'INV_Misc_Horn_03'
+		icons.TOGGLEPLAYERBOUNDS = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEPORTALS = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEPROFESSIONBOOK = client 'INV_Misc_Book_07'
+		icons.TOGGLEQUESTLOG = client 'INV_Misc_Note_01'
+		icons.TOGGLEQUICKJOINTAB = CustomIcons.Menu
+		icons.TOGGLERAIDTAB = CustomIcons.Group
+		icons.TOGGLEREAGENTBAG1 = CustomIcons.Bags
+		icons.TOGGLESELFHIGHLIGHT = client 'INV_Misc_Wrench_01'
+		icons.TOGGLESHEATH = CustomIcons.Run
+		icons.TOGGLESMOOTHFOLLOWTRANSITIONS = CustomIcons.Group
+		icons.TOGGLESOCIAL = CustomIcons.Group
+		icons.TOGGLESOUND = client 'INV_Misc_Wrench_01'
+		icons.TOGGLESTATISTICS = CustomIcons.Menu
+		icons.TOGGLESTATS = client 'INV_Misc_Wrench_01'
+		icons.TOGGLETEXTTOSPEECH = CustomIcons.Menu
+		icons.TOGGLETRIS = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEUI = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEWHOTAB = CustomIcons.Menu
+		icons.TOGGLEWINDDEBUGMENU = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEWINDOWED = client 'INV_Misc_Wrench_01'
+		icons.TOGGLEWORLDMAPSIZE = CustomIcons.Map
+		icons.TOGGLEWORLDSTATESCORES = CustomIcons.Menu
+		icons.TOGGLE_FRAME_LOCK = CustomIcons.Group
+		icons.TOGGLE_SMART_CAMERA = CustomIcons.Group
+		icons.TOGGLE_SMART_CAMERA_LOCK = CustomIcons.Group
+		icons.TOGGLE_VOICE_PUSH_TO_TALK = CustomIcons.Chat
+		icons.TOGGLE_VOICE_SELF_DEAFEN = CustomIcons.Chat
+		icons.TOGGLE_VOICE_SELF_MUTE = CustomIcons.Chat
+		icons.TURNLEFT = CustomIcons.Run
+		icons.TURNRIGHT = CustomIcons.Run
+		icons.VEHICLEAIMDECREMENT = client 'Ability_Mount_RidingHorse'
+		icons.VEHICLEAIMDOWN = client 'Ability_Mount_RidingHorse'
+		icons.VEHICLEAIMINCREMENT = client 'Ability_Mount_RidingHorse'
+		icons.VEHICLEAIMUP = client 'Ability_Mount_RidingHorse'
+		icons.VEHICLEEXIT = client 'Ability_Mount_RidingHorse'
+		icons.VEHICLENEXTSEAT = client 'Ability_Mount_RidingHorse'
+		icons.VEHICLEPREVSEAT = client 'Ability_Mount_RidingHorse'
+	end
+	Bindings.DefaultIcons['CLICK ConsolePortCommunicationRing:LeftButton'] = Bindings.CustomIcons.Chat
+	-- Named ring shortcuts share these defaults with nested slices and the editor.
+	-- The saved binding icon table takes precedence over every default.
+	local gearIcon=client 'INV_Helmet_08'
+	Bindings.DefaultIcons['CLICK ConsolePortEquipmentSetRing:LeftButton'] = gearIcon
+	for setID, icon in pairs({
+		['~Equipment'] = gearIcon;
+		['~Communication'] = Bindings.CustomIcons.Chat;
+		['~Consumables'] = client 'INV_Potion_51';
+		Smart         = client 'INV_Misc_Spyglass_03';
+		Travel        = client 'INV_Misc_Rune_01';
+		Mounts        = client 'Ability_Mount_RidingHorse';
+		Addons        = (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGenerateaddons) and client 'inv_gizmo_03' or nil;
+		BattlePets    = (CPAPI.IsRetailVersion or CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.ringGeneratepets) and client 'PetJournalPortrait' or nil;
+		Professions   = client 'INV_Misc_Wrench_01';
+		Pings         = client 'INV_Misc_Horn_03';
+		TargetMarkers = [[Interface\TargetingFrame\UI-RaidTargetingIcon_8]];
+	}) do
+		local binding = Bindings.Custom.UtilityRing:gsub('LeftButton$', setID)
+		Bindings.DefaultIcons[binding] = icon
+	end
 end
 
 if CPAPI.IsCamelotVersion then
@@ -492,10 +915,22 @@ if CPAPI.IsCamelotVersion then
 	Bindings.DefaultIcons[Bindings.Custom.Inspect]        = client 'INV_Misc_Spyglass_03';
 	Bindings.DefaultIcons[Bindings.Custom.TargetFriendly] = Bindings.CustomIcons.TWNScan;
 	Bindings.DefaultIcons[Bindings.Custom.TargetHostile]  = Bindings.CustomIcons.TWNScan;
-	Bindings.DefaultIcons[Bindings.Custom.TargetAny]      = Bindings.CustomIcons.TWNScan;
+	if Bindings.Custom.TargetAny then
+		Bindings.DefaultIcons[Bindings.Custom.TargetAny] = Bindings.CustomIcons.TWNScan;
+	end
 end
 
 function Bindings:OnDataLoaded()
+	if CPAPI.IsCamelotVersion then
+		local specialIcons={['Primary Special']=client 'Ability_Warrior_HeroicStrike', ['Secondary Special']=client 'Ability_Warrior_ShieldBash'}
+		for i=1,GetNumBindings() do
+			local command=GetBinding(i)
+			if command and not self.DefaultIcons[command] then
+				local icon=specialIcons[GetBindingName(command)]
+				if icon then self.DefaultIcons[command]=icon end
+			end
+		end
+	end
 	self.Icons = CPAPI.Proxy(ConsolePortBindingIcons or {}, self.DefaultIcons)
 	db:Save('Bindings/Icons', 'ConsolePortBindingIcons')
 	return CPAPI.BurnAfterReading;

@@ -1,23 +1,17 @@
-## Interface: 120100, 50504, 38010, 20506, 16001, 11509
+## Interface: 120107, 120105, 120100, 16001
+## Version: 1.2.1
+## X-Supported-Clients: Retail, WoW Forever
+## X-Upstream: https://github.com/seblindfors/ConsolePort/tree/3.3.16
 ## IconTexture: Interface\AddOns\ConsolePort\Assets\Textures\Logo\CP_Thumb
-## Title: Console Port
-## Notes: Gamepad addon suite
+## Title: ConsolePort VR
+## Notes: Independently maintained fork of ConsolePort by Sebastian Lindfors and contributors. Gamepad controls for Retail and Forever.
 ## AddonCompartmentFunc: ConsolePort
-## Version: 3.3.16
 
 ## Author: Sebastian Lindfors
-## X-Website: https://github.com/seblindfors/ConsolePort
-## X-Feedback: https://discord.gg/AWeHd48
-## X-Curse-Project-ID: 91376
-## X-WoWI-ID: 23536
-## X-Wago-ID: LvNAYjNo
 
-## SavedVariables: ConsolePortSettings, ConsolePortDevices, ConsolePortShared, ConsolePortBindingIcons
-## SavedVariablesPerCharacter: ConsolePortCharacterSettings, ConsolePortUtility, ConsolePortUtilityDeprecated
+## SavedVariables: ConsolePortSettings, ConsolePortDevices, ConsolePortShared, ConsolePortBindingIcons, ConsolePortBugJournal, ConsolePortVRSync, ConsolePortVRDefaultsVersion, ConsolePortVRPendingControllerSetup, ConsolePortVRMainGamepad, ConsolePortVRCommunication
+## SavedVariablesPerCharacter: ConsolePortCharacterSettings, ConsolePortUtility, ConsolePortUtilityDeprecated, ConsolePortVRTransferState, ConsolePortVRCompanion, ConsolePortVRQuestHides, ConsolePortVRQuestIcons, ConsolePortVRTalentPlans
 
-#@do-not-package@
-## OptionalDeps: ConsolePort_Debug
-#@end-do-not-package@
 
 Libs\__manifest.xml
 XML\__manifest.xml
@@ -25,9 +19,23 @@ XML\__manifest.xml
 API.lua
 
 Utils\__manifest.xml
-Locale\[TextLocale].lua
+Controller\JournalHealth.lua
+Controller\JournalDiagnostics.lua
+Locale\enUS.lua
 Model\__manifest.xml
 Controller\__manifest.xml
+Controller\GamepadActions.lua [AllowLoadGameType camelot]
+Controller\NativeGamepad.lua [AllowLoadGameType camelot]
 Widget\__manifest.xml
 View\__manifest.xml
+Controller\BugJournal.lua
+Controller\ForeverTalentPlanner.lua [AllowLoadGameType camelot]
+Controller\Communication.lua
+Controller\BatteryIcons.lua
+Controller\InputCheck.lua
+Controller\CompanionEffects.lua
+Controller\CompanionModel.lua
+Controller\CompanionMenu.lua
+Controller\CompanionView.lua
+Controller\Companion.lua
 Controller\Modules.lua

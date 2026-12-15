@@ -28,7 +28,7 @@ end
 function Settings:OnLoad()
 	CPAPI.Start(self)
 	self:Reindex()
-	self:SetActiveCategory(GENERAL, self.index[SETTING_GROUP_SYSTEM][GENERAL])
+	self:SetActiveCategory('Controller Setup', self.index['Controller & Input']['Controller Setup'])
 	db:RegisterCallback('OnVariablesChanged', self.OnIndexChanged, self)
 	db:RegisterCallback('Settings/useCharacterSettings', self.OnToggleCharacterSettings, self)
 end

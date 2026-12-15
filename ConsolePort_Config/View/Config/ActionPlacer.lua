@@ -21,11 +21,14 @@ local function IsActionOfKind(actionID, kind, id)
 end
 
 function Payloads.spell(spellID)
+	if type(spellID) ~= 'number' or spellID <= 0 then return end
+	local name = CPAPI.Scrub(C_Spell.GetSpellName(spellID))
+	if not name and not (C_Spell.DoesSpellExist and C_Spell.DoesSpellExist(spellID)) then return end
 	local onBars = tInvert(C_ActionBar.FindSpellActionButtons(spellID) or {});
 	return {
 		kind     = 'spell';
 		id       = spellID;
-		name     = C_Spell.GetSpellName(spellID);
+		name     = name or tostring(spellID);
 		icon     = C_Spell.GetSpellTexture(spellID);
 		pickup   = GenerateClosure(C_Spell.PickupSpell, spellID);
 		isMapped = function(actionID)
@@ -34,11 +37,13 @@ function Payloads.spell(spellID)
 	};
 end
 
-function Payloads.item(itemID, bagID, slotID)
+function Payloads.item(itemID, bagID, slotID, validate)
+	if type(itemID) ~= 'number' or itemID <= 0 then return end
 	local info = CPAPI.GetItemInfo(itemID)
 	return {
 		kind     = 'item';
 		id       = itemID;
+		validate = validate;
 		name     = info.itemName;
 		icon     = info.itemTexture or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID));
 		pickup   = bagID and GenerateClosure(C_Container.PickupContainerItem, bagID, slotID)
@@ -50,15 +55,30 @@ function Payloads.item(itemID, bagID, slotID)
 end
 
 function Payloads.macro(macroID)
-	local name, icon = GetMacroInfo(macroID)
+	if type(macroID) ~= 'number' or macroID <= 0 then return end
+	local name, icon, body = GetMacroInfo(macroID)
+	if not name then return end
 	return {
 		kind     = 'macro';
 		id       = macroID;
 		name     = name;
 		icon     = icon;
+		validate = function()
+			local currentName, currentIcon, currentBody = GetMacroInfo(macroID)
+			return currentName == name and currentIcon == icon and currentBody == body
+		end;
 		pickup   = GenerateClosure(PickupMacro, macroID);
 		isMapped = function(actionID)
-			return IsActionOfKind(actionID, 'macro', macroID);
+			local kind, value, subType = GetActionInfo(actionID)
+			if kind ~= 'macro' then return false end
+			if not subType then return value == macroID end
+			if GetActionText(actionID) ~= name then return false end
+			if subType == 'spell' then return GetMacroSpell(macroID) == value end
+			if subType == 'item' then
+				local link = select(2, GetMacroItem(macroID))
+				return link and tonumber(link:match('item:(%d+)')) == value
+			end
+			return false
 		end;
 	};
 end
@@ -356,11 +376,40 @@ end
 
 function Placer:OnSlotClicked(actionID, bindingID)
 	local payload = Current.payload;
-	if not payload then return end;
+	if not payload or self.placing then return end
+	if InCombatLockdown() or type(actionID) ~= 'number' or actionID < 1 then return self:Hide() end
+	if payload.validate and not payload.validate() then return self:Hide() end
 	self.placing = true;
-	ClearCursor()
-	payload.pickup()
+	local kind, id, _, spellID = GetCursorInfo()
+	if not kind then
+		payload.pickup()
+		kind, id, _, spellID = GetCursorInfo()
+	end
+	local pickedID = CPAPI.Scrub(id)
+	if kind == 'spell' then pickedID = CPAPI.Scrub(spellID) end
+	local matches = pickedID == payload.id
+	if not matches and kind == 'spell' and payload.kind == kind and pickedID and C_Spell.GetOverrideSpell then
+		matches = CPAPI.Scrub(C_Spell.GetOverrideSpell(payload.id)) == pickedID
+	end
+	if Current.payload ~= payload then self.placing = nil; return end
+	if kind ~= payload.kind or not matches then
+		self.placing = nil
+		return self:Hide()
+	end
 	PlaceAction(actionID)
+	local placedKind, placedID, subType = GetActionInfo(actionID)
+	local placed = placedKind == payload.kind and CPAPI.Scrub(placedID) == payload.id
+	if not placed and payload.kind == 'spell' and placedKind == 'spell' then
+		placed = tContains(C_ActionBar.FindSpellActionButtons(payload.id) or {}, actionID)
+	end
+	if placedKind == 'macro' and payload.kind == 'macro' and subType then
+		placed = payload.isMapped(actionID)
+	end
+	if Current.payload ~= payload then self.placing = nil; return end
+	if not placed then
+		self.placing = nil
+		return self:Hide()
+	end
 
 	if ( bindingID and Current.keyChord ) then
 		CPAPI.SetBinding(table.concat(Current.keyChord), bindingID, true)
@@ -372,7 +421,8 @@ function Placer:OnSlotClicked(actionID, bindingID)
 	self.placing = nil;
 	local isSwappedOut = ( payload.kind ~= 'spell' or cursorSpellID ~= payload.id );
 	if ( kind == 'spell' and cursorSpellID and isSwappedOut ) then
-		return self:SetPayload(Payloads.spell(cursorSpellID))
+		local swapped = Payloads.spell(cursorSpellID)
+		if swapped then return self:SetPayload(swapped) end
 	end
 	if ( bindingID and not db.Gamepad:GetBindingKey(bindingID) ) then
 		return self:CatchBinding(bindingID, L.SLOT_NO_BINDING:format(payload.name, env:GetBindingName(bindingID)))
@@ -381,7 +431,7 @@ function Placer:OnSlotClicked(actionID, bindingID)
 end
 
 function Placer:OnBindingClicked(bindingID, isClearEvent, readonly, element)
-	if readonly then return end;
+	if readonly or not Current.payload or InCombatLockdown() then return end;
 	if isClearEvent then
 		return env:ClearBindingsForID(bindingID, true)
 	end
@@ -448,6 +498,7 @@ function Placer:OnShow()
 end
 
 function Placer:OnHide()
+	self.placing = nil
 	CPCombatHideMixin.OnHide(self)
 	self:ReleaseClosures()
 	self:ClearHints()
@@ -486,10 +537,12 @@ function env:ShowActionPlacer(kind, keyChord, ...)
 	if InCombatLockdown() then return end;
 	local builder = Payloads[kind];
 	if not builder then return end;
+	local payload = builder(...)
+	if not payload then return end
 	if not self.Placer then
 		self.Placer = Mixin(CreateFrame('Frame', 'ConsolePortActionPlacer', UIParent, 'CPActionPlacer'), Placer)
 		self.Placer:OnLoad()
 	end
-	self.Placer:SetPayload(builder(...), keyChord)
+	self.Placer:SetPayload(payload, keyChord)
 	return self.Placer;
 end

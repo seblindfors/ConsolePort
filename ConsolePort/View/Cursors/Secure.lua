@@ -18,6 +18,8 @@ function Cursor:RegisterUser(user)
 		owner:Run(ToggleCursor, true)
 	]])
 	self:WrapScript(user, 'OnHide', [[
+		if owner:GetParent() ~= self then return end
+		owner:Run(ToggleCursor, false)
 		if prevowner then
 			owner:ClearAllPoints()
 			owner:SetParent(prevowner)
@@ -25,9 +27,7 @@ function Cursor:RegisterUser(user)
 				owner:SetPoint(unpack(prevpoint))
 			end
 			prevowner, prevpoint = nil, nil;
-			owner:Run(ToggleCursor, true)
 		end
-		owner:Run(ToggleCursor, false)
 	]])
 end
 
@@ -40,14 +40,44 @@ Cursor:CreateEnvironment({
 
 		if enabled then
 			self::SetBaseBindings()
-			self::UpdateNodes()
-			self::SelectNewNode(0)
+			self::RefreshSelection()
 			self:Show()
 		else
 			self::ClearHighlight()
+			curnode, oldnode, selectedItem = nil, nil, nil
+			wipe(CACHE)
+			wipe(NODES)
 			layers::ReleaseAll(OWNER)
 			self:Hide()
 		end
+	]];
+	RefreshSelection = [[
+		local itemsChanged = ...
+		wipe(CACHE)
+		wipe(NODES)
+		CACHE[self] = true
+		self::UpdateNodes()
+		if itemsChanged and selectedItem then
+			self::ClearHighlight()
+			for node in pairs(NODES) do
+				if node:IsVisible() and node:GetAttribute('quickMenuItemID') == selectedItem then
+					curnode = node
+					self::PostNodeSelect()
+					return
+				end
+			end
+		elseif curnode and NODES[curnode] and curnode:IsVisible() then
+			return
+		else
+			self::ClearHighlight()
+		end
+		curnode, oldnode = nil, nil
+		self::SelectNewNode(0)
+	]];
+	Rebind = [[
+		layers::ReleaseAll(OWNER)
+		self::SetBaseBindings()
+		self::ToggleClickBindings(true)
 	]];
 	ToggleClickBindings = [[
 		local enabled = ...;
@@ -67,6 +97,7 @@ Cursor:CreateEnvironment({
 		end
 	]];
 	PostNodeSelect = [[
+		selectedItem = curnode and curnode:GetAttribute('quickMenuItemID')
 		if curnode then
 			self:ClearAllPoints()
 			self:SetPoint('TOPLEFT', curnode, 'CENTER', 0, 0)

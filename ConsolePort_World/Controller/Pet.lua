@@ -193,7 +193,7 @@ function PetAction:UpdateTooltip()
 end
 
 function PetAction:OnLeave()
-	GameTooltip:Hide()
+	if CPAPI.Scrub(GameTooltip:IsOwned(self)) then GameTooltip:Hide() end
 	self:UnlockHighlight()
 end
 
@@ -235,9 +235,16 @@ function PetEditButton:SetData(data)
 end
 
 function PetEditButton:OnClick()
-	if InCombatLockdown() then return end;
+	if InCombatLockdown() or GetCursorInfo() then return end;
+	local editRow = self:GetParent()
+	if not editRow:IsVisible() or editRow.slotID ~= self.targetSlot then return end
+	local current = CPAPI.GetSpellBookItemInfo(self.spellIndex, CPAPI.BOOKTYPE_PET)
+	local expected = self.info.spellID or self.info.actionID
+	if not expected or not current or current.isPassive or (current.spellID or current.actionID) ~= expected then return end
 	local petRow = self.petRow;
 	CPAPI.PickupSpellBookItem(self.spellIndex, CPAPI.BOOKTYPE_PET);
+	local kind = GetCursorInfo()
+	if kind ~= 'petaction' and kind ~= 'spell' then return end
 	PickupPetAction(self.targetSlot);
 	ClearCursor();
 	petRow:UpdateButtons();
@@ -253,7 +260,7 @@ function PetEditButton:OnEnter()
 end
 
 function PetEditButton:OnLeave()
-	GameTooltip:Hide();
+	if CPAPI.Scrub(GameTooltip:IsOwned(self)) then GameTooltip:Hide() end
 	self:UnlockHighlight();
 end
 
@@ -311,7 +318,6 @@ function PetRow:UpdateState()
 			else
 				self:Hide()
 			end
-			self:GetParent():RunAttribute('UpdateLayout')
 		]])
 	else
 		UnregisterStateDriver(self, 'pet')
@@ -325,13 +331,14 @@ end
 
 function PetRow:Layout()
 	env.QMenuRow.Layout(self);
+	self:SetAttribute('baseHeight', self:GetHeight())
 	if self.editRow and self.editRow:IsShown() then
 		self:SetHeight(self:GetHeight() + 24 + self.editRow:GetHeight());
 	end
 end
 
 function PetRow:CreateEditRow()
-	local editRow = CreateFrame('Frame', '$parentEditRow', self, 'QMenuRowAttributes')
+	local editRow = CreateFrame('Frame', '$parentEditRow', self, 'QMenuRowAttributes, SecureHandlerStateTemplate')
 	CPAPI.Specialize(editRow, env.QMenuRow)
 	editRow:SetPoint('TOPLEFT', self.buttons[1], 'BOTTOMLEFT', 0, -16)
 	editRow:Hide()
@@ -353,12 +360,20 @@ function PetRow:CreateEditRow()
 	arrow:SetAtlas('glues-gameMode-selectArrow', false, false, true)
 	editRow.arrow = arrow;
 
-	local petRow = self;
-	editRow:RegisterEvent('PLAYER_REGEN_DISABLED')
-	editRow:SetScript('OnEvent', function(row)
-		if row:IsShown() then
-			petRow:HideEditRow()
+	editRow:SetAttribute('_onstate-combat', [[
+		if newstate and self:IsShown() then
+			self:Hide()
+			local pet = self:GetParent()
+			pet:SetHeight(pet:GetAttribute('baseHeight') or 48)
+			local menu = pet:GetParent()
+			menu:RunAttribute('UpdateLayout')
+			menu:RunAttribute('RefreshNodes')
 		end
+	]])
+	RegisterStateDriver(editRow, 'combat', '[combat] 1; nil')
+	editRow:RegisterEvent('PLAYER_REGEN_ENABLED')
+	editRow:SetScript('OnEvent', function(row)
+		if not row:IsShown() then row:GetPool():ReleaseAll() end
 	end);
 
 	return editRow;
@@ -389,7 +404,7 @@ function PetRow:ToggleEditRow(slotID)
 	local spells = {};
 	for i = 1, numPetSpells do
 		local info = CPAPI.GetSpellBookItemInfo(i, CPAPI.BOOKTYPE_PET)
-		if ( info and not info.isPassive ) then
+		if info and (info.spellID or info.actionID) and not info.isPassive then
 			tinsert(spells, { spellIndex = i; info = info })
 		end
 	end
@@ -398,6 +413,7 @@ function PetRow:ToggleEditRow(slotID)
 		return self:HideEditRow()
 	end
 
+	editRow:GetPool():ReleaseAll()
 	editRow:SetItems(spells);
 	editRow:Show();
 	editRow:Layout();
@@ -410,8 +426,7 @@ function PetRow:ToggleEditRow(slotID)
 	end
 
 	self:Layout()
-	env.QMenu:Run([[ self::UpdateLayout() ]])
-	db.Secure:Run([[ self::UpdateNodes() ]])
+	env.QMenu:Run([[ self::UpdateLayout(); self::RefreshNodes() ]])
 end
 
 function PetRow:HideEditRow()
@@ -421,7 +436,7 @@ function PetRow:HideEditRow()
 	self.editRow:Hide()
 	self.editRow:GetPool():ReleaseAll()
 	self:Layout()
-	env.QMenu:Run([[ self::UpdateLayout() ]])
+	env.QMenu:Run([[ self::UpdateLayout(); self::RefreshNodes() ]])
 end
 
 function PetRow:UpdateButtons()

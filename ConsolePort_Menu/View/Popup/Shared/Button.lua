@@ -16,6 +16,7 @@ local COMMAND_OPT_ICON = CPAPI.Proxy({
 	RingClear  = 'Islands-MarkedArea';
 	Disenchant = 'UpgradeItem-32x32';
 	ShowSocket = 'AzeriteReady';
+	PlaceGem   = 'AzeriteReady';
 	MapActionBar = 'TorghastDoor-ArrowDown-32x32';
 }, 'Waypoint-MapPin-Minimap-Tracked')
 ---------------------------------------------------------------
@@ -24,11 +25,19 @@ local COMMAND_OPT_ICON = CPAPI.Proxy({
 function MenuButton:OnLoad()
 	self:HookScript('OnClick', self.OnClick)
 	self:HookScript('OnHide', self.OnLeave)
+	if self:GetParent().CanExecuteCommand then
+		self:HookScript('OnMouseDown', function(row) row.pressedRevision = row.commandRevision end)
+	end
 end
 
 function MenuButton:OnClick()
+	local parent = self:GetParent()
+	local pressed = self.pressedRevision
+	self.pressedRevision = nil
+	if parent.CanExecuteCommand and (not self:IsVisible() or not parent:CanExecuteCommand()
+		or (pressed and pressed ~= self.commandRevision)) then return end
 	if self.command then
-		self:GetParent()[self.command](self:GetParent(), self.data)
+		parent[self.command](parent, self.data)
 	end
 end
 
@@ -55,6 +64,7 @@ function MenuButton:OnLeave()
 end
 
 function MenuButton:SetCommand(text, command, data, handlers, init)
+	if self:GetParent().CanExecuteCommand then self.commandRevision = (self.commandRevision or 0) + 1 end
 	self.data, self.command = data, command;
 	CPAPI.SetAtlas(self.Icon, COMMAND_OPT_ICON[command])
 	self:SetAttribute('nohooks', true)

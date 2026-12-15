@@ -45,16 +45,19 @@ function CPButtonCatcherMixin:OnLoad()
 end
 
 function CPButtonCatcherMixin:OnGamePadButtonDown(button)
+	if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and db.Gamepad.IsPointerClickChord and not self.catchAllCallback and db.Gamepad:IsPointerClickChord(button) then
+		return CPPropagationMixin.SetPropagation(self, true)
+	end
 	if not self.catcherPaused then
 		if self.catchAllCallback and self:IsButtonValid(button) then
 			self.catchAllCallback(button)
-			return self:SetPropagateKeyboardInput(false)
+			return CPPropagationMixin.SetPropagation(self, false)
 		elseif self.ClosureRegistry[button] then
 			self.ClosureRegistry[button](button)
-			return self:SetPropagateKeyboardInput(false)
+			return CPPropagationMixin.SetPropagation(self, false)
 		end
 	end
-	self:SetPropagateKeyboardInput(true)
+	CPPropagationMixin.SetPropagation(self, true)
 end
 
 function CPButtonCatcherMixin:OnKeyDown(button)
@@ -62,13 +65,13 @@ function CPButtonCatcherMixin:OnKeyDown(button)
 	if emulatedButton and not self.catcherPaused then
 		if self.catchAllCallback and self:IsButtonValid(emulatedButton) then
 			self.catchAllCallback(emulatedButton)
-			return self:SetPropagateKeyboardInput(false)
+			return CPPropagationMixin.SetPropagation(self, false)
 		elseif self.ClosureRegistry[emulatedButton] then
 			self.ClosureRegistry[emulatedButton](emulatedButton)
-			return self:SetPropagateKeyboardInput(false)
+			return CPPropagationMixin.SetPropagation(self, false)
 		end
 	end
-	self:SetPropagateKeyboardInput(true)
+	CPPropagationMixin.SetPropagation(self, true)
 end
 
 function CPButtonCatcherMixin:OnHide()

@@ -17,7 +17,7 @@ function Container:OnDataLoaded()
 	db:Load('Rings/Shared', 'ConsolePortRingsShared')
 	if IsLoggedIn() then
 		env.IsDataReady, env.IsSpellValidationReady = true, true;
-		self:UnregisterEvent('PLAYER_ENTERING_WORLD')
+		if self:IsAutoEnabled() then db:RunSafe(self.ToggleZoneAbilities, self) end
 		self:QueueRefresh()
 	end
 	return CPAPI.BurnAfterReading;
@@ -99,7 +99,10 @@ end
 
 function Container:SafeRemoveAction(setID, idx)
 	if not InCombatLockdown() then
-		self:RemoveAction(self:GetSetID(setID), tonumber(idx))
+		idx=tonumber(idx)
+		if self.folioIndex and idx==self.folioIndex and self:GetSetID(setID)==DEFAULT_SET then return end
+		if setID=='Smart' and self.smartOrigins then idx=self.smartOrigins[idx] end
+		if idx then self:RemoveAction(self:GetSetID(setID),idx) end
 	end
 end
 
@@ -129,8 +132,13 @@ function Container:GetMetadataValue(setID, key)
 end
 
 function Container:SafeSetMetadata(setID, key, value)
+	if self.folioIndex and value==self.folioIndex and key==env.Attributes.Sticky and self:GetSetID(setID)==DEFAULT_SET then return end
 	local data = self:GetMetadata(setID);
 	if data then
+		if setID=='Smart' and key==env.Attributes.Sticky and self.smartOrigins then
+			self.smartSticky=value
+			value=self.smartOrigins[value]
+		end
 		data[key] = value;
 		return true;
 	end
@@ -142,7 +150,66 @@ function Container:GetCurrentMetadata()
 	return self:GetMetadata(set)
 end
 
+-- Keep a logical identity for each nested ring. Display indices can change on every refresh.
+function Container:GetSelectionIdentity(info,action)
+	if info.communication then return 'phrase:'..tostring(action.text) end
+	for _,field in ipairs({'collectionToy','outfit','gearID','ring','battlePet','emote','targetMarker','pingAction','binding','spell','item','mount','macrotext','macro','action','equipmentset','house','camp','randomFavorite','omniumFolio','addonButton','addonOverflow'}) do
+		if info[field]~=nil then return field..':'..tostring(info[field]) end
+	end
+	return type(action)=='table' and action.text and ('label:'..action.text) or nil
+end
+function Container:RememberNested(index)
+	local set=self:GetAttribute('state')
+	local entries=self.selectionEntries and self.selectionEntries[set]
+	if not entries or set=='Smart' or not entries[index] then return end
+	self.nestedSelections=self.nestedSelections or {}
+	if set:match('^~gear') then
+		local id=tonumber(entries[index]:match('^gearID:(%d+)$'))
+		if not id then return end
+		self.nestedSelections.lastGear=id
+	end
+	if set:match('^~toys') then
+		local id=tonumber(entries[index]:match('^collectionToy:(%d+)$'))
+		if not id then return end
+		self.nestedSelections.lastToy=id
+		self.nestedSelections.toyPickedPage=tonumber(set:match('%d+$'))
+	end
+	self.nestedSelections[set]=entries[index]
+	local id=entries[index]:match('^outfit:(%d+)$')
+	if id and env.Wardrobe then env.Wardrobe.lastOutfit=tonumber(id);self.nestedSelections.lastOutfit=tonumber(id) end
+end
+function Container:NestedHighlight(set)
+	set=set or self:GetAttribute('state')
+	local entries=self.selectionEntries and self.selectionEntries[set]
+	if not entries or set=='Smart' or not next(entries) then return end
+	local wanted=self.nestedSelections and self.nestedSelections[set]
+	if env.Wardrobe and set:match('^~wardrobe') and env.Wardrobe.byID[env.Wardrobe.lastOutfit]==tonumber(set:match('%d+$')) then
+		wanted='outfit:'..env.Wardrobe.lastOutfit
+	end
+	if env.Toys and set:match('^~toys') and self.nestedSelections then
+		local id=self.nestedSelections.lastToy
+		if env.Toys.byID[id]==tonumber(set:match('%d+$')) then wanted='collectionToy:'..id end
+	end
+	if env.EquipmentSets and set:match('^~gear') and self.nestedSelections then
+		local id=self.nestedSelections.lastGear
+		if env.EquipmentSets.byID[id]==tonumber(set:match('%d+$')) then wanted='gearID:'..id end
+		if wanted then
+			for i,key in ipairs(entries) do if key==wanted then return i end end
+			self.nestedSelections[set]=nil
+		end
+		return 1
+	end
+	if wanted then
+		for i,id in pairs(entries) do if id==wanted then return i end end
+		CPAPI.JournalAdventure('subRing','selectionUnavailable',set)
+		self.nestedSelections[set]=nil
+	end
+	local sticky=self:GetMetadataValue(set,env.Attributes.Sticky)
+	return sticky and entries[sticky] and sticky or entries[1] and 1
+end
+
 function Container:GetCurrentMetadataValue(key)
+	if self:GetAttribute('state')=='Smart' and key==env.Attributes.Sticky then return self.smartSticky end
 	local data = self:GetCurrentMetadata();
 	if data then
 		return data[key];

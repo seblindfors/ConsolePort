@@ -118,6 +118,11 @@ function Ring:OnLoad()
 	self.EmptyText = self:GetParent().EmptyText;
 	self.EmptyText:SetText(env.L.RING_EMPTY_DESC)
 
+	env:RegisterCallback('OnManagedRingsChanged', function(preview,addonsChanged)
+		if addonsChanged and preview:IsVisible() and preview.currentSetID=='Addons' then
+			preview:OnSetChanged('Addons')
+		end
+	end,self)
 	env:RegisterCallback('OnSelectSet', self.OnSelectSet, self)
 	env:RegisterCallback('OnTabSelected', self.OnTabSelected, self)
 	env:RegisterCallback('OnSetChanged', self.OnSetChanged, self)

@@ -15,77 +15,62 @@ end
 ---------------------------------------------------------------
 -- Native gamepad targeting (Forever)
 ---------------------------------------------------------------
-local CONTEXT = Enum.BindingContext and Enum.BindingContext.GamepadModeInGameCore;
-if not CONTEXT or not GamepadMode or not GamepadMode.RegisterTargetModifierStateChanged then return end;
-
 local ANALOG_DEADZONE = 'GamepadTargetingAnalogDeadzone';
-local TARGETING_NONE  = GamepadTargetingState.NONE;
-
-local Targeting = CPAPI.DataHandler({})
-
-local ActivateContext;
-function ActivateContext()
-	if InCombatLockdown() then
-		return db:RunSafe(ActivateContext);
+-- Both addon data and Blizzard's provider must be ready before creating secure buttons.
+local function InitializeTargeting()
+	if not CPAPI.GamepadBindingContext or not GamepadMode or not GamepadTargetingState
+		or GamepadTargetingState.NONE == nil
+		or type(GamepadMode.RegisterTargetModifierStateChanged) ~= 'function'
+		or type(GamepadMode.RegisterTargetModifierStateCancelled) ~= 'function' then return end;
+	local TARGETING_NONE = GamepadTargetingState.NONE;
+	local Targeting = {};
+	function Targeting:OnHoldChanged(state)
+		local held = ( state ~= TARGETING_NONE );
+		if ( self.held == held ) then return end;
+		self.held = held;
+		db:TriggerEvent('OnAimHold', held)
+		if not held then
+			db.Radial:ReleaseStick('Camera', tonumber(GetCVar(ANALOG_DEADZONE)) or 0)
+		end
 	end
-	if not C_KeyBindings.IsBindingContextActive(CONTEXT) then
-		C_KeyBindings.ActivateBindingContext(CONTEXT)
+
+	function Targeting:OnHoldCancelled()
+		self:OnHoldChanged(TARGETING_NONE)
 	end
-end
 
-function Targeting:OnHoldChanged(state)
-	local held = ( state ~= TARGETING_NONE );
-	if ( self.held == held ) then return end;
-	self.held = held;
-	db:TriggerEvent('OnAimHold', held)
-	if not held then
-		db.Radial:ReleaseStick('Camera', tonumber(GetCVar(ANALOG_DEADZONE)) or 0)
+	GamepadMode.RegisterTargetModifierStateChanged(Targeting.OnHoldChanged, Targeting)
+	GamepadMode.RegisterTargetModifierStateCancelled(Targeting.OnHoldCancelled, Targeting)
+	if not CPAPI.CanTargetAny() or GamepadTargetingState.BOTH == nil then return end;
+	local FILTER_ALL = Enum.GamepadTargetingFilters.All;
+	local TAB_MACROS = { '/targetenemy\n/cleartarget [dead,nohelp]', '/targetfriend' };
+
+	local TargetAny = CreateFrame('Button', '$parentTargetAny', ConsolePort, 'SecureActionButtonTemplate')
+	TargetAny:RegisterForClicks('AnyDown', 'AnyUp')
+	TargetAny:SetAttribute('type', 'macro')
+	TargetAny:SetAttribute('useOnKeyDown', true)
+
+	function TargetAny:OnTabSettingChanged()
+		self:SetAttribute('macrotext', TAB_MACROS[db('trgtAnyTabTarget')] or '')
 	end
+
+	TargetAny:SetScript('PreClick', function(_, _, down)
+		if down then
+			C_GamepadTargeting.SetFilter(FILTER_ALL)
+			C_GamepadTargeting.Enable()
+			return Targeting:OnHoldChanged(GamepadTargetingState.BOTH);
+		end
+		C_GamepadTargeting.Disable()
+		Targeting:OnHoldChanged(TARGETING_NONE)
+	end)
+
+	TargetAny:OnTabSettingChanged()
+	db:RegisterSafeCallback('Settings/trgtAnyTabTarget', TargetAny.OnTabSettingChanged, TargetAny)
 end
 
-function Targeting:OnHoldCancelled()
-	self:OnHoldChanged(TARGETING_NONE)
-end
-
-function Targeting:OnNativeNavigationChanged()
-	RunNextFrame(ActivateContext)
-end
-
-function Targeting:OnDataLoaded()
-	ActivateContext()
+local readiness = CPAPI.DataHandler({})
+function readiness:OnDataLoaded()
+	EventUtil.ContinueOnAddOnLoaded('Blizzard_Gamepad', function()
+		db:RunSafe(InitializeTargeting)
+	end)
 	return CPAPI.BurnAfterReading;
 end
-
-GamepadMode.RegisterTargetModifierStateChanged(Targeting.OnHoldChanged, Targeting)
-GamepadMode.RegisterTargetModifierStateCancelled(Targeting.OnHoldCancelled, Targeting)
-db:RegisterCallback('OnNativeNavigationChanged', Targeting.OnNativeNavigationChanged, Targeting)
-
----------------------------------------------------------------
--- Target any unit (Forever)
----------------------------------------------------------------
-local FILTER_ALL = C_GamepadTargeting and Enum.GamepadTargetingFilters and Enum.GamepadTargetingFilters.All;
-if not FILTER_ALL then return end;
-
-local TAB_MACROS = { '/targetenemy', '/targetfriend' };
-
-local TargetAny = CreateFrame('Button', '$parentTargetAny', ConsolePort, 'SecureActionButtonTemplate')
-TargetAny:RegisterForClicks('AnyDown', 'AnyUp')
-TargetAny:SetAttribute('type', 'macro')
-TargetAny:SetAttribute('useOnKeyDown', true)
-
-function TargetAny:OnTabSettingChanged()
-	self:SetAttribute('macrotext', TAB_MACROS[db('trgtAnyTabTarget')] or '')
-end
-
-TargetAny:SetScript('PreClick', function(_, _, down)
-	if down then
-		C_GamepadTargeting.SetFilter(FILTER_ALL)
-		C_GamepadTargeting.Enable()
-		return Targeting:OnHoldChanged(GamepadTargetingState.BOTH);
-	end
-	C_GamepadTargeting.Disable()
-	Targeting:OnHoldChanged(TARGETING_NONE)
-end)
-
-db:RegisterSafeCallback('OnDataLoaded', TargetAny.OnTabSettingChanged, TargetAny)
-db:RegisterSafeCallback('Settings/trgtAnyTabTarget', TargetAny.OnTabSettingChanged, TargetAny)

@@ -45,7 +45,7 @@ function QMenuRow:Layout()
 	end
 end
 
-function QMenuRow:LayoutItems()
+function QMenuRow:LayoutItems(assigned)
 	local point       = self:GetAttribute('point') or 'TOPLEFT';
 	local xOffset     = tonumber(self:GetAttribute('xOffset')) or 0;
 	local yOffset     = tonumber(self:GetAttribute('yOffset')) or 0;
@@ -82,6 +82,7 @@ function QMenuRow:LayoutItems()
 			end
 		end
 	end
+	if CPAPI.JournalReadback then CPAPI.JournalReadback('quickPool',pool,(assigned or 0)+#btns) end
 	return btns;
 end
 
@@ -124,8 +125,8 @@ QMenu:CreateEnvironment({
 		self:SetHeight(height + AHEIGHT + padding * 0.5)
 	]];
 	RefreshNodes = [[
-		if ( cursor and not opening and self:IsShown() ) then
-			cursor::UpdateNodes()
+		if cursor and not opening and self:IsVisible() and cursor:GetParent() == self then
+			cursor::RefreshSelection(...)
 		end
 	]];
 	OnAurasChanged = [[
@@ -144,26 +145,29 @@ QMenu:CreateEnvironment({
 		self::UpdateLayout();
 		self::RefreshNodes();
 	]];
-	Enable = ([[
-		opening = true;
-		self:Show()
-
-		-- Cancel bindings
+	ClaimCancel = ([[
 		local cancelBinding = %q;
-		layers::Claim(OWNER, 'MODAL', self:GetAttribute('cancelButton'), 'click', OWNER, 'LeftButton')
+		local key = self:GetAttribute('cancelButton');
+		if key then layers::Claim(OWNER, 'MODAL', key, 'click', OWNER, 'LeftButton') end
 		for _, key in ipairs({ GetBindingKey(cancelBinding) }) do
 			layers::Claim(OWNER, 'MODAL', key, 'click', OWNER, 'LeftButton')
 		end
 
+	]]):format(db.Bindings.Proxied.ToggleGameMenu);
+	Enable = [[
+		opening = true;
+		self:Show()
 		opening = nil;
 		self::UpdateLayout()
 		self::RefreshNodes()
-	]]):format(db.Bindings.Proxied.ToggleGameMenu);
+	]];
 	Disable = [[
 		self:Hide()
-		layers::ReleaseAll(OWNER)
 	]];
 })
+
+QMenu:Wrap('OnShow', [[ self::ClaimCancel() ]])
+QMenu:Wrap('OnHide', [[ layers::ReleaseAll(OWNER) ]])
 
 QMenu:Wrap('PreClick', ([[
 	local genericClick = button == 'LeftButton';
@@ -202,8 +206,17 @@ function QMenu:AddFrame(frame, layoutIndex, noTitle)
 
 		if self:IsVisible() then
 			self::UpdateLayout()
+			self::RefreshNodes()
 		end
 	]], layoutIndex)
+	local changed = [[
+		if owner:IsVisible() and not opening then
+			owner::UpdateLayout()
+			owner::RefreshNodes()
+		end
+	]]
+	self:Hook(frame, 'OnShow', changed)
+	self:Hook(frame, 'OnHide', changed)
 end
 
 function QMenu:DecorateFrame(index)
@@ -237,6 +250,13 @@ function QMenu:OnVariableChanged()
 	self:SetAttribute('LeftButton',   db('QMenuLeftButton'))
 	self:SetAttribute('RightButton',  db('QMenuRightButton'))
 	self:SetAttribute('MiddleButton', db('QMenuMiddleButton'))
+	if self:IsVisible() then
+		self:Run([[
+			layers::ReleaseAll(OWNER)
+			self::ClaimCancel()
+			if cursor:GetParent() == self then cursor::Rebind() end
+		]])
+	end
 end
 
 db:RegisterSafeCallbacks(QMenu.OnVariableChanged, QMenu,

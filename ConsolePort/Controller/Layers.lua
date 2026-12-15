@@ -89,6 +89,18 @@ Layers.Env = {
 	Resolve = [[
 		local key = ...;
 		local list, best = CLAIMS[key];
+        local shoulder = key == 'PADLSHOULDER' or key == 'PADRSHOULDER';
+		if POINTERKEYS and POINTERKEYS[key] and tonumber(self:GetAttribute('state-pointercombat')) ~= 1 then
+			local click = POINTERKEYS[key]
+			if type(click) == 'string' then
+                if shoulder then self:SetAttribute('base-'..key, nil) end
+				local native = POINTERTARGET and POINTERTARGET[key]
+				self:SetBindingClick(true, key, native or 'ConsolePortModifiedPointerClick', click)
+				LIVE[key] = true
+				return
+			end
+			list = nil;
+		end
 		if list then
 			for i = 1, #list do
 				local entry = list[i];
@@ -97,6 +109,13 @@ Layers.Env = {
 				end
 			end
 		end
+        if shoulder then
+            local action
+            if best and best[2] == LEVEL_BASE then
+                action = best[3] == 'click' and ('CLICK '..best[4]..':'..best[5]) or best[4]
+            end
+            self:SetAttribute('base-'..key, action)
+        end
 		if not best then
 			if LIVE[key] then
 				self:ClearBinding(key)
@@ -180,7 +199,12 @@ Layers.Env = {
 		local bound = BINDINGS[layer];
 		if bound then
 			for button, entry in pairs(bound) do
-				ROW[button] = entry;
+				local base=stored and stored[button]
+				if not entry[4] and base and base[1]=='bind' and self:GetAttribute('native-assist-'..base[2]) then
+					ROW[button]=base
+				else
+					ROW[button]=entry
+				end
 			end
 		end
 
@@ -291,6 +315,11 @@ Layers.Env = {
 
 		local value;
 		local segments = entry[3];
+        local displayPrefix = PREFIX
+        if entry[2] == 'modifier' and TRACKERMODS and TRACKERMODS[CHORD]
+            and tonumber(self:GetAttribute('state-pointercombat')) ~= 1 then
+            displayPrefix = ''
+        end
 		for i = 1, #segments do
 			local segment, kind = segments[i], segments[i][1];
 			if ( kind == 1 ) then
@@ -299,7 +328,7 @@ Layers.Env = {
 					break;
 				end
 			elseif ( kind == 2 ) then
-				if segment[2][PREFIX] then
+				if segment[2][displayPrefix] then
 					value = segment[3];
 					break;
 				end
@@ -363,10 +392,12 @@ Layers.Env = {
 	-- @param name   : frame name to click
 	-- @param click  : mouse button to click with
 	SetRegistered = [[
-		local layer, button, name, click = ...;
+		local layer, button, name, click, temporary = ...;
 		local set = BINDINGS[layer];
 		if not set then set = newtable() BINDINGS[layer] = set end;
-		set[button] = newtable('click', name, click or 'LeftButton');
+		if temporary or not (set[button] and set[button][4]) then
+			set[button] = newtable('click', name, click or 'LeftButton', temporary);
+		end
 	]];
 	-----------------------------------------------------------
 	-- The binding table changed, not the layer.
@@ -417,6 +448,60 @@ function Layers:OnEnvironmentChanged()
 end
 
 Layers:OnEnvironmentChanged()
+if CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion then
+	-- Retain the claims while the physical mouse owns these keys. A focus
+	-- refresh or a new modal claim must not reinstate the grid click.
+	Layers:SetAttribute('_onstate-pointercombat', CPAPI.ConvertSecureBody([[
+		if TRACKERMODS then
+            self::ApplyStates()
+        end
+        if POINTERKEYS then for key in pairs(POINTERKEYS) do self::Resolve(key) end end
+	]]))
+	RegisterStateDriver(Layers, 'pointercombat', '[combat] 1; 0')
+
+    function Layers:SetTrackerClickModifiers(keys)
+        if InCombatLockdown() then return end
+        if self.trackerKeys==keys then return end
+        self.trackerKeys=keys
+        local body=keys and 'TRACKERMODS=newtable();' or 'TRACKERMODS=nil;'
+        for key in pairs(keys or {}) do
+            local prefix=key:match('^([A-Z%-]+%-)PAD')
+            if prefix then body=body..('TRACKERMODS[%q]=true;'):format(prefix) end
+        end
+        self:Execute(body..CPAPI.ConvertSecureBody([[self::ApplyStates()]]))
+    end
+
+	function Layers:SetPointerClickKeys(keys, prefix, route)
+		if self.pointerClickKeys == keys and self.pointerPrefix == prefix and self.pointerRoute == route then return end
+		if InCombatLockdown() then
+			return db:RunSafeKey('ConsolePortPointerClickKeys', self.SyncPointerClickKeys, self)
+		end
+		self.pointerClickKeys, self.pointerPrefix, self.pointerRoute = keys, prefix, route
+		local body = [[local old = POINTERKEYS; POINTERKEYS = newtable(); POINTERTARGET = newtable();]]
+		for key, side in pairs(keys or {}) do
+			local forward = route and route ~= 'hardware' and prefix == key:match('^(.-)PAD')
+			local value = forward and (side == 'LeftClick' and "'LeftButton'" or "'RightButton'") or 'true'
+			body = body .. ('POINTERKEYS[%q] = %s;'):format(key, value)
+			if forward and route:sub(1, 6) == 'queue:' then
+				body = body .. ('POINTERTARGET[%q] = %q;'):format(key, route:sub(7))
+			end
+		end
+		self:Execute(body .. CPAPI.ConvertSecureBody([[
+			if old then for key in pairs(old) do self::Resolve(key) end end
+			for key in pairs(POINTERKEYS) do if not old or not old[key] then self::Resolve(key) end end
+		]]))
+	end
+
+	function Layers:SyncPointerClickKeys()
+		local cursor = db.Cursor
+        if cursor and cursor.trackerNativeKeys then
+            return self:SetPointerClickKeys(cursor.trackerNativeKeys,cursor.pointerPrefix,cursor.trackerPointerRoute)
+        end
+		self:SetPointerClickKeys(cursor and (cursor.pointerRoute or (cursor:IsShown() and cursor.mousePointerPriority))
+			and (cursor.hudMouseKeys or db.Gamepad.Mouse.PointerKeys or db.Gamepad.Mouse.Chords) or nil,
+			cursor and cursor.pointerPrefix, cursor and cursor.pointerRoute)
+	end
+end
 Layers:SetAttribute('_onstate-layerpulse', CPAPI.ConvertSecureBody([[ self::OnPulse(newstate) ]]))
 RegisterStateDriver(Layers, 'layerpulse', '1')
 
@@ -521,7 +606,7 @@ end
 -- for every key it owns. BINDINGS takes precedence over STORED.
 -- Rewires the modifiers, the earliest point the device is indexed.
 -- @param bindings : bindings[button][prefix] = bindingID
-local GAMEPAD_CONTEXT = CPAPI.IsCamelotVersion and Enum.BindingContext.GamepadModeInGameCore;
+local GAMEPAD_CONTEXT = CPAPI.GamepadBindingContext;
 local function IsContextAction(binding)
 	return GAMEPAD_CONTEXT and C_KeyBindings.GetBindingContextForAction(binding) == GAMEPAD_CONTEXT;
 end
@@ -904,6 +989,8 @@ function Layers:SetModifiers()
 		self:Execute(([[ ALIAS[%q] = %q ]]):format(blocked, tapKey))
 	end
 
+	-- Drivers can deliver their initial state synchronously during registration.
+	self:Execute(CPAPI.ConvertSecureBody([[ self::ClearState() ]]))
 	local index = 0;
 	for prefix, button in db.table.spairs(db.Gamepad.Index.Modifier.Prefix) do
 		index = index + 1;
@@ -922,12 +1009,12 @@ function Layers:SetModifiers()
 
 		self:SetAttribute(('_onstate-layermod%d'):format(index), CPAPI.ConvertSecureBody(
 			([[ self::OnModifier(%q, newstate) ]]):format(prefix)))
-		RegisterStateDriver(self, 'layermod'..index, ('[mod:%s] 1; 0'):format(prefix))
+		RegisterStateDriver(self, 'layermod'..index, ('[mod:%s] 1; 0'):format(prefix:sub(1, -2):lower()))
 	end
 	self.driverCount = index;
 	self:Execute(CPAPI.ConvertSecureBody([[
 		ENABLED = true;
-		self::ClearState()
+		self::UpdatePrefix()
 	]]))
 end
 

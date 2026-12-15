@@ -47,25 +47,22 @@ Pool:CreateEnvironment({
 		self::RefreshUnits()
 	]];
 	ExpandToken = [[
-		local token = ...;
-		if ( not token or token == '' ) then return end;
-		local unitID, first, last, rest = token:match('^(%a+)(%d+)%-?(%d*)(.*)$')
-		if not unitID then
-			if not wanted[token] then
-				wanted[token] = true;
-				order[#order + 1] = token;
+		local token, remaining = ...;
+		if not token or token == '' or not token:match('^%a[%a%d%-]*$') then return end
+		local prefix, first, last, suffix = token:match('^(.-)(%d+)%-(%d+)(.*)$')
+		if not first then
+			if not token:find('-', 1, true) and not wanted[token] then
+				wanted[token] = true
+				order[#order + 1] = token
 			end
 			return
 		end
-		first, last = tonumber(first), tonumber(last) or tonumber(first);
+		first, last = tonumber(first), tonumber(last)
+		local width = last - first + 1
+		remaining = remaining or 1024
+		if width < 1 or width > remaining or last > 2147483647 then return end
 		for i = first, last do
-			local unit = unitID..i..rest;
-			if unit:find('%d%-%d') then
-				self::ExpandToken(unit)
-			elseif not wanted[unit] then
-				wanted[unit] = true;
-				order[#order + 1] = unit;
-			end
+			self::ExpandToken(prefix..i..suffix, remaining / width)
 		end
 	]];
 	WatchUnit = [[
@@ -82,7 +79,7 @@ Pool:CreateEnvironment({
 	]];
 	RefreshUnits = [[
 		self::SortUnits()
-		self::BroadcastUnits()
+		self::BroadcastUnits(...)
 	]];
 	SortUnits = [[
 		sorted = wipe(sorted)
@@ -100,9 +97,10 @@ Pool:CreateEnvironment({
 		return list;
 	]];
 	BroadcastUnits = [[
+		local changedUnit = ...
 		local list = self::GetSortedUnits()
 		for name, consumer in pairs(CONSUMERS) do
-			consumer::OnUnitPoolChanged(list)
+			consumer::OnUnitPoolChanged(list, changedUnit)
 		end
 	]];
 })
@@ -113,10 +111,10 @@ Pool:SetAttribute('_onattributechanged', CPAPI.ConvertSecureBody([[
 	if ( unit == ']]..POOL_STATE..[[' ) then
 		return self::SetPool(value)
 	end
-	if watched[unit] then
+	if watched[unit] and units[unit] ~= value then
 		units[unit] = value;
 		if not updating then
-			self::RefreshUnits()
+			self::RefreshUnits(unit)
 		end
 	end
 ]]))
@@ -125,12 +123,17 @@ Pool:SetAttribute('_onattributechanged', CPAPI.ConvertSecureBody([[
 -- Consumers
 ---------------------------------------------------------------
 function Pool:RegisterConsumer(consumer, name)
+	local alreadyWatching = next(self.Consumers) ~= nil
 	self.Consumers[name] = true;
 	self:SetFrameRef('consumer', consumer)
 	self:Run([[
 		CONSUMERS[%q] = self:GetFrameRef('consumer')
 	]], name)
-	self:OnUnitPoolChanged()
+	if alreadyWatching then
+		self:Run([[ local list = self::GetSortedUnits(); local consumer = CONSUMERS[%q]; consumer::OnUnitPoolChanged(list) ]], name)
+	else
+		self:OnUnitPoolChanged()
+	end
 end
 
 function Pool:UnregisterConsumer(name)

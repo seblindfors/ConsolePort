@@ -102,6 +102,8 @@ local SlotButton = Mixin({
 ---------------------------------------------------------------
 
 function SlotButton:OnLoad()
+	env:RegisterHUDCooldown(self.cooldown)
+	env:RegisterHUDCooldown(self.chargeCooldown)
 	self:CreateEnvironment()
 	self:SetAttribute(env.Attributes.GUID, true)
 	if GAMEPAD then
@@ -208,9 +210,40 @@ end
 
 ---------------------------------------------------------------
 local ProxyCooldown = {}; env.ProxyCooldown = ProxyCooldown;
+local countdownFont = CreateFont('ConsolePortHUDCooldownFont')
+countdownFont:SetFont(STANDARD_TEXT_FONT, 16, 'THICKOUTLINE')
+countdownFont:SetTextColor(1, 1, 1)
+countdownFont:SetShadowColor(0, 0, 0, 1)
+countdownFont:SetShadowOffset(1, -1)
 ---------------------------------------------------------------
 
+local menuCooldowns = setmetatable({}, {__mode='k'})
+local function setMenuCooldownAlpha(cooldown, hidden)
+	local previous = menuCooldowns[cooldown]
+	if hidden and previous == false then
+		menuCooldowns[cooldown] = cooldown:GetAlpha()
+		cooldown:SetAlpha(0)
+	elseif not hidden and type(previous) == 'number' then
+		cooldown:SetAlpha(previous)
+		menuCooldowns[cooldown] = false
+	end
+end
+function env:RegisterHUDCooldown(cooldown)
+	if cooldown and menuCooldowns[cooldown] == nil then
+		menuCooldowns[cooldown] = false
+		setMenuCooldownAlpha(cooldown, GameMenuFrame:IsShown())
+	end
+end
+local function updateMenuCooldowns(menu)
+	for cooldown in pairs(menuCooldowns) do setMenuCooldownAlpha(cooldown, menu:IsShown()) end
+end
+GameMenuFrame:HookScript('OnShow', updateMenuCooldowns)
+GameMenuFrame:HookScript('OnHide', updateMenuCooldowns)
+
 function ProxyCooldown:OnLoad()
+	env:RegisterHUDCooldown(self)
+	if self.SetCountdownFont then self:SetCountdownFont('ConsolePortHUDCooldownFont') end
+	if self.SetCountdownMillisecondsThreshold then self:SetCountdownMillisecondsThreshold(0) end
 	local parent = self:GetParent()
 	local onCooldownDone = GenerateClosure(parent.OnCooldownClear, parent)
 	self:HookScript('OnCooldownDone', onCooldownDone)
@@ -308,9 +341,39 @@ function ProxyButton:RefreshBinding(state, binding)
 	self:SetState(state, stateType, stateAction)
 end
 
+-- The client can include an explicit range failure in soft-target tooltip data.
+-- Use the localized client message and share the sample across binding layers.
+local lastGUID, nextSample, cachedRange
+local function interactRange()
+	if InCombatLockdown() then return end
+	local unit = 'softinteract'
+	local guid = CPAPI.Scrub(UnitGUID(unit))
+	if not guid then
+		unit = 'target'
+		guid = CPAPI.Scrub(UnitGUID(unit))
+	end
+	if not guid then lastGUID = nil; return end
+	local now = GetTime()
+	if guid == lastGUID and now < nextSample then return cachedRange end
+	lastGUID, nextSample, cachedRange = guid, now + 0.35, nil
+	cachedRange = CPAPI.GetInteractionRange(unit)
+	if cachedRange == nil and C_TooltipInfo and C_TooltipInfo.GetUnit then
+		local data = C_TooltipInfo.GetUnit(unit)
+		for _, line in ipairs(data and data.lines or {}) do
+			local text = CPAPI.Scrub(line.leftText)
+			if text and (text == SPELL_FAILED_OUT_OF_RANGE or text == ERR_OUT_OF_RANGE) then
+				cachedRange = false
+				break
+			end
+		end
+	end
+	return cachedRange
+end
+
 function ProxyButton:SetXMLBinding(binding)
 	local info = env.GetXMLBindingInfo(binding)
 	return 'custom', {
+		rangeCheck = (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and binding == 'INTERACTTARGET' and interactRange or nil;
 		tooltip = info.tooltip or env.GetBindingName(binding);
 		texture = info.texture or env.GetBindingIcon(binding) or ProxyButtonTextureProvider(self.id);
 		func    = self.OnRebindRequest;

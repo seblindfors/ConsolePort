@@ -107,7 +107,7 @@ function Control:RestoreHints()
 		if storedHints then
 			self:ResetHintBar()
 			for key, info in pairs(storedHints) do
-				self:AddHint(key, info.text)
+				self:AddHint(key, info.text, info.iconBinding)
 				if not info.enabled then
 					self:SetHintDisabled(key)
 				end
@@ -139,9 +139,9 @@ function Control:ToggleHintFocus(frame, enabled)
 	return self;
 end
 
-function Control:RegisterHintForFrame(frame, key, text, enabled)
+function Control:RegisterHintForFrame(frame, key, text, enabled, iconBinding)
 	self.StoredHints[frame] = self.StoredHints[frame] or {}
-	self.StoredHints[frame][key] = {text = text, enabled = enabled}
+	self.StoredHints[frame][key] = {text = text, enabled = enabled, iconBinding = iconBinding}
 end
 
 function Control:UnregisterHintForFrame(frame, key)
@@ -150,14 +150,14 @@ function Control:UnregisterHintForFrame(frame, key)
 	end
 end
 
-function Control:AddHint(key, text)
-	local binding = self:GetUIControlBinding(key)
+function Control:AddHint(key, text, iconBinding)
+	local binding = self:GetUIControlBinding(iconBinding or key)
 	if binding then
 		local hint = self.HintBar.focus and self.HintBar:GetHintFromPool(key, true)
 		if hint then
 			hint:SetData(binding, text)
 			hint:Enable()
-			self:RegisterHintForFrame(self.focus, key, text, true)
+			self:RegisterHintForFrame(self.focus, key, text, true, iconBinding)
 			return hint
 		end
 	end

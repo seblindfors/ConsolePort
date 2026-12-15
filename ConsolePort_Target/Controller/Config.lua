@@ -78,7 +78,7 @@ ConsolePort:RegisterConfigCallback(function(_, configEnv)
 	Settings:AddProvider(function(AddSetting, GetSortIndex)
 		local IsHelpful = C_Spell.IsSpellHelpful;
 		if not ( db.TargetRing and IsHelpful ) then return end;
-		local main, head = BINDING_HEADER_TARGETING, 'Target Ring';
+		local main, head = 'Targeting & Interaction', 'Target Ring';
 
 		local spells = {};
 		for tab = 1, CPAPI.GetNumSpellTabs() do

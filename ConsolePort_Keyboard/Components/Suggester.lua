@@ -7,11 +7,28 @@ local L, db = env.L, env.db;
 -- Auto correct handling
 ---------------------------------------------------------------
 
-local function OnSuggestionsUpdatedCallback(result, iterator)
+local function OnSuggestionsUpdatedCallback(result, iterator, choices, actions)
 	local self = Suggester;
 
+	local chosen=self.curIndex and self.selectedWord
+	widgetPool:ReleaseAll()
 	local widgets, i = wipe(suggestions), 1;
-	for word in iterator(result) do
+	local seen={}
+	self.choiceActions={}
+	local function words()
+		local tools
+		for index,label in ipairs(choices or {}) do
+			seen[label]=true
+			if label=='Chat tools' then tools=actions[index] else coroutine.yield(label,actions[index]) end
+		end
+		for value in iterator(result) do
+			if tools and i>=MAX_DISPLAY_ENTRIES then break end
+			if not seen[value] then coroutine.yield(value) end
+		end
+		if tools then coroutine.yield('Chat tools',tools) end
+	end
+	for word,apply in coroutine.wrap(words) do
+		self.choiceActions[i]=apply
 		local widget, newObj = widgetPool:Acquire()
 		if newObj then
 			widget.Hilite:AddMaskTexture(self.Background.FillMask)
@@ -34,11 +51,30 @@ local function OnSuggestionsUpdatedCallback(result, iterator)
 	end
 
 	self:OnSuggestionsChanged()
+	if chosen and chosen~='Chat tools' then for index,w in ipairs(widgets) do if chosen==w.Text:GetText() then self:SetIndex(index);break end end end
 end
 
-function Suggester:OnWordChanged(word, focus)
+function Suggester:Reset()
+	self.choiceActions=nil
+	env:CancelSuggestions()
 	widgetPool:ReleaseAll()
-	env:GetAutoCorrectSuggestions(word, OnSuggestionsUpdatedCallback, MAX_DISPLAY_ENTRIES)
+	wipe(suggestions)
+	self.selectedWord, self.curIndex, self.maxIndex = nil, nil, nil;
+	self.Hints:Hide()
+	self.Mime:SetFocus(nil)
+end
+
+function Suggester:OnWordChanged(word, focus, text)
+	widgetPool:ReleaseAll()
+	wipe(suggestions)
+	self.selectedWord, self.curIndex, self.maxIndex = nil, nil, nil;
+	env:CancelSuggestions()
+	local choices,actions,menu=env:ChatChoices(focus,text)
+	local function display(result,iterator) OnSuggestionsUpdatedCallback(result,iterator,choices,actions) end
+	if choices then display({},function() return function() end end);CPAPI.Communication.Note('choices available',#choices) end
+	if not menu and word~='' and (not choices or db('smartPredict')) then
+		env:GetAutoCorrectSuggestions(word, display, MAX_DISPLAY_ENTRIES)
+	elseif not choices then display({},function() return function() end end) end
 	self.Mime:SetFocus(focus)
 end
 
@@ -66,6 +102,11 @@ function Suggester:SetIndex(index)
 		widget.Hilite:Show()
 		self.selectedWord = widget.Text:GetText()
 	end
+end
+
+function Suggester:ApplyChatChoice()
+	local callback=self.choiceActions and self.choiceActions[self.curIndex]
+	if callback then callback();return true end
 end
 
 function Suggester:GetSuggestion()
@@ -96,9 +137,9 @@ local function ExtractCaretAndVisibleText(editBox)
 	local regions, text, cursor = { editBox:GetRegions() };
 	for i = 1, 2 do -- text and cursor should be the first two.
 		local region = regions[i];
-		if region:IsObjectType('FontString') then
+		if region and region:IsObjectType('FontString') then
 			text = region;
-		elseif region:IsObjectType('Texture') then
+		elseif region and region:IsObjectType('Texture') then
 			cursor = region;
 		end
 		if text and cursor then
@@ -110,7 +151,12 @@ end
 function Mime:SetFocus(focus)
 	local isNewFocus = self.focus ~= focus;
 	self.focus = focus;
-	if not focus or not isNewFocus then return end;
+	if not focus then
+		self.focusText, self.focusCursor = nil, nil;
+		self.Text:SetText('')
+		return self:SetScript('OnUpdate', nil)
+	end
+	if not isNewFocus then return end;
 
 	self.focusText, self.focusCursor = ExtractCaretAndVisibleText(focus)
 
@@ -135,10 +181,10 @@ function Mime:OnUpdate(elapsed)
 	self.Text:SetSize(self.focusText:GetSize())
 
 	-- Get the center positions of the focus text and cursor
-	local tx, ty = self.focusText:GetCenter()
-	local cx, cy = self.focusCursor:GetCenter()
+	local tx, ty = CPAPI.Scrub(self.focusText:GetCenter())
+	local cx, cy = CPAPI.Scrub(self.focusCursor:GetCenter())
 
-	if tx and cx then
+	if tx and ty and cx and cy then
 		-- Calculate the offset
 		local dx, dy = cx - tx, cy - ty;
 

@@ -24,7 +24,10 @@ function Panel:OnDefaults()
 	local changed = {};
 	for varID in pairs(env.Variables) do
 		if source[varID] ~= nil then
-			source[varID]  = nil;
+			source[varID] = nil
+			if source==ConsolePortCharacterSettings and rawget(ConsolePortSettings,varID)~=nil then
+				source[varID]=env.Variables[varID][1]:GetDefault()
+			end
 			changed[varID] = true;
 		end
 	end
@@ -83,7 +86,6 @@ function Panel:SetEmbedded(embed)
 	config.Tabs:SetAttribute('nodeignore', not embed)
 	config.CloseButton:SetEnabled(not embed)
 	config.Display.BorderArt:SetShown(not embed)
-	config.Display.Tutorial:SetPoint('LEFT', embed and 100 or 20, 0)
 	config.Display.Details.IconSelector:SetCustomStride(embed and 13 or nil)
 	config.Display.Details.IconSelector.left = embed and 18 or nil;
 	config.Display.Details.IconSelector:Init()

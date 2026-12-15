@@ -142,6 +142,12 @@ Selector.PrivateEnv = {
 	]]):format(CPAPI.ActionTypeRelease);
 };
 
+function Selector:CancelForDisconnect()
+	self:Run([[
+		self::ClearAndHide(true)
+	]])
+end
+
 Selector:CreateEnvironment(Selector.PrivateEnv)
 Selector:Hook(SpellFlyout, 'OnShow', Selector.PrivateEnv.OnNativeFlyoutShow)
 Selector:Hook(SpellFlyout, 'OnHide', Selector.PrivateEnv.OnNativeFlyoutHide)

@@ -61,7 +61,7 @@
 		<Size x="804" y="11"/>
 		<Layers>
 			<Layer level="BACKGROUND" textureSubLevel="-1">
-				<Texture parentKey="ExhaustionLevelFillBar" file="Interface\AddOns\ConsolePort_Bar\Textures\XPBar">
+				<Texture parentKey="ExhaustionLevelFillBar" file="Interface\AddOns\ConsolePort_Bar\Assets\Textures\XPBar">
 					<Size x="0" y="14"/>
 					<Anchors>
 						<Anchor point="TOPLEFT" y="0"/>

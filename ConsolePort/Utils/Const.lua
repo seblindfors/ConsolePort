@@ -1,25 +1,10 @@
 ---------------------------------------------------------------
--- General
----------------------------------------------------------------
--- return true or nil (nil for dynamic table insertions)
-CPAPI.IsClassicEraVersion = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC or nil;
-CPAPI.IsClassicVersion    = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC or nil;
-CPAPI.IsWrathVersion      = WOW_PROJECT_ID == WOW_PROJECT_WRATH_CLASSIC or nil;
-CPAPI.IsRetailVersion     = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE or nil;
-CPAPI.IsAnniVersion       = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC or nil;
-CPAPI.IsCamelotVersion    = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT or nil;
-CPAPI.IsModernVersion     = CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion or nil;
-CPAPI.IsNativeGamepadUI   = C_GamepadUI ~= nil or nil;
-
-function CPAPI.IsNativeNavigationActive()
-	return CPAPI.IsCamelotVersion
-		and InputUtil and InputUtil.IsGamepadUIEnabled
-		and InputUtil.IsGamepadUIEnabled() or false;
-end
-
----------------------------------------------------------------
 -- Button
 ---------------------------------------------------------------
+-- The D-pad Down chord belongs exclusively to Leave Vehicle.
+CPAPI.VehicleAbilityKeys = {'PAD1','PAD3','PAD4','PAD2','PADLSHOULDER','PADRSHOULDER',
+	'PADDUP','PADDLEFT','PADDRIGHT','SHIFT-PAD1','SHIFT-PAD3','SHIFT-PAD4'}
+
 CPAPI.ActionTypeRelease   = 'typerelease';
 CPAPI.ActionTypePress     = 'type';
 CPAPI.ActionPressAndHold  = 'pressAndHoldAction';
@@ -64,3 +49,4 @@ CPAPI.Tutorial = CPAPI.CreateFlags(
 	'ModuleSelection',
 	'ExternalSupport'
 );
+CPAPI.PingTextureKits = { attack='Attack', warning='Warning', onmyway='OnMyWay', assist='Assist' }

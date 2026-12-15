@@ -137,7 +137,7 @@ local ExitVehicle = CreateFromMixins(TooltipButton, {
 });
 
 function ExitVehicle:OnLoad()
-	self:RegisterForClicks('AnyDown', 'AnyUp')
+	self:RegisterForClicks('LeftButtonUp')
 	self.NormalTexture:SetSize(24, 32)
 	self.HighlightTexture:SetSize(24, 32)
 	CPAPI.RegisterFrameForEvents(self, self.Events)
@@ -152,7 +152,9 @@ end
 
 function ExitVehicle:OnClick()
 	if UnitOnTaxi('player') then
-		TaxiRequestEarlyLanding()
+		local request=CPAPI.RequestTaxiStop or TaxiRequestEarlyLanding
+		if not request then return end
+		request()
 		self:Disable()
 		self:LockHighlight()
 	else
@@ -171,11 +173,10 @@ function ExitVehicle:OnEvent()
 end
 
 function ExitVehicle:CanExitVehicle()
-	if not CanExitVehicle then
-		return UnitOnTaxi('player')
-	else
-		return CanExitVehicle()
-	end
+	-- The shared secure control owns the same contextual lane when present.
+	if ConsolePortVehicleExitIndicator then return false end
+	if UnitOnTaxi and UnitOnTaxi('player') then return TaxiRequestEarlyLanding~=nil end
+	return VehicleExit and CanExitVehicle and CanExitVehicle() or false
 end
 
 ---------------------------------------------------------------
@@ -359,6 +360,9 @@ local Grid = {};
 ---------------------------------------------------------------
 function Grid:Layout()
 	local children = self:GetLayoutChildren();
+	for i = #children, 1, -1 do
+		if children[i] == self.ExitVehicle then table.remove(children,i); break end
+	end
 	local layout = GridLayoutUtil.CreateStandardGridLayout(self.stride, self.childXPadding, self.childYPadding, 1, -1);
 	GridLayoutUtil.ApplyGridLayout(children, AnchorUtil.CreateAnchor('TOPLEFT', self, 'TOPLEFT'), layout)
 	local width, height, count = 0, 0, 0;
@@ -373,7 +377,9 @@ end
 function Grid:OnLoad()
 	Mixin(self.Eye, Eye):OnLoad()
 	Mixin(self.Config, Config):OnLoad()
+	self.ExitVehicle.ignoreInLayout = true
 	Mixin(self.ExitVehicle, ExitVehicle):OnLoad()
+	env:DockContext(self.ExitVehicle, 2)
 	self.MicroButtons, self.BagButtons, self.ownedBags, self.Popouts = {}, {}, {}, {};
 	self.direction = 'UP';
 	self.Flyout:SetFrameLevel(self:GetFrameLevel() + 10)
@@ -386,7 +392,16 @@ function Grid:OnLoad()
 		hooksecurefunc('UpdateMicroButtonsParent', GenerateClosure(self.OnUpdateMicroButtonsParent, self))
 	end
 	if UpdateMicroButtons then
-		hooksecurefunc('UpdateMicroButtons', GenerateClosure(self.OnUpdateMicroButtonsParent, self))
+		hooksecurefunc('UpdateMicroButtons', function()
+			if self.moving or self.microRefreshQueued or not self.props or not self.props.micromenu then return end
+			if InCombatLockdown() then self.pendingMicroMove = 'toolbar'; return end
+			self.microRefreshQueued = true
+			RunNextFrame(function()
+				if not self.microRefreshQueued then return end
+				self.microRefreshQueued = nil
+				self:OnUpdateMicroButtonsParent()
+			end)
+		end)
 	end
 	if BagsBar and BagsBar.Layout then
 		hooksecurefunc(BagsBar, 'Layout', GenerateClosure(self.OnBagsBarLayout, self))
@@ -422,6 +437,9 @@ end
 
 function Grid:RefreshMicroButtons()
 	local microButtons = {};
+	for button, index in pairs(self.MicroButtons) do
+		if button:GetParent() == self then microButtons[button] = index end
+	end
 	if MicroMenu then
 		for _, button in ipairs({MicroMenu:GetChildren()}) do
 			if button.layoutIndex then
@@ -475,6 +493,7 @@ function Grid:Owns(buttons)
 end
 
 function Grid:MoveMicroButtons()
+	if InCombatLockdown() then self.pendingMicroMove = 'toolbar'; return end
 	self:RefreshMicroButtons()
 	if self:Owns(self.MicroButtons) then
 		return self:MoveMicroButtonsNow();
@@ -568,6 +587,12 @@ function Grid:AcquirePopout(button)
 end
 
 function Grid:OnCombatLockdown(isLocked)
+	if not isLocked and self.pendingMicroMove then
+		local destination = self.pendingMicroMove
+		self.pendingMicroMove = nil
+		if destination == 'native' then self:OnOverrideMicroMenuPosition()
+		else self:OnUpdateMicroButtonsParent() end
+	end
 	for _, popout in pairs(self.Popouts) do
 		popout:SetEnabled(not isLocked)
 	end
@@ -592,8 +617,10 @@ function Grid:SetProps(menu, bags, scale)
 end
 
 function Grid:OnOverrideMicroMenuPosition(...)
+	self.microRefreshQueued = nil
 	if not self.props or not self.props.micromenu then return end;
 	if not MicroMenu then return end;
+	if InCombatLockdown() then self.pendingMicroMove = 'native'; return end
 	for button in pairs(self.MicroButtons) do
 		button:SetParent(MicroMenu)
 	end
@@ -602,6 +629,7 @@ end
 
 function Grid:OnUpdateMicroButtonsParent(...)
 	if not self.props or not self.props.micromenu or self.moving then return end;
+	if InCombatLockdown() then self.pendingMicroMove = 'toolbar'; return end
 	self:RefreshMicroButtons()
 	if self:Owns(self.MicroButtons) then return end;
 	self:MoveMicroButtons()

@@ -9,63 +9,14 @@ local SPLASH_DEVICE_SIZE = 450;
 local SPLASH_DEVICE_NONE = 128;
 local LAYOUT_FRAME_WIDTH = 325;
 
-local function GetFirstDeviceStyle()
-	for _, i in ipairs(C_GamePad.GetAllDeviceIDs()) do
-		local state = C_GamePad.GetDeviceMappedState(i)
-		if (state and state.labelStyle and state.labelStyle ~= 'Generic') then
-			return state.labelStyle, state.name;
-		end
+-- First-run setup previously offered this single profile as a separate row.
+-- Continue activates the same profile only if the player has no active one.
+local function setupDevice()
+	for name, device in db.Gamepad:EnumerateDevices() do
+		if name == 'PlayStation 5' and device.Layout then return device end
 	end
 end
 
----------------------------------------------------------------
-local DeviceProfile = {};
----------------------------------------------------------------
-
-function DeviceProfile:OnAcquire(new)
-	if new then
-		Mixin(self, env.Setting, DeviceProfile)
-		self:SetScript('OnEnter', self.OnEnter)
-		self:SetScript('OnLeave', self.OnLeave)
-		self:HookScript('OnEnter', self.LockHighlight)
-		self:HookScript('OnLeave', self.UnlockHighlight)
-	end
-	db:RegisterCallback('Gamepad/Active', self.OnActiveChanged, self)
-end
-
-function DeviceProfile:OnEnter()
-	local device = self:GetDevice()
-	if not device then return end;
-	env:TriggerEvent('Graphics.FocusDevice', device)
-end
-
-function DeviceProfile:OnLeave()
-	env:TriggerEvent('Graphics.FocusDevice', nil)
-end
-
-function DeviceProfile:Update()
-	local device = self:GetDevice()
-	if not device then return end;
-	self:SetText(device.Name)
-	if not device.StyleNameSubStrs then return end;
-
-	local connectedStyle, connectedName = GetFirstDeviceStyle()
-	if not connectedStyle or device.LabelStyle ~= connectedStyle then return end;
-
-	local isRecommended = not device.StyleNameSubStrs;
-	if not isRecommended then
-		for _, subStr in ipairs(device.StyleNameSubStrs) do
-			if connectedName:find(subStr) then
-				isRecommended = true;
-				break
-			end
-		end
-	end
-	if not isRecommended then return end;
-	self:SetText(('%s |cFF757575(%s)|r'):format(device.Name, RECOMMENDED))
-end
-
----------------------------------------------------------------
 local DeviceInfo = {};
 ---------------------------------------------------------------
 
@@ -139,14 +90,20 @@ end
 
 function Continue:OnActiveDeviceChanged()
 	local hasActiveDevice = not not db.Gamepad.Active;
-	self:SetEnabled(hasActiveDevice)
-	if hasActiveDevice then
+	local ready = hasActiveDevice or setupDevice() ~= nil
+	self:SetEnabled(ready)
+	if ready then
 		ConsolePort:SetCursorNodeIfActive(self)
 	end
 end
 
 function Continue:OnClick()
 	self:SetChecked(false)
+	if not db.Gamepad.Active then
+		local device = setupDevice()
+		if device then device:Activate() end
+		if not db.Gamepad.Active then return end
+	end
 	CPAPI.SetTutorialComplete('GamepadGraphics')
 	Guide:AutoSelectContent()
 end
@@ -161,9 +118,7 @@ function Graphics:OnLoad()
 	self:SetAllPoints(canvas)
 	self:SetUpdateStateDuration(SWITCH_SPLASH_TIME)
 
-	self.Settings:Show()
-	self.Settings:InitDefault()
-	DeviceProfile = CreateFromMixins(env.Elements.DeviceProfile, DeviceProfile);
+	self.Settings:Hide()
 
 	env:RegisterCallback('Graphics.FocusDevice', self.OnFocusDevice, self)
 
@@ -235,21 +190,6 @@ end
 
 function Graphics:OnShow()
 	self:OnFocusDevice(nil)
-
-	local dataProvider = self.Settings:GetDataProvider()
-	dataProvider:Flush()
-	dataProvider:Insert(env.Elements.Title:New(GRAPHICS_LABEL))
-
-	local numAddedDevices = 0;
-	for name, device in db.Gamepad:EnumerateDevices() do
-		if device.Layout then
-			numAddedDevices = numAddedDevices + 1;
-			dataProvider:Insert(DeviceProfile:New({
-				device = device;
-				varID  = ('Gamepad/Template/Gamepads/%s'):format(name);
-			}));
-		end
-	end
 end
 
 function Graphics:SetCurrentAnimation(animToPlay, animToStop)
@@ -286,11 +226,7 @@ function Graphics:OnFocusDevice(device)
 end
 
 function Graphics:OnActiveDeviceChanged()
-	local hasActiveDevice = not not db.Gamepad.Active;
-	self.Continue:SetEnabled(hasActiveDevice)
-	if hasActiveDevice then
-		ConsolePort:SetCursorNodeIfActive(self.Continue)
-	end
+	self.Continue:OnActiveDeviceChanged()
 end
 
 ---------------------------------------------------------------

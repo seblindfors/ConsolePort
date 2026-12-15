@@ -3,6 +3,7 @@ local C_GamePad, GamepadMixin, GamepadAPI = C_GamePad, {}, CPAPI.CreateEventHand
 	'UPDATE_BINDINGS';
 	'GAME_PAD_CONFIGS_CHANGED';
 	'PLAYER_ENTERING_WORLD';
+	CPAPI.IsModernVersion and 'GAME_PAD_DISCONNECTED';
 	(CPAPI.IsModernVersion or CPAPI.IsClassicVersion) and 'GAME_PAD_POWER_CHANGED';
 }, {
 	Template = {          -- Gamepad templates:
@@ -87,6 +88,140 @@ function GamepadAPI:EnumerateDevices()
 	return db.table.spairs(GamepadAPI.Template.Gamepads)
 end
 
+-- Forever Guide capture. Columns are plain, Shift, Ctrl and Ctrl+Shift.
+-- Empty strings are saved unassignments and participate in readback.
+local universalMods={'','SHIFT-','CTRL-','CTRL-SHIFT-'}
+local universalRows={
+	PAD1={"JUMP", "", "", ""},
+	PAD2={"", "", "", ""},
+	PAD3={"", "", "", ""},
+	PAD4={"INTERACTTARGET", "", "", ""},
+	PAD5={"CAMERAORSELECTORMOVE", "", "", ""},
+	PAD6={"", "", "", ""},
+	PADBACK={"", "", "", ""},
+	PADDDOWN={"", "", "", ""},
+	PADDLEFT={"", "", "", ""},
+	PADDRIGHT={"", "", "", ""},
+	PADDUP={"", "", "", ""},
+	PADFORWARD={"CLICK ConsolePortMenuTrigger:LeftButton", "", "", ""},
+	PADLSHOULDER={"TARGETNEARESTFRIEND", "CLICK ConsolePortEasyMotionButton:LeftButton", "CLICK ConsolePortQuickMenu:LeftButton", ""},
+	PADLSTICK={"TOGGLEAUTORUN", "FOLLOWTARGET", "TOGGLERUN", ""},
+	PADLSTICKDOWN={"", "", "", ""},
+	PADLSTICKLEFT={"", "", "", ""},
+	PADLSTICKRIGHT={"", "", "", ""},
+	PADLSTICKUP={"", "", "", ""},
+	PADLTRIGGER={"", "", "", ""},
+	PADPADDLE1={"TOGGLEGAMEMENU", "", "", "TOGGLEWORLDSTATESCORES"},
+	PADPADDLE2={"", "", "", ""},
+	PADPADDLE3={"", "", "", ""},
+	PADPADDLE4={"", "", "", ""},
+	PADRSHOULDER={"TARGETNEARESTENEMY", "TOGGLEGROUPFINDER", "CLICK ConsolePortClearTarget:LeftButton", ""},
+	PADRSTICK={"CENTERCAMERA", "TOGGLESHEATH", "SITORSTAND", ""},
+	PADRSTICKDOWN={"", "", "", ""},
+	PADRSTICKLEFT={"", "", "", ""},
+	PADRSTICKRIGHT={"", "", "", ""},
+	PADRSTICKUP={"", "", "", ""},
+	PADRTRIGGER={"", "", "", ""},
+	PADSOCIAL={"TOGGLEQUESTLOG", "", "", "OPENCHAT"},
+	PADSYSTEM={"CLICK ConsolePortUtilityToggle:Smart", "TOGGLEWORLDMAP", "", "TOGGLECOLLECTIONS"},
+}
+function GamepadAPI:ApplyUniversalGuideDefaults(empty)
+	local setID=GetCurrentBindingSet()
+	if InCombatLockdown() or (setID~=Enum.BindingSet.Account and setID~=Enum.BindingSet.Character) then
+		return false,'Bindings are unavailable right now.'
+	end
+	local targets={}
+	if empty then
+		for button in pairs(self.Index.Button.Binding) do
+			for _,prefix in ipairs({'','ALT-','CTRL-','SHIFT-','ALT-CTRL-','ALT-SHIFT-','CTRL-SHIFT-','ALT-CTRL-SHIFT-'}) do
+				targets[prefix..button]=''
+			end
+		end
+	end
+	for button,row in pairs(universalRows) do
+		for i,prefix in ipairs(universalMods) do targets[prefix..button]=row[i] end
+	end
+	local routing={
+		{'GamePadEmulateAlt','none'}, {'GamePadEmulateShift','PADLTRIGGER'},
+		{'GamePadEmulateCtrl','PADRTRIGGER'},
+	}
+	for _,row in ipairs(routing) do row[3]=GetCVar(row[1]) end
+	local changes={}
+	local function current(key,context)
+		local value=GetBindingAction(key,false,context)
+		return value and value~='NONE' and value or ''
+	end
+	local function plan(key,action,context)
+		local previous=current(key,context)
+		if previous~=action then changes[#changes+1]={key=key,context=context,previous=previous,action=action} end
+	end
+	local core=CPAPI.GamepadBindingContext
+	for key,action in pairs(targets) do
+		local context=core and action~='' and C_KeyBindings.GetBindingContextForAction(action) or nil
+		if context and context~=0 and context~=core then return false,key..' uses an unsupported binding context.' end
+		local usesCore=core and context==core
+		plan(key,usesCore and '' or action,nil)
+		if core then plan(key,usesCore and action or '',core) end
+	end
+	local applied=0
+	local function write(change,value)
+		SetBinding(change.key,value~='' and value or nil,change.context)
+		assert(current(change.key,change.context)==value,change.key)
+	end
+	local ok,reason=pcall(function()
+		for _,row in ipairs(routing) do
+			if GetCVar(row[1])~=row[2] then
+				SetCVar(row[1],row[2])
+				assert(GetCVar(row[1])==row[2],row[1])
+			end
+		end
+		for i,change in ipairs(changes) do applied=i;write(change,change.action) end
+		for key,action in pairs(targets) do
+			local observed=CPAPI.GetBindingAction(key,false)
+			assert((observed=='NONE' and '' or observed or '')==action,key)
+		end
+		if applied>0 then assert(CPAPI.SaveBindings(setID),'Failed to save the binding set.') end
+	end)
+	if not ok then
+		local failed=false
+		for i=applied,1,-1 do
+			local change=changes[i]
+			if not pcall(write,change,change.previous) then failed=true end
+		end
+		for _,row in ipairs(routing) do
+			if row[3] and GetCVar(row[1])~=row[3] then
+				if not pcall(SetCVar,row[1],row[3]) or GetCVar(row[1])~=row[3] then failed=true end
+			end
+		end
+		if CPAPI.JournalCheckpoint then CPAPI.JournalCheckpoint('guide',failed and 'incomplete' or 'rejected','restore previous bindings',not failed,applied) end
+		if failed then reason=tostring(reason)..' (rollback incomplete)' end
+		return false,reason
+	end
+	if CPAPI.JournalCheckpoint then CPAPI.JournalCheckpoint('guide','observed','all target bindings read back',true,applied) end
+	return true
+end
+
+function GamepadAPI:ApplyFreshGuideDefaults()
+	if not ConsolePortVRPendingControllerSetup or not self.Active then return end
+	local setID=GetCurrentBindingSet()
+	if setID~=Enum.BindingSet.Account and setID~=Enum.BindingSet.Character then return end
+	if InCombatLockdown() then
+		db:RunSafeKey('ConsolePortFreshGuideBindings',function() self:ApplyFreshGuideDefaults() end)
+		return
+	end
+	local fresh=ConsolePortVRPendingControllerSetup=='universal54'
+	ConsolePortVRPendingControllerSetup=nil
+	if not fresh then
+		-- An existing installation can still carry the previous first-device marker.
+		if self:GetMetadata(self.Active.Name).TriggerPreset and not next(self:GetBindings()) then
+			self.Active:ApplyPresetBindings(setID)
+		end
+		return
+	end
+	local ok,reason=self:ApplyUniversalGuideDefaults(false)
+	if not ok then ConsolePortVRPendingControllerSetup='universal54';CPAPI.Log('Universal Guide defaults: %s',tostring(reason)) end
+end
+
 function GamepadAPI:SetActiveDevice(name)
 	local activeDevice = self:GetDevice(name)
 	assert(activeDevice, ('Device %s does not exist in registry.'):format(name or '<nil>'))
@@ -102,6 +237,7 @@ function GamepadAPI:SetActiveDevice(name)
 	db(('Gamepad/Template/Gamepads/%s/Active'):format(name), true)
 	db('Gamepad/Active', activeDevice)
 	db:TriggerEvent('OnIconsChanged', db('useAtlasIcons'))
+	self:ApplyFreshGuideDefaults()
 end
 
 function GamepadAPI:SetActiveIconsFromDevice(device)
@@ -150,12 +286,6 @@ end
 -- Events
 ---------------------------------------------------------------
 function GamepadAPI:OnDataLoaded()
-	-- TODO: remove if/when atlas icons get added to Classic Era.
-	-- Added as a workaround for players importing settings from Retail.
-	if (CPAPI.IsClassicEraVersion or CPAPI.IsAnniVersion) and db('useAtlasIcons') then
-		db('Settings/useAtlasIcons', false)
-	end
-
 	self:ReindexMappedState()
 	self:ReindexIconAtlas()
 	-- Load preset devices
@@ -167,7 +297,8 @@ function GamepadAPI:OnDataLoaded()
 		-- (2) overwrite existing if version has been bumped
 		local loaded = self.Template.Gamepads[id];
 		if  ( not loaded or preset.Version and
-			( loaded.Version < preset.Version )) then
+			( (tonumber(loaded.Version) or 0) < preset.Version )) then
+			if loaded and loaded.Active then preset.Active = true end
 			self.Template.Gamepads[id] = preset;
 		end
 	end
@@ -196,8 +327,29 @@ function GamepadAPI:OnDataLoaded()
 	return CPAPI.BurnAfterReading;
 end
 
+function GamepadAPI:GAME_PAD_DISCONNECTED()
+	CPAPI.InvalidateGameplay()
+	CPAPI.ControllerDisconnectSerial = (CPAPI.ControllerDisconnectSerial or 0) + 1
+	local message = 'Controller disconnected - if autorunning, tap Forward or Backward to stop'
+	if CPAPI.AllowFeedback('disconnect',10,'sound',1) then
+		PlaySound(SOUNDKIT.RAID_WARNING, 'Master')
+	end
+	if CPAPI.AllowFeedback('disconnect',10,'visual',1) then
+		if RaidWarningFrame and RaidWarningFrame.AddMessage then
+			RaidWarningFrame:AddMessage(message, ChatTypeInfo.RAID_WARNING)
+		elseif RaidWarningFrame and RaidNotice_AddMessage then
+			RaidNotice_AddMessage(RaidWarningFrame, message, ChatTypeInfo.RAID_WARNING)
+		else
+			UIErrorsFrame:AddMessage(message, 1, 0.3, 0)
+		end
+	end
+	db:TriggerEvent('OnControllerDisconnected')
+end
+
 function GamepadAPI:PLAYER_ENTERING_WORLD()
+	CPAPI.InvalidateGameplay()
 	self.IsDispatchReady = true;
+	self:ApplyFreshGuideDefaults()
 	self:QueueOnNewBindings()
 end
 
@@ -249,9 +401,44 @@ function GamepadAPI:GetPlainButtonForBinding(binding)
 	end
 end
 
--- The binding leads; the emulation cvar follows a plain button bound
--- to it, or clears when only chords are bound.
+-- A native click setting accepts one physical button per side. Keep the
+-- ordinary bindings as the baseline and select the assigned chord by layer.
+function GamepadAPI:IndexHUDMouseBindings()
+	local keys, rows, plain = {}, {}, {}
+	local function add(prefix, button, side)
+		keys[prefix..button] = side
+		local row = rows[prefix] or {}
+		rows[prefix] = row
+		row[side] = row[side] or button
+	end
+	for _, side in ipairs({'LeftClick','RightClick'}) do
+		local action = self.Mouse.Binding[side]
+		local context = C_KeyBindings.GetBindingContextForAction(action)
+		for _, key in ipairs({GetBindingKey(action, false, context)}) do
+			local prefix, button = key:match('^(.-)(PAD[A-Z0-9]+)$')
+			if button then
+				add(prefix, button, side)
+				if prefix=='' then plain[#plain+1]={button,side} end
+			end
+		end
+	end
+	if #plain>0 then
+		for _, prefix in ipairs({'SHIFT-','CTRL-','CTRL-SHIFT-','ALT-','ALT-SHIFT-','ALT-CTRL-','ALT-CTRL-SHIFT-'}) do
+			for _,entry in ipairs(plain) do
+				local button,side = entry[1],entry[2]
+				if not keys[prefix..button] then
+					local action = CPAPI.GetBindingAction(prefix..button, false)
+					if not action or action == '' or action == self.Mouse.Binding[side] then add(prefix, button, side) end
+				end
+			end
+		end
+	end
+	self.Mouse.HUDKeys, self.Mouse.HUDRows = next(keys) and keys or nil, rows
+end
+
 function GamepadAPI:MirrorMouseEmulation()
+	if CPAPI.IsRetailVersion then return self:IndexMouseClickBindings() end
+	if CPAPI.IsCamelotVersion then self:IndexHUDMouseBindings() end
 	for key, cvar in pairs(self.Mouse.Cvars) do
 		local plain = self:GetPlainButtonForBinding(self.Mouse.Binding[key]) or 'none';
 		if ( db:GetCVar(cvar) ~= plain ) then
@@ -259,6 +446,180 @@ function GamepadAPI:MirrorMouseEmulation()
 			db:SetCVar(cvar, plain)
 			self.mirroringMouse = nil;
 		end
+	end
+end
+
+if CPAPI.IsRetailVersion then
+	local base, layers = {}, {};
+	local sides = {'LeftClick', 'RightClick'};
+	local nativeButtons={}
+    local function Apply(prefix)
+		if not base.LeftClick or (db.Mouse and db.Mouse.nativeQueuePointer) then return end
+		local row = layers[prefix]
+		local cursor = db.Cursor
+		if cursor and cursor.hudMouseKeys then row = GamepadAPI.Mouse.HUDRows[prefix] end
+		if cursor and cursor.UpdateModifiedPointerTarget then
+			local hasPlain = base.LeftClick ~= 'none' or base.RightClick ~= 'none'
+			cursor:UpdateModifiedPointerTarget((row or (prefix == '' and hasPlain)) and prefix or nil)
+		end
+		local tracker=cursor and cursor.trackerNativeKeys
+        local left = row and row.LeftClick or base.LeftClick
+		local right = row and row.RightClick or base.RightClick
+		if (cursor and cursor.hudMouseKeys) or (tracker and prefix ~= '' and next(GamepadAPI.Mouse.Chords or {})) then
+			left = row and row.LeftClick or 'none'
+			right = row and row.RightClick or 'none'
+		end
+		if left == right and row then
+			if row.LeftClick then right = 'none' else left = 'none' end
+		end
+		-- Each native CVar takes one physical button. While that button is
+        -- held, keep its side until release even if the modifier is released first.
+        local holdLeft, holdRight
+        GamepadAPI.trackerMouseReleasePending=nil
+        if tracker and not InCombatLockdown() and (nativeButtons.LeftClick or nativeButtons.RightClick) then
+            local function held(side, nextButton)
+                local old=nativeButtons[side]
+                if old and old~=nextButton and old~='none' then
+                    local i=C_GamePad.ButtonBindingToIndex(old)
+                    local state=i and i>=0 and GamepadAPI:GetState()
+                    return state and state.buttons[i+1] and old
+                end
+            end
+            holdLeft=held('LeftClick',left)
+            holdRight=held('RightClick',right)
+            if holdLeft or holdRight then
+                GamepadAPI.trackerMouseReleasePending=true
+                left=holdLeft or (left==holdRight and 'none' or left)
+                right=holdRight or (right==holdLeft and 'none' or right)
+            end
+        end
+        for index, side in ipairs(sides) do
+			local key = GamepadAPI.Mouse.Cvars[side]
+			local value = index == 1 and left or right
+			-- A temporary routing change is not a user edit to a binding.
+			local click = index == 1 and 'LeftButton' or 'RightButton'
+			if tracker and cursor.trackerPointerRoute == 'tracker' then
+				value = 'none'
+			elseif not tracker and cursor and cursor.pointerRoute and cursor.pointerRoute ~= 'hardware' and (row and row[side] or prefix == '') then
+				value = 'none'
+			elseif not tracker and cursor and cursor.GetHeldPointerButton and value == cursor:GetHeldPointerButton(click) then
+				value = 'none'
+				cursor.restoreHeldPointer = true
+			end
+			if GetCVar(key) ~= value then
+                GamepadAPI.mirroringMouse=true
+                SetCVar(key, value)
+                GamepadAPI.mirroringMouse=nil
+            end
+            nativeButtons[side]=tracker and value or nil
+		end
+		if db.Mouse then db.Mouse:SetClickChordLayer(row) end
+	end
+
+	function GamepadAPI:IsMousePointerActive()
+		return IsGamePadCursorControlEnabled() or (IsUsingMouse() and not IsMouselooking())
+	end
+
+	function GamepadAPI:IsPointerClickChord(button)
+		local keys = (db.Cursor and db.Cursor.hudMouseKeys) or self.Mouse.PointerKeys or self.Mouse.Chords
+		return keys and keys[CPAPI.CreateKeyChord(button)]
+			and self:IsMousePointerActive()
+	end
+
+	function GamepadAPI:IsNativeMouseClickKey(button, prefix)
+		if db.Cursor and db.Cursor.hudMouseKeys then return db.Cursor.hudMouseKeys[prefix..button] ~= nil end
+		local row = layers[prefix]
+		return button == (row and row.LeftClick or base.LeftClick)
+			or button == (row and row.RightClick or base.RightClick)
+	end
+
+	function GamepadAPI:UpdateMouseClickLayer(physical)
+		local grid = db.Cursor and db.Cursor:IsShown()
+        if db.Cursor and db.Cursor.RefreshTrackerPointer and db.Cursor:RefreshTrackerPointer() then
+            physical=CPAPI.CreateKeyChord('PAD1'):match('^(.-)PAD1$')
+        end
+		if not physical and (grid or self:IsMousePointerActive()) and IsUsingGamepad() and not db.Layers:UsesTapGestures() and not db('layersOrdered') then
+			physical = CPAPI.CreateKeyChord('PAD1'):match('^(.-)PAD1$')
+		end
+		local active = physical or (db.Layers and db.Layers:GetActiveLayer()) or ''
+		Apply((not grid or self:IsMousePointerActive() or db.Cursor.mousePointerPriority) and active or '')
+	end
+
+	function GamepadAPI:MODIFIER_STATE_CHANGED()
+        -- Pointer focus can still be attributed to the desktop mouse on the
+        -- first trigger edge. Configure the native button before the click.
+        if db.Cursor and db.Cursor.RefreshTrackerPointer and db.Cursor:RefreshTrackerPointer() then
+            return Apply(CPAPI.CreateKeyChord('PAD1'):match('^(.-)PAD1$'))
+        end
+		if not IsUsingGamepad() or db.Layers:UsesTapGestures() or db('layersOrdered') then return end
+		-- A physical modifier event can precede the secure layer driver's update.
+		-- Query the whole chord so releasing either trigger selects the right side.
+		local chord = CPAPI.CreateKeyChord('PAD1')
+		self:UpdateMouseClickLayer(chord:match('^(.-)PAD1$'))
+	end
+
+	function GamepadAPI:IndexMouseClickBindings()
+		self:IndexHUDMouseBindings()
+		local chords, pointerKeys = {}, {};
+		wipe(layers)
+		for _, side in ipairs(sides) do
+			base[side] = 'none'
+			-- Inspect the saved Retail keys before applying any gamepad-only
+			-- filtering, so the modifier prefix survives intact.
+			local binding=self.Mouse.Binding[side]
+            local context=C_KeyBindings.GetBindingContextForAction(binding)
+            for _, key in ipairs({GetBindingKey(binding,false,context)}) do
+				local prefix, button = key:match('^([A-Z%-]*%-)(PAD[A-Z0-9]+)$')
+				if prefix or IsPlainButton(key) then pointerKeys[key] = side end
+				if prefix then
+					local row = layers[prefix] or {}
+					layers[prefix] = row
+					row[side] = row[side] or button
+					chords[key] = side
+				elseif IsPlainButton(key) and base[side] == 'none' then
+					base[side] = key
+				end
+			end
+		end
+		local previousKeys = self.Mouse.PointerKeys or {}
+		self.Mouse.PointerKeys = pointerKeys
+		self.Mouse.Chords = chords
+		local needsModifiers = next(pointerKeys) ~= nil
+		if needsModifiers and not self.mouseModifierEvents then
+			self:RegisterEvent('MODIFIER_STATE_CHANGED')
+		elseif not needsModifiers and self.mouseModifierEvents then
+			self:UnregisterEvent('MODIFIER_STATE_CHANGED')
+		end
+		self.mouseModifierEvents = needsModifiers
+		self:UpdateMouseClickLayer()
+		for key, side in pairs(previousKeys) do
+			if pointerKeys[key] ~= side then return db:TriggerEvent('OnMouseClickChordsChanged') end
+		end
+		for key, side in pairs(pointerKeys) do
+			if previousKeys[key] ~= side then return db:TriggerEvent('OnMouseClickChordsChanged') end
+		end
+	end
+
+	db:RegisterCallbacks(function(self)
+		if self.Mouse.PointerKeys and next(self.Mouse.PointerKeys) then self:UpdateMouseClickLayer() end
+	end, GamepadAPI,
+		'OnLayerChanged', 'OnCursorShow', 'OnCursorHide')
+	db:RegisterCallback('OnControllerDisconnected', function() Apply('') end)
+	function GamepadAPI:PLAYER_LOGOUT() Apply('') end
+	GamepadAPI:RegisterEvent('PLAYER_LOGOUT')
+end
+
+-- Forever uses Blizzard's click CVars, not the Retail layer driver. Yield a
+-- chord only while the matching physical click has a real native owner.
+if CPAPI.IsCamelotVersion then
+	function GamepadAPI:IsPointerClickChord(button)
+		local keys=self.Mouse.HUDKeys
+		local chord=CPAPI.CreateKeyChord(button)
+		local side=keys and keys[chord]
+		if not side or not (IsGamePadCursorControlEnabled() or (IsUsingMouse() and not IsMouselooking())) then return end
+		-- Named social alerts own the direct click while their native slot is cleared.
+		local alert=db.Mouse and db.Mouse.alertKeys
+		return (alert and alert[chord]==side) or GetCVar(self.Mouse.Cvars[side])==button
 	end
 end
 
@@ -290,6 +651,9 @@ for _, modifier in ipairs(GamepadAPI.Modsims) do
 		self:ReindexModifiers()
 		self:ClearBlockedBindings()
 		db:TriggerEvent('OnModifierChanged', modifier, value)
+		if CPAPI.IsCamelotVersion and self.IsDispatchReady then
+			self:QueueOnNewBindings()
+		end
 	end, GamepadAPI)
 end
 
@@ -304,6 +668,7 @@ for _, setting in ipairs({'layersTapLatch', 'layersDoubleBar', 'layersOrdered'})
 end
 
 db:RegisterSafeCallback('GamePadStickAxisButtons', function(self, value)
+	if CPAPI.IsCamelotVersion then return end; -- Native contexts can still use these chords.
 	if not value then return end;
 	if not self.IsDispatchReady then return end;
 	local setID = GetCurrentBindingSet();
@@ -355,6 +720,7 @@ do local emulations = tInvert(CreateFromMixins(GamepadAPI.Index.Modifier.Cvars, 
 	-- unintended consequences, and only serve to confuse users.
 	for emulation in pairs(emulations) do
 		db:RegisterSafeCallback(emulation, function(this, value)
+			if not IsPlainButton(value) then return end
 			for other in pairs(emulations) do
 				if other ~= this and db:GetCVar(other) == value then
 					db:SetCVar(other, 'none')
@@ -368,7 +734,8 @@ end
 -- Data: state
 ---------------------------------------------------------------
 function GamepadAPI:GetState()
-	return C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID())
+	local primary = CPAPI.GetCompanionControllerIDs and CPAPI.GetCompanionControllerIDs()
+    return C_GamePad.GetDeviceMappedState(primary or C_GamePad.GetActiveDeviceID())
 end
 
 function GamepadAPI:GetPowerLevel()
@@ -427,11 +794,11 @@ function GamepadAPI:ReindexModifiers()
 	map.LayeredDriver = self:ReindexLayers(map)
 
 	for mod, btn in pairs(map.Key) do
-		for active, inputs in pairs(map.Active) do
+		for active in pairs(map.Active) do
 			-- If the active button combination contains both
 			-- the modifier and the button, then it is impossible
 			-- to use, so we block it.
-			if tostring(inputs):match(btn) then
+			if active:find(mod..'-', 1, true) then
 				map.Blocked[active..btn] = mod;
 			end
 		end
@@ -441,6 +808,7 @@ end
 -- Wipe the incompatible bindings for a modifier when it's set.
 -- E.g. if you set ALT to PAD1, ALT-PAD1 will be removed.
 function GamepadAPI:ClearBlockedBindings()
+	if CPAPI.IsCamelotVersion then return end; -- Layers excludes blocked chords without editing native bindings.
 	if not self.IsDispatchReady then return end;
 	local setID = GetCurrentBindingSet();
 	if ( setID ~= Enum.BindingSet.Account and setID ~= Enum.BindingSet.Character ) then
@@ -449,8 +817,9 @@ function GamepadAPI:ClearBlockedBindings()
 	local cleared = {};
 	for combination in pairs(self.Index.Modifier.Blocked) do
 		if ( CPAPI.GetBindingAction(combination) ~= NM ) then
-			cleared[#cleared + 1] = combination;
-			CPAPI.SetBinding(combination, nil)
+			if CPAPI.SetBinding(combination, nil) then
+				cleared[#cleared + 1] = combination;
+			end
 		end
 	end
 	if ( #cleared > 0 ) then
@@ -567,36 +936,45 @@ end
 ---------------------------------------------------------------
 -- Data: bindings
 ---------------------------------------------------------------
+-- Read the live CVar so a deferred settings callback cannot give a stale chord.
+local function GetHeldModifierButton(self, buttons, modifier)
+	local key = GetCVar('GamePadEmulate'..modifier)
+	if not key or key == 'none' then return end
+	local index = self.Index.Button.Binding[key]
+	if index then
+		if buttons[index + 1] then return key end
+	elseif not self.IsMapped then
+		for i, down in ipairs(buttons) do
+			if down and C_GamePad.ButtonIndexToBinding(i - 1) == key then return key end
+		end
+	end
+end
+
 function GamepadAPI:GetModifiersHeld()
-	-- NOTE: uses input state instead of Blizzard API,
-	-- to get reliable results in things like click wrappers,
-	-- which otherwise sandbox the modifier while executing.
-	local cmp = {};
-	for i, mod in ipairs(self.Modsims) do
-		local buttonID = GetCVar('GamePadEmulate'..mod)
-		if (buttonID and buttonID ~= 'none') then
-			cmp[buttonID] = mod;
+	local result, state = {}, self:GetState()
+	if state and state.buttons then
+		for _, mod in ipairs(self.Modsims) do
+			result[mod] = GetHeldModifierButton(self, state.buttons, mod)
 		end
 	end
-
-	local result = {};
-	local state = self:GetState()
-	if not state or not state.buttons then return result end
-
-	for id, down in ipairs(state.buttons) do
-		if down then
-			local binding = C_GamePad.ButtonIndexToBinding(id-1)
-			local mod = cmp[binding];
-			if mod then
-				result[mod] = binding;
-			end
-		end
-	end
-	return result;
+	return result
 end
 
 function GamepadAPI:GetModifierHeld(modifier)
-	return modifier and self:GetModifiersHeld()[modifier] ~= nil;
+	if not modifier then return end
+	if modifier ~= 'SHIFT' and modifier ~= 'CTRL' and modifier ~= 'ALT' then return false end
+	local state = self:GetState()
+	return not not (state and state.buttons and GetHeldModifierButton(self, state.buttons, modifier))
+end
+
+function GamepadAPI:HasModifierHeld()
+	local state = self:GetState()
+	if state and state.buttons then
+		for _, mod in ipairs(self.Modsims) do
+			if GetHeldModifierButton(self, state.buttons, mod) then return true end
+		end
+	end
+	return false
 end
 
 function GamepadAPI:GetBindings(getInactive)
@@ -618,13 +996,15 @@ function GamepadAPI:GetBindings(getInactive)
 end
 
 function GamepadAPI:GetBindingsTemplate()
-	local bindings = self:GetBindings(true)
-	for btn, set in pairs(bindings) do
-		for mod, _ in pairs(set) do
-			bindings[btn][mod] = NM;
+	local bindings = {}
+	for button in pairs(self.Index.Button.Binding) do
+		local set = {}
+		for modifier in pairs(self.Index.Modifier.Active) do
+			set[modifier] = NM
 		end
+		bindings[button] = set
 	end
-	return bindings;
+	return bindings
 end
 
 function GamepadAPI:GetBindingKey(binding, asTable)
@@ -632,6 +1012,24 @@ function GamepadAPI:GetBindingKey(binding, asTable)
 	local keys = tFilter({GetBindingKey(binding, true, context)}, IsBindingForGamePad, true)
 	if asTable then return keys end;
 	return unpack(keys)
+end
+
+SLASH_CONSOLEPORTBINDCHECK1 = '/cpbindcheck'
+SlashCmdList.CONSOLEPORTBINDCHECK = function(input)
+	local chord = strtrim(input or ''):upper()
+	local button = chord:match('(PAD[A-Z0-9]+)$')
+	if not button then
+		print('Usage: /cpbindcheck PAD2 or /cpbindcheck SHIFT-PAD2')
+		return
+	end
+	local function label(value)
+		return value and value ~= '' and value or '(none)'
+	end
+	print(('ConsolePort VR %s | base: %s | active: %s | modifier on %s: %s'):format(
+		chord, label(CPAPI.GetBindingAction(chord, false)), label(CPAPI.GetBindingAction(chord, true)),
+		button, label(GamepadAPI:GetActiveModifier(button))))
+	print(('Mouse emulation | left: %s | right: %s'):format(
+		label(GetCVar(GamepadAPI.Mouse.Cvars.LeftClick)), label(GetCVar(GamepadAPI.Mouse.Cvars.RightClick))))
 end
 
 function GamepadAPI:EnumerateBindingKeys(binding)
@@ -826,6 +1224,14 @@ function GamepadMixin:GetPresetBindings()
 		)
 
 	local bindings = GamepadAPI:FlattenBindings(preset) -- (2)
+	local triggerPreset = GamepadAPI:GetMetadata(self.Name).TriggerPreset
+	if triggerPreset and GamepadAPI.Index.Modifier.Key.SHIFT=='PADLTRIGGER' and GamepadAPI.Index.Modifier.Key.CTRL=='PADRTRIGGER' then
+		for chord in pairs(bindings) do
+			local action=triggerPreset[chord]
+			if action and CPAPI.IsCamelotVersion and not action:match('^CLICK ') and not _G['BINDING_NAME_'..action] then action=nil end
+			bindings[chord]=action or NM
+		end
+	end
 	if db.Actionbar.Gamepad then
 		for combination, binding in pairs(bindings) do
 			bindings[combination] = db.Actionbar:GetGamepadBinding(binding) or binding;
@@ -845,13 +1251,9 @@ function GamepadMixin:GetPresetBindings()
 end
 
 function GamepadMixin:ApplyPresetBindings(setID)
-	local clearOverlap, map = not db('bindingOverlapEnable'), db.table.map;
 	local result = {};
 	for combination, binding in pairs(self:GetPresetBindings()) do
-		if clearOverlap then
-			map(SetBinding, GamepadAPI:GetBindingKey(binding))
-		end
-		if SetBinding(combination, binding) then
+		if CPAPI.SetBinding(combination, binding ~= NM and binding or nil, false) then
 			result[combination] = binding;
 		end
 	end

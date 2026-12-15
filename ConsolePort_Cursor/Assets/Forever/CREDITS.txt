@@ -1,0 +1,21 @@
+ConsolePort VR 1.2.0 - Forever instance data · 13 December 2026
+
+Blizzard Entertainment owns the original client art and game data. Native tiles are referenced by file ID.
+The floor index uses OpenMap data © 2026 OpenMap contributors under the MIT license in OpenMap-MIT.txt.
+https://github.com/openmap-world/openmap/tree/c57b2f83c0ed986cc2c2aefb5cff3a64d1e4faee
+
+Forever Dungeon Routes © 2026 Checkov23, GPL version 3 or later, without warranty. See GPL-3.txt.
+https://github.com/Checkov23/ForeverDungeonRoutes/tree/10e1ba4c2b507617440a3b0a7f52ecd519f7766a
+ForeverFloors.lua is a modified data compilation under GPL-3.0-or-later. Includes adapted minimap
+geometry, floor references and room associations, with north-up terrain and fitted Upper Spire sections, filtered for available instances and reindexed for the
+Forever 71346 client. The five accompanying BLP raid drawings are unchanged and covered by the same
+license per ForeverDungeonRoutes/maps/CREDITS.txt. No third-party character, boss or route artwork.
+
+ForeverEncounters.lua is modified encounter data under GPL-3.0-or-later, without warranty.
+Sources include the above Forever Dungeon Routes release by Checkov23 (Encounters, DefaultRoutes,
+Floors, Pictures, MinimapArt, BossPictures), Blizzard DungeonEncounter 1.60.1.71346 and
+Dungeon Crawler Forever by perweum and contributors (manual boss placements, names and display IDs)
+https://github.com/perweum/dungeon-crawler-forever/tree/fcce82687bc58c27c310a7f79cc4ff5fc6418211
+Underlying classic-db data © CMaNGOS contributors (GPL-3.0) and creature display references
+from Blizzard and OneForAll © Smoergi. Sites are filtered, deduplicated and transformed
+to the existing floor artwork. Modified 13 December 2026. See GPL-3.txt.

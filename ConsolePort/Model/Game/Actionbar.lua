@@ -1,3 +1,5 @@
+local storageStart = CPAPI.IsCamelotVersion and C_GamepadUI and C_GamepadUI.GetFirstGamepadActionStorageSlotIndex
+	and C_GamepadUI.GetFirstGamepadActionStorageSlotIndex();
 local ActionBarAPI, _, db = {
 ---------------------------------------------------------------
 	Binding = {};
@@ -42,8 +44,8 @@ local ActionBarAPI, _, db = {
 	PageExt = { 13, 14, 15 };
 	-- Blizzard's gamepad UI owns a second slot range, 181-360. Bars of eight
 	-- start at 185 so the stance blocks at 265-304 are whole bars (11-15).
-	Gamepad = CPAPI.IsCamelotVersion and {
-		First     = 185;
+	Gamepad = type(storageStart) == 'number' and storageStart > 0 and {
+		First     = storageStart + 4;
 		Width     = 8;
 		Bars      = 22;
 		BarOffset = 15;
@@ -73,7 +75,7 @@ end
 
 function ActionBarAPI:IsGamepadSlot(id)
 	local gp = self.Gamepad;
-	return gp and id >= gp.First;
+	return gp and id >= gp.First and id < gp.First + gp.Width * gp.Bars;
 end
 
 function ActionBarAPI:IsGamepadStanceBar(barID)
@@ -147,7 +149,8 @@ function ActionBarAPI:GetGamepadBinding(binding)
 	local pair = self.KeyboardToGamepad[barID];
 	local gamepadBar = pair and pair[math.ceil(index / gp.Width)];
 	if gamepadBar then
-		return gp.Format:format(gamepadBar, ((index - 1) % gp.Width) + 1);
+		local name = gp.Format:format(gamepadBar, ((index - 1) % gp.Width) + 1);
+		return self.Binding[name] and name or nil;
 	end
 end
 
@@ -206,8 +209,10 @@ end)
 -- Assigning the attribute manually unifies default UI with addons.
 for i=CPAPI.ExtraActionButtonID, 1, -1 do
 	local button = ActionBarAPI.Widget[i]
-	if button then
+	if button or CPAPI.IsRetailVersion then
 		ActionBarAPI.Binding[ActionBarAPI.Action[i]] = i
+	end
+	if button then
 		button:SetAttributeNoHandler('action', i)
 	end
 end

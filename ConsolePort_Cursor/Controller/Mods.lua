@@ -9,57 +9,124 @@ local env, db, _ = CPAPI.GetEnv(...); _ = env.OnAddonLoaded;
 -- Since popups normally appear in response to an event or
 -- crucial action, the UI cursor will automatically move to
 -- a popup when it is shown. StaticPopup1 has first priority.
-do  local popups, visible, oldNode = {}, {};
-	for i, popup in ipairs(env.StaticPopupStack) do
-		popups[_G[popup]] = _G[env.StaticPopupStack[i-1]] or false;
-	end
-
-	local function PopupOnShow(self)
-		visible[self] = true;
-		if InCombatLockdown() or not db('UIenablePopups') then return end;
-
-		local prio = popups[self];
-		if prio and prio:IsVisible() then return end;
-
-		local current = env.Cursor:GetCurrentNode()
-		-- assert not caching a return-to node on a popup
-		if current and not popups[current:GetParent()] then
-			oldNode = current;
+local attributeWriters = {}
+local function SetPanelAttribute(frame, key, value)
+	if not frame or frame:IsForbidden() then return end
+	local write = attributeWriters[key]
+	if not write then
+		write = function(target, desired)
+			if not target:IsForbidden() and CPAPI.Scrub(target:GetAttribute(key)) ~= desired then
+				target:SetAttribute(key, desired)
+			end
 		end
-		local button = self.button1;
-		if self.GetButton1 then
-			button = self:GetButton1();
-		end
-		env.Cursor:SetCurrentNodeIfActive(button)
+		attributeWriters[key] = write
 	end
-
-	local function PopupOnHide(self)
-		visible[self] = nil;
-		if InCombatLockdown() or not db('UIenablePopups') then return end;
-		if not next(visible) and oldNode then
-			env.Cursor:SetCurrentNodeIfActive(oldNode)
-			oldNode = nil;
-		end
-	end
-
-	for popup in pairs(popups) do
-		popup:HookScript('OnShow', PopupOnShow)
-		popup:HookScript('OnHide', PopupOnHide)
-	end
+	db:RunSafeKey(frame, write, frame, value)
 end
 
+do
+	local order, known = {}, {}
+	local oldNode, focusedPopup, forbiddenPopup
+	local focusRevision = 0
+
+	local function PopupOwner(node)
+		while node and not node:IsForbidden() do
+			if known[node] then return node end
+			node = node:GetParent()
+		end
+	end
+
+	-- Button release and the frame-stack refresh can finish after a dialog changes.
+	-- Resolve its target on the next frame and discard work for superseded popups.
+	local function AfterForbiddenTransition(popup, restore)
+		focusRevision = focusRevision + 1
+		local revision = focusRevision
+		RunNextFrame(function()
+			local cursor = env.Cursor
+			if revision ~= focusRevision or InCombatLockdown() or not db('UIenablePopups')
+				or not cursor or not cursor:IsShown() or not IsGamePadFreelookEnabled() then return end
+			local current = cursor:GetCurrentNode()
+			if popup then
+				if focusedPopup ~= popup or popup:IsForbidden() or not CPAPI.Scrub(popup:IsVisible())
+					or popup.which ~= 'ADDON_ACTION_FORBIDDEN' then return end
+				local ignore = popup.GetButton2 and popup:GetButton2() or popup.button2
+				if ignore and not ignore:IsForbidden() and CPAPI.Scrub(ignore:IsVisible()) and CPAPI.Scrub(ignore:IsEnabled()) then
+					cursor:SetCurrentNodeIfActive(ignore)
+				end
+			elseif not focusedPopup then
+				-- Keep focus if the user or another panel already took it.
+				if current and not current:IsForbidden() and not PopupOwner(current)
+					and CPAPI.Scrub(current:IsVisible()) and current ~= restore then return end
+				if restore and not restore:IsForbidden() and CPAPI.Scrub(restore:IsVisible())
+					and cursor:SetCurrentNodeIfActive(restore) then return end
+				cursor:Refresh()
+			end
+		end)
+	end
+
+	local function UpdatePopup()
+		local first
+		for _, popup in ipairs(order) do
+			if not popup:IsForbidden() and CPAPI.Scrub(popup:IsVisible()) then first = popup; break end
+		end
+		if not env.Cursor or InCombatLockdown() or not db('UIenablePopups') then
+			focusRevision = focusRevision + 1
+			oldNode, focusedPopup, forbiddenPopup = nil, nil, nil
+			return
+		end
+		if focusedPopup == first then return end
+		focusRevision = focusRevision + 1
+		local previous, wasForbidden = focusedPopup, forbiddenPopup
+		forbiddenPopup = first and first.which == 'ADDON_ACTION_FORBIDDEN' and first
+		focusedPopup = first
+		if first then
+			local current = env.Cursor:GetCurrentNode()
+			if not previous and current and not current:IsForbidden() and not PopupOwner(current) then oldNode = current end
+			if forbiddenPopup then return AfterForbiddenTransition(first) end
+			local button = first.GetButton1 and first:GetButton1() or first.button1
+			if button then env.Cursor:SetCurrentNodeIfActive(button) end
+		else
+			local restore = oldNode
+			oldNode = nil
+			if wasForbidden then return AfterForbiddenTransition(nil, restore) end
+			local current = env.Cursor:GetCurrentNode()
+			if restore and (not current or PopupOwner(current)) and not restore:IsForbidden() and CPAPI.Scrub(restore:IsVisible()) then
+				env.Cursor:SetCurrentNodeIfActive(restore)
+			end
+		end
+	end
+
+	db:RegisterCallback('OnCursorShow', function()
+		if forbiddenPopup then AfterForbiddenTransition(forbiddenPopup) end
+	end)
+
+	for _, name in ipairs(env.StaticPopupStack) do
+		local popup = _G[name]
+		if popup and not known[popup] then
+			order[#order+1], known[popup] = popup, true
+			popup:HookScript('OnShow', UpdatePopup)
+			popup:HookScript('OnHide', UpdatePopup)
+		end
+	end
+end
 
 -- Map canvas:
 -- Disable automatic cursor scrolling.
-if MapCanvasScrollControllerMixin then
-	hooksecurefunc(MapCanvasScrollControllerMixin, 'OnLoad', function(self)
-		self:SetAttribute(env.Attributes.IgnoreScroll, true)
-	end)
+local hookedScrollMixin
+local function SetupMapScroll()
+	-- Retail map canvases are recognized at the point of use.
+	if CPAPI.IsRetailVersion then return end
+	local mixin = MapCanvasScrollControllerMixin
+	if mixin and mixin.OnLoad and mixin ~= hookedScrollMixin then
+		hooksecurefunc(mixin, 'OnLoad', function(frame)
+			SetPanelAttribute(frame, env.Attributes.IgnoreScroll, true)
+		end)
+		hookedScrollMixin = mixin
+	end
+	if WorldMapFrame then SetPanelAttribute(WorldMapFrame.ScrollContainer, env.Attributes.IgnoreScroll, true) end
 end
-
-if (WorldMapFrame and WorldMapFrame.ScrollContainer) then
-	WorldMapFrame.ScrollContainer:SetAttribute(env.Attributes.IgnoreScroll, true)
-end
+SetupMapScroll()
+_('Blizzard_MapCanvas', SetupMapScroll)
 
 -- Group loot frames:
 -- Set priority to icon/tooltip to minimize accidental need/greed/pass.
@@ -68,20 +135,52 @@ do local NUM_GROUP_LOOT_FRAMES = NUM_GROUP_LOOT_FRAMES or 4;
 		local frame = _G['GroupLootFrame'..i];
 		local iconFrame = frame and frame.IconFrame;
 		if iconFrame then
-			iconFrame:SetAttribute(env.Attributes.Priority, 1)
+			SetPanelAttribute(iconFrame, env.Attributes.Priority, 1)
 		end
 	end
 end
 
+-- Focusing the bonus prompt must never invoke its native spending action.
+-- Prefer the nonspending choice. Both buttons keep their own click scripts.
+local function SetupBonusRoll()
+	local prompt = BonusRollFrame and BonusRollFrame.PromptFrame
+	if prompt then SetPanelAttribute(prompt.PassButton, env.Attributes.Priority, 1) end
+end
+SetupBonusRoll()
+_('Blizzard_UIPanels_Game', SetupBonusRoll)
+
 -- High priority frames:
-for _, frame in ipairs({
-	QuestFrameAcceptButton,
-	QuestFrameCompleteButton,
-	QuestFrameCompleteQuestButton,
-}) do
-	if frame then
-		frame:SetAttribute(env.Attributes.Priority, 1)
+local function SetupQuestButtons()
+	for _, name in ipairs({'QuestFrameAcceptButton', 'QuestFrameCompleteButton', 'QuestFrameCompleteQuestButton'}) do
+		SetPanelAttribute(_G[name], env.Attributes.Priority, 1)
 	end
+end
+SetupQuestButtons()
+_('Blizzard_UIPanels_Game', function()
+	SetupMapScroll()
+	SetupQuestButtons()
+end)
+
+if CPAPI.IsRetailVersion or (CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.socketItems) then
+	_('Blizzard_ItemSocketingUI',function()
+		local panel = ItemSocketingFrame
+		if not panel or not panel.SocketingContainer then return end
+		local bags = CreateFrame('Button',nil,panel,'UIPanelButtonTemplate')
+		bags:SetSize(115,22)
+		bags:SetPoint('BOTTOMLEFT',panel,'BOTTOMLEFT',12,1)
+		bags:SetText(INVENTORY_TOOLTIP)
+		bags:SetScript('OnClick',function() if not InCombatLockdown() then OpenAllBags() end end)
+		panel:HookScript('OnShow',function()
+			CPAPI.socketSession = (CPAPI.socketSession or 0) + 1
+		end)
+		panel:HookScript('OnHide',function()
+			local node = CPAPI.socketReturnNode
+			CPAPI.socketReturnNode = nil
+			if node and not InCombatLockdown() and not node:IsForbidden() and node:IsVisible() then
+				env.Cursor:SetCurrentNodeIfActive(node)
+			end
+		end)
+	end)
 end
 
 -- Classic Spellbook:
@@ -98,7 +197,7 @@ end
 -- and other standard frame elements.
 _('Blizzard_PVPMatch', function()
 	if (PVPMatchResults and PVPMatchResults.content and PVPMatchResults.content.scrollBox) then
-		PVPMatchResults.content.scrollBox:SetAttribute(env.Attributes.IgnoreNode, true)
+		SetPanelAttribute(PVPMatchResults.content.scrollBox, env.Attributes.IgnoreNode, true)
 	end
 end)
 
@@ -111,30 +210,26 @@ end)
 -- plate, where OnLeave is handled here (because the button has no OnLeave script), and
 -- OnEnter is handled in Scripts.lua with a replacement script.
 _('Blizzard_HelpPlate', function()
-	if HelpPlateCanvas then
-		db.Stack:SetFrame(HelpPlateCanvas, true)
-		HelpPlateCanvas:HookScript('OnShow', function(self)
-			for _, child in ipairs({self:GetChildren()}) do
-				child:SetAttribute(env.Attributes.PassThrough, true)
-			end
-		end)
+	if not HelpPlateCanvas then return end
+	db.Stack:SetFrame(HelpPlateCanvas, true)
+	local buttons = setmetatable({}, {__mode='k'})
+	env.HelpPlateButtons = buttons
+	local function PrepareTiles(canvas)
+		for _, tile in ipairs({canvas:GetChildren()}) do
+			SetPanelAttribute(tile, env.Attributes.PassThrough, true)
+			local button = tile.Button
+			if button then buttons[button] = true end
+		end
 	end
-	if HelpPlateButtonMixin then
-		hooksecurefunc(HelpPlateButtonMixin, 'OnLoad', function(self)
-			self:HookScript('OnLeave', function(self)
-				if env.Cursor:GetOldNode() == self then
-					ExecuteFrameScript(self:GetParent(), 'OnLeave')
-				end
-			end)
-		end)
-	end
+	HelpPlateCanvas:HookScript('OnShow', PrepareTiles)
+	if HelpPlateCanvas:IsVisible() then PrepareTiles(HelpPlateCanvas) end
 end)
 
 -- Hero talents selection dialog:
 -- The Hero talents selection dialog is not piped through the cursor stack,
 -- so it needs to be manually added to the stack.
 _('Blizzard_PlayerSpells', function()
-	db.Stack:SetFrame(HeroTalentsSelectionDialog, true)
+	if HeroTalentsSelectionDialog then db.Stack:SetFrame(HeroTalentsSelectionDialog, true) end
 end)
 
 -- Taint error callback:
@@ -144,19 +239,21 @@ function env.HandleTaintError(action)
 	if (errorMessage) then
 		RunNextFrame(function()
 			local message = CPAPI.FormatLongText(env.db.Locale(errorMessage))
-			local popup = StaticPopup_FindVisible('ADDON_ACTION_FORBIDDEN')
+			local popup = StaticPopup_FindVisible and StaticPopup_FindVisible('ADDON_ACTION_FORBIDDEN')
 			if popup then
-				_G[popup:GetName()..'Text']:SetText(message)
-				popup.button1:SetEnabled(false)
-				StaticPopup_Resize(popup, 'ADDON_ACTION_FORBIDDEN')
+				local label = popup.GetTextFontString and popup:GetTextFontString() or _G[popup:GetName()..'Text']
+				local button = popup.GetButton1 and popup:GetButton1() or popup.button1
+				if label then label:SetText(message) end
+				if button then button:SetEnabled(false) end
+				if popup.Resize then popup:Resize() elseif StaticPopup_Resize then StaticPopup_Resize(popup, 'ADDON_ACTION_FORBIDDEN') end
 			end
 		end)
 	end
 end
 
 _('Blizzard_HouseEditor', function()
-	db.Stack:SetFrame(HouseEditorFrame, true)
+	if HouseEditorFrame then db.Stack:SetFrame(HouseEditorFrame, true) end
 	if GeneralDockManager then
-		GeneralDockManager:SetAttribute(env.Attributes.IgnoreNode, true)
+		SetPanelAttribute(GeneralDockManager, env.Attributes.IgnoreNode, true)
 	end
 end)

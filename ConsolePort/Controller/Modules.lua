@@ -98,12 +98,17 @@ end
 
 function Modules:Load(entry)
 	if self:IsLoaded(entry) then return true end;
-	local loaded, reason = C_AddOns.LoadAddOn(entry.addon)
-	if not loaded then
-		CPAPI.Log('Failed to load %s. Reason: %s\nPlease check your installation.',
-			(entry.addon:gsub('_', ' ')), _G['ADDON_'..tostring(reason)])
+	local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, entry.addon)
+	if CPAPI.JournalCheckpoint then
+		local registered=not not self:IsLoaded(entry)
+		CPAPI.JournalCheckpoint('module',not ok and 'rejected' or registered and 'observed' or 'incomplete',true,registered,entry.addon)
 	end
-	return loaded;
+	if not ok or not loaded then
+		local cause = ok and (_G['ADDON_'..tostring(reason)] or tostring(reason)) or tostring(loaded)
+		CPAPI.OptionalFault(entry.addon,cause)
+		return false
+	end
+	return true
 end
 
 function Modules:PromptReload(entry)
@@ -119,10 +124,14 @@ end
 
 function Modules:OnEnableChanged(entry, enabled)
 	if enabled then
-		db:RunSafe(self.Load, self, entry)
+		db:RunSafeKey(entry, self.LoadIfEnabled, self, entry)
 	elseif self:IsLoaded(entry) then
 		self:PromptReload(entry)
 	end
+end
+
+function Modules:LoadIfEnabled(entry)
+	if self:IsEnabled(entry) then return self:Load(entry) end
 end
 
 ---------------------------------------------------------------
@@ -178,17 +187,39 @@ Modules.Deprecated = {
 -- Bumped when the stored shape changes, so the repair runs once per user.
 local MODULE_STATE_VERSION = 2;
 
+-- Missing markers belong to legacy saves. A malformed marker gives us no
+-- basis for rewriting the player's AddOns list.
+local function migrationRevision(value)
+	if value == nil then return 0 end
+	local version = tonumber(value)
+	if version and version >= 0 and version < math.huge and version == math.floor(version) then
+		return version
+	end
+end
+
 function Modules:MigrateFromSettings()
 	if not ConsolePortSettings then return end;
-	local restored = self:RestoreSavedSelection()
-	self:DisableDefaultOffModules(restored)
+	local account = migrationRevision(ConsolePortSettings.moduleStateVersion)
+	local versions = ConsolePortSettings.moduleStateCharacters
+	if not account or (versions ~= nil and type(versions) ~= 'table') then
+		return CPAPI.Log('Module selection migration skipped: invalid saved migration record.')
+	end
+	local character = self:GetCharacter()
+	local revision = migrationRevision(versions and character and versions[character])
+	if not revision then
+		return CPAPI.Log('Module selection migration skipped: invalid character migration revision.')
+	end
+	self:RestoreSavedSelection(account)
+	if character and revision < MODULE_STATE_VERSION then
+		versions = versions or {};
+		ConsolePortSettings.moduleStateCharacters = versions;
+		versions[character] = MODULE_STATE_VERSION;
+	end
 end
 
 -- Once per account: carry the deprecated module variables onto the addon list.
--- @return restored : set of module ids switched on from a saved variable
-function Modules:RestoreSavedSelection()
-	local restored = {};
-	if ( (ConsolePortSettings.moduleStateVersion or 0) >= 1 ) then return restored end;
+function Modules:RestoreSavedSelection(account)
+	if ( account >= 1 ) then return end;
 
 	for id, deprecated in pairs(self.Deprecated) do
 		local varID, default = deprecated[1], deprecated[2];
@@ -207,7 +238,6 @@ function Modules:RestoreSavedSelection()
 			-- it in the addon list, and cleared the variable that said otherwise.
 			if ( ( saved == nil ) and default or not not saved ) then
 				C_AddOns.EnableAddOn(entry.addon)
-				restored[id] = true;
 			elseif ( saved ~= nil ) then
 				C_AddOns.DisableAddOn(entry.addon)
 			end
@@ -216,28 +246,6 @@ function Modules:RestoreSavedSelection()
 
 	ConsolePortSettings.moduleStateVersion = 1;
 	CPAPI.Log('Module selection now lives in the AddOns list; your modules were restored there.')
-	return restored;
-end
-
--- Once per character: modules that defaulted off were never ticked by the
--- user, yet the addon list inherited them as enabled from before the move.
--- @param restored : set of module ids just switched on from a saved variable
-function Modules:DisableDefaultOffModules(restored)
-	local character = self:GetCharacter();
-	if not character then return end;
-
-	local versions = ConsolePortSettings.moduleStateCharacters or {};
-	ConsolePortSettings.moduleStateCharacters = versions;
-	if ( (versions[character] or 0) >= MODULE_STATE_VERSION ) then return end;
-	versions[character] = MODULE_STATE_VERSION;
-
-	for id, deprecated in pairs(self.Deprecated) do
-		local entry, default = self:GetEntry(id), deprecated[2];
-		if ( entry and not default and not restored[id] and self:IsEnabled(entry) ) then
-			C_AddOns.DisableAddOn(entry.addon, character)
-			CPAPI.Log('%s is off by default and has been switched off. Turn it on under Settings > Modules.', (self:GetInfo(entry)))
-		end
-	end
 end
 
 function Modules:OnDataLoaded()

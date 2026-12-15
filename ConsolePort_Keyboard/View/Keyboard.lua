@@ -2,8 +2,9 @@ local Keyboard, env, db = CPAPI.EventHandler(ConsolePortKeyboard, {'PLAYER_LOGOU
 Mixin(Keyboard, CPPropagationMixin, db.Radial.CalcMixin)
 
 local function SetCursorControl(enabled)
-	SetGamePadFreeLook(not enabled)
-	SetGamePadCursorControl(enabled)
+	if InCombatLockdown() then return end
+	if IsGamePadFreelookEnabled() == enabled then SetGamePadFreeLook(not enabled) end
+	if IsGamePadCursorControlEnabled() ~= enabled then SetGamePadCursorControl(enabled) end
 	SetCursor(enabled and 'Interface/Cursor/UI-Cursor-SizeLeft.crosshair' or nil)
 end
 
@@ -58,6 +59,7 @@ function Keyboard:Cursor()
 end
 
 function Keyboard:OnGamePadStick(stick, x, y, len)
+	if self.NativeEditOwnsInput and self:NativeEditOwnsInput() then return self:SetPropagation(true) end
 	local propagate = false;
 	if self[stick] then
 		propagate = self[stick](self, x, y, len)
@@ -66,6 +68,19 @@ function Keyboard:OnGamePadStick(stick, x, y, len)
 end
 
 function Keyboard:OnGamePadButtonDown(button)
+	if self.NativeEditOwnsInput and self:NativeEditOwnsInput() then return self:SetPropagation(true) end
+	if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and db.Gamepad.IsPointerClickChord and db.Gamepad:IsPointerClickChord(button) then
+		return self:SetPropagation(true)
+	end
+	if self.ChatEnterIsBound and self:ChatEnterIsBound(button) then
+		return self:SetPropagation(true)
+	end
+	if self.SubmitChatInput and self.commands[button] == self.Enter and self:IsChatField(self.focusFrame)
+	and not IsModifierKeyDown() then
+		self:SetPropagation(false)
+		if not self:Stroke(button) then self:SubmitChatInput() end
+		return
+	end
 	local callback = self.commands[button];
 	if callback then
 		callback(self, button)
@@ -74,9 +89,63 @@ function Keyboard:OnGamePadButtonDown(button)
 	self:SetPropagation(true)
 end
 
+-- Finish editing first; only a fresh hardware click on Blizzard's Okay
+-- button should submit an outfit purchase or rename.
+local function GetOutfitOkay(edit)
+	local popup = TransmogFrame and TransmogFrame.OutfitPopup
+	local border = popup and popup.BorderBox
+	if border and border.IconSelectorEditBox == edit and popup:IsVisible() then
+		return border.OkayButton
+	end
+end
+
+-- Retain the edit path for this opening only. Never retain the outfit name.
+local editPopup,lastEdit
+local function rememberEdit(edit,stage)
+	if not GetOutfitOkay(edit) then return end
+	local popup=TransmogFrame.OutfitPopup
+	if editPopup~=popup then
+		editPopup=popup
+		popup:HookScript('OnHide',function() lastEdit=nil end)
+	end
+	lastEdit=stage
+	CPAPI.JournalEvent('transmog','controller name edit',stage)
+end
+function CPAPI.GetOutfitKeyboardEditStage(popup)
+	if popup==editPopup and popup:IsVisible() then return lastEdit end
+end
+
+function Keyboard:OnGamePadButtonUp(button)
+	if button ~= self.outfitEnterButton then return end
+	self.outfitEnterButton = nil
+	self:SetPropagation(false)
+	local edit = self.focusFrame
+	local okay = GetOutfitOkay(edit)
+	if not okay or InCombatLockdown() or not okay:IsEnabled() then return end
+	edit:ClearFocus()
+	self:OnFocusChanged(nil)
+	if CPAPI.BeginOutfitConfirmation(okay) then
+		CPAPI.JournalEvent('transmog','native confirmation pointer prepared');return
+	end
+	RunNextFrame(function()
+		if not InCombatLockdown() and GetOutfitOkay(edit) == okay and okay:IsVisible()
+			and not GetCurrentKeyBoardFocus() then
+			ConsolePort:SetCursorNode(okay, true, true)
+		end
+	end)
+end
+
 function Keyboard:OnFocusChanged(frame)
-	self:SetShown(frame)
+	if self.focusFrame ~= frame then self.outfitEnterButton = nil end
+	if self.focusFrame ~= frame then
+		env:ClearChatTools()
+		if self.focusFrame then CPAPI.Communication.Note('keyboard focus released') end
+		if frame then CPAPI.Communication.Note('keyboard focus acquired') end
+		self.WordSuggester:Reset()
+		self.cachedFocusText = nil;
+	end
 	self.focusFrame = frame;
+	self:SetShown(frame)
 	self:UpdateSpline()
 end
 
@@ -164,7 +233,8 @@ end
 function Keyboard:Insert(key)
 	key = key or self.focusSet and self.focusSet.focusKey;
 	if key then
-		self.focusFrame:Insert(key:GetText())
+		self.focusFrame:Insert(env:PrepareChatKey(self.focusFrame,key:GetText()))
+		rememberEdit(self.focusFrame,'insert')
 	end
 end
 
@@ -176,10 +246,16 @@ end
 
 function Keyboard:Enter(button)
 	if self:Stroke(button) then return end;
-	ExecuteFrameScript(self.focusFrame, 'OnEnterPressed')
-	if self.cachedFocusText then
-		env.DictHandler:Update(env.Dictionary, self.cachedFocusText)
-		self.cachedFocusText = nil;
+	if self.IsChatField and self:IsChatField(self.focusFrame) then
+		-- In combat the Send message button remains available to the pointer.
+		-- Keep the draft and focus until a real click or native Enter submits it.
+		return
+	end
+	self.cachedFocusText = nil;
+	if GetOutfitOkay(self.focusFrame) then
+		self.outfitEnterButton = button
+	else
+		ExecuteFrameScript(self.focusFrame, 'OnEnterPressed')
 	end
 end
 
@@ -187,12 +263,15 @@ function Keyboard:Space(button)
 	if self:Stroke(button) then return end;
 	ExecuteFrameScript(self.focusFrame, 'OnSpacePressed')
 	self.focusFrame:Insert(' ')
+	rememberEdit(self.focusFrame,'space')
 end
 
 function Keyboard:Erase(button)
 	if self:Stroke(button) then return end;
 	if IsControlKeyDown() then
-		return self.focusFrame:SetText('')
+		self.focusFrame:SetText('')
+		rememberEdit(self.focusFrame,'clear')
+		return
 	end
 	local pos = self.focusFrame:GetUTF8CursorPosition()
 	if pos ~= 0 then
@@ -203,6 +282,7 @@ function Keyboard:Erase(button)
 			utf8.sub(text, 0, offset and pos - offset or pos - 1) .. -- prefix
 			utf8.sub(text, pos + 1, utf8.len(text) - pos);           -- suffix
 		self.focusFrame:SetText(newText)
+		rememberEdit(self.focusFrame,'erase')
 		self.focusFrame:SetCursorPosition(utf8.pos(newText, offset and pos - offset or pos - 1))
 	end
 end
@@ -228,13 +308,19 @@ function Keyboard:NextWord()
 end
 
 function Keyboard:AutoCorrect()
+	if self.WordSuggester:ApplyChatChoice() then return end
 	local word = self.WordSuggester:GetSuggestion()
+	if word and env:InsertChatWord(self.focusFrame,word) then return end
 	if word then
 		local text = self.focusFrame:GetText()
 		local _, startPos, endPos = utf8.getword(text, self.focusFrame:GetUTF8CursorPosition())
 		if text and word and startPos and endPos then
 			self.focusFrame:SetText(text:sub(0, startPos - 1) .. word .. text:sub(endPos + 1))
-			CPAPI.Next(ExecuteFrameScript, self.focusFrame, 'OnTextChanged', true)
+			rememberEdit(self.focusFrame,'suggestion')
+			-- SetText already updates the native outfit dialog's Okay button.
+			if not GetOutfitOkay(self.focusFrame) then
+				CPAPI.Next(ExecuteFrameScript, self.focusFrame, 'OnTextChanged', true)
+			end
 		end
 	end
 end
@@ -298,8 +384,8 @@ end
 
 function Keyboard:OnTextChanged(text, pos, focus)
 	local word = utf8.getword(text, pos);
-	self.WordSuggester:OnWordChanged(word, focus)
-	self.cachedFocusText = text; -- cache for dictionary
+	self.WordSuggester:OnWordChanged(word, focus, text)
+
 end
 
 ---------------------------------------------------------------
@@ -365,6 +451,7 @@ function Keyboard:OnDataLoaded(...)
 		ConsolePort_KeyboardDictionary = env.DictHandler:Generate()
 	end
 	env.Dictionary = ConsolePort_KeyboardDictionary;
+	CPAPI.Communication.Note('dictionary initialized')
 
 	self:SetScript('OnDragStart', self.StartMoving)
 	self:SetScript('OnDragStop', self.StopMoving)
@@ -462,3 +549,18 @@ Keyboard:SetClampRectInsets(-70, 70, 70, -70)
 CPAPI.Start(Keyboard)
 CPAPI.Specialize(Keyboard.Controls, env.CharsetMixin)
 CPFocusPoolMixin.CreateFramePool(Keyboard, 'PieMenu', 'CPKeyboardSet', env.CharsetMixin)
+-- Retain the first client-reported block per keyboard session for diagnosis.
+local blockMonitor = CreateFrame('Frame')
+local reported
+Keyboard:HookScript('OnShow', function()
+	reported = nil
+	blockMonitor:RegisterEvent('ADDON_ACTION_BLOCKED')
+	blockMonitor:RegisterEvent('ADDON_ACTION_FORBIDDEN')
+end)
+Keyboard:HookScript('OnHide', function() Keyboard.outfitEnterButton = nil; env:ClearChatTools(); Keyboard.WordSuggester:Reset(); blockMonitor:UnregisterAllEvents() end)
+blockMonitor:SetScript('OnEvent', function(_, _, addon, action)
+	addon, action = CPAPI.Scrub(addon, action)
+	if reported or not InCombatLockdown() or type(addon) ~= 'string' or not addon:match('^ConsolePort') then return end
+	reported = true
+	print(('ConsolePort VR keyboard: WoW blocked %s in %s.'):format(tostring(action), addon))
+end)

@@ -15,10 +15,13 @@ env.Attributes = {
 ---------------------------------------------------------------
 ConsolePort:AddVariables({
 	_(env.Attributes.ModuleName, env.Attributes.HeaderName, 2);
-	keyboardAlwaysShow = _{Data.Bool(false);
-		name = 'Always Show';
-		desc = 'Whether the keyboard should always be shown or only when a gamepad is active.';
-	};
+	keyboardAlwaysShow = _{Data.Bool(false); hide = true; personalRetained = true; };
+	smartPredict = _{Data.Bool(true); name='Predictive typing'; };
+	smartNext = _{Data.Bool(true); name='Next-word suggestions'; };
+	smartWords = _{Data.Bool(true); name='Learn words from sent public and group chat'; };
+	smartPhrases = _{Data.Bool(true); name='Learn frequently sent phrases'; };
+	smartHistory = _{Data.Bool(false); name='Keep recent sent messages'; };
+	smartContext = _{Data.Bool(true); name='Use channel and gameplay context'; };
 	keyboardScale = _{Data.Range(1, 0.05, 0.5, 2);
 		name = 'Scale';
 		desc = 'Scale of the keyboard.';
@@ -104,7 +107,7 @@ env.DefaultLayout = {
 	{
 		{"q", "Q", "/", "½"},
 		{"r", "R", "(", "["},
-		{"s", "S", "\\", "\|"},
+		{"s", "S", "\\", "|"},
 		{"t", "T", ")", "]"},
 	};
 	{

@@ -123,16 +123,15 @@ function Dispatcher:SetFocus(frame)
 	self:EnableGamePadStick(true)
 	SetGamePadCursorControl(false)
 	self:SetScript('OnUpdate', self.OnFrameEnd)
-	if self:ClearTimer() then
-		self.disabled = nil;
-	end
+	self:ClearTimer()
+	self.disabled = nil;
 end
 
 function Dispatcher:ClearFocus(frame)
 	if self.focusFrame ~= frame then return end;
 	self.disabled = true;
 	self:SetTimer()
-	if self.enableDeadzone and self:CheckDeadzone() then
+	if (not self.enableDeadzone and not self.enableTimeout) or (self.enableDeadzone and self:CheckDeadzone()) then
 		self:ClearFocusInstantly(frame)
 	end
 end
@@ -169,6 +168,8 @@ function Dispatcher.Disable() -- callback
 	Dispatcher:LowerBlocker()
 	Dispatcher:SetScript('OnUpdate', nil)
 	Dispatcher:EnableGamePadStick(false)
+	local mouse = db.Mouse
+	if mouse and mouse.recoverQueuePointer then mouse.recoverQueuePointer() end
 end
 
 -- A stick that drove something outside the rings, held off the
@@ -180,6 +181,8 @@ do local Holder = { OnInput = nop };
 	function Holder:IsDominantStick() return false end
 
 	function Radial:ReleaseStick(type, threshold)
+		-- The queue uses native stick motion immediately after a ring selection.
+		if db.Mouse and db.Mouse.nativeQueuePointer then return end
 		local consumed, lengths, state = {}, {}, db.Gamepad:GetState();
 		for _, stick in ipairs(self:GetStickStruct(type)) do
 			consumed[RAW_STICK[stick] or stick] = true;
@@ -438,6 +441,7 @@ end
 
 function RadialMixin:OnShow()
 	Dispatcher:SetFocus(self)
+	CPAPI.JournalState('rings','ringOpen',true)
 	db:TriggerEvent('OnRadialShown', true, self)
 end
 
@@ -446,9 +450,11 @@ function RadialMixin:ClearInstantly()
 end
 
 function RadialMixin:OnHide()
+	self.disconnectPending = nil
 	if not Dispatcher:IsDisabling() then
 		Dispatcher:ClearFocus(self)
 	end
+	CPAPI.JournalState('rings','ringOpen',Dispatcher.focusFrame~=nil and Dispatcher.focusFrame~=self)
 	db:TriggerEvent('OnRadialShown', false, self)
 end
 
@@ -526,9 +532,9 @@ Radial:CreateEnvironment({
 	-- @param  size    : number, how many indices
 	-- @return index   : number, the slot on the pie
 	GetIndexForStickPosition = [[
-		local stickID, size = ...
+		local stickID, size, guarded, previous = ...
 		local x, y, len = self::GetStickPosition(stickID)
-		if not len or len < VALID_VEC_LEN then return end
+		if not len or len < VALID_VEC_LEN or guarded and len < .18 then return end
 
 		local angle = math.deg(math.atan2(x, y)) + ANGLE_IDX_ONE
 		angle = ((angle % 360) + 360) % 360;
@@ -540,6 +546,14 @@ Radial:CreateEnvironment({
 			if distance < offset then
 				offset, index = distance, i
 			end
+		end
+		if guarded and size>1 and offset >= 180/size-math.min(4,24/size) then
+			if previous and previous<=size then
+				local center=self::GetAngleForIndex(previous,size)
+				local distance=self::GetAngleDistance(angle,center)
+				if distance<=180/size+math.min(4,24/size) then return previous end
+			end
+			return nil,true
 		end
 		return index
 	]];
@@ -616,6 +630,26 @@ function Radial:Register(header, name, ...)
 
 	return header:OnLoad(...)
 end
+
+local function closeDisconnectedRings()
+	for header in pairs(Radial.Headers) do
+		if header.disconnectPending then
+			header.disconnectPending = nil
+			if header:IsShown() then header:CancelForDisconnect() end
+		end
+	end
+end
+
+db:RegisterCallback('OnControllerDisconnected', function()
+	local pending
+	for header in pairs(Radial.Headers) do
+		if header.CancelForDisconnect and header:IsShown() then
+			header.disconnectPending = true
+			pending = true
+		end
+	end
+	if pending then db:RunSafe(closeDisconnectedRings) end
+end)
 
 function Radial:OnDataLoaded()
 	for attr, val in pairs({
@@ -743,3 +777,13 @@ db:RegisterSafeCallbacks(Radial.OnDataLoaded, Radial,
 	'Settings/radialClearFocusTime',
 	'Settings/radialClearFocusDeadzone'
 );
+-- Shared secure selection rule; each ring owns its own storage.
+CPAPI.RadialStickySelection = [[
+		local index = ...;
+		if index then
+			self::SaveStickyIndex(index)
+		else
+			index = self::GetStickyIndex()
+		end
+		return index;
+	]]

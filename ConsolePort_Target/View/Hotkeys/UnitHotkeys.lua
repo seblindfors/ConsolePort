@@ -15,6 +15,13 @@ local INPUT_SEQ_FILTER     = '^%s';
 ---------------------------------------------------------------
 -- Helpers
 ---------------------------------------------------------------
+local function GetActivationKey()
+	local context = C_KeyBindings.GetBindingContextForAction(UH_BINDING_NAME)
+	for _, key in ipairs({GetBindingKey(UH_BINDING_NAME, false, context)}) do
+		if IsBindingForGamePad(key) then return key end
+	end
+end
+
 local SetEvaluator = {};
 SetEvaluator.Left = function() return {
 	'PADDDOWN';
@@ -29,10 +36,11 @@ SetEvaluator.Right = function() return {
 	'PAD4';
 } end
 SetEvaluator.Custom = function()
-	local set, colors = {}, {};
+	local set, colors, seen = {}, {}, {};
 	for i=1, NUM_COMBO_BUTTONS do
 		local buttonID = db('unitHotkeyButton'..i)
-		if buttonID and buttonID:match('^PAD') then
+		if type(buttonID) == 'string' and buttonID:match('^PAD') and not seen[buttonID] then
+			seen[buttonID] = true
 			local index = #set + 1;
 			set[index] = buttonID;
 			local color = db('unitHotkeyColor'..i)
@@ -44,7 +52,7 @@ end
 SetEvaluator.Dynamic = function()
 	local left   = SetEvaluator.Left()
 	local right  = SetEvaluator.Right()
-	local binding = db.Gamepad:GetBindingKey(UH_BINDING_NAME)
+	local binding = GetActivationKey()
 	if binding then
 		local key = binding:match('[^%-]+$')
 		-- Pick the opposite side of the controller to the binding
@@ -77,8 +85,9 @@ UH:CreateEnvironment({
 	[CPAPI.ActionTypeRelease] = 'macro';
 	-- Parse the input
 	Input = [[
-		key = ...;
-		input = math.min(0xFFFF, input and tonumber( input .. key ) or tonumber(key));
+		local key = tonumber(...)
+		if not isActive or not key or key < 1 or key > self:GetAttribute('numkeys') or key % 1 ~= 0 then return end
+		input = math.min(0xFFFF, (input or 0) * 10 + key)
 		self:::Filter(tostring(input))
 		if useInstant then
 			return self::GetCommand()
@@ -109,7 +118,9 @@ UH:CreateEnvironment({
 	]];
 
 	OnUnitPoolChanged = [[
-		local list = ...;
+		local list, changedUnit = ...
+		if list == watchedList and not changedUnit then return end
+		watchedList = list
 		sorted = wipe(sorted)
 		for unit in list:gmatch('[^;]+') do
 			sorted[#sorted + 1] = unit;
@@ -118,11 +129,8 @@ UH:CreateEnvironment({
 	]];
 
 	RefreshUnits = [[
+		self::CancelSession()
 		self::AssignUnits()
-		if isActive then
-			self::ClearInput()
-			self:::SecureRefreshDisplayBindings()
-		end
 	]];
 
 	AssignUnits = [[
@@ -131,8 +139,8 @@ UH:CreateEnvironment({
 		for i, unit in ipairs(sorted) do
 			local binding = sequence[i];
 			if binding then
-				lookup[binding] = unit;
-				if UnitExists(unit) then
+				lookup[binding] = UnitExists(unit) and unit or false
+				if lookup[binding] then
 					assignments = assignments .. binding .. ' ' .. unit .. ';';
 				end
 			end
@@ -142,11 +150,13 @@ UH:CreateEnvironment({
 
 	GetCommand = [[
 		local unit, macrotext = lookup[input];
+		if unit == false then return end
 		if unit then
+			if not UnitExists(unit) then return end
 			local prefix = useFocus and '/focus' or '/target';
 			macrotext = prefix..' '..unit;
 		elseif defaultToScan then
-			macrotext = '/targetenemy';
+			macrotext = '/stopmacro [harm,nodead]\n/targetenemy\n/cleartarget [dead,nohelp]';
 		else
 			macrotext = useFocus and '/clearfocus' or nil;
 		end
@@ -159,6 +169,15 @@ UH:CreateEnvironment({
 			self:SetAttribute('macrotext', macrotext)
 		end
 		self:::FinalizeBindings(unit)
+		self::Clear()
+	]];
+
+	CancelSession = [[
+		if not isActive then return end
+		isActive = false
+		self:SetAttribute('macrotext', nil)
+		if defaultToScan then self:::EndTargetScan() end
+		self:::FinalizeBindings(nil)
 		self::Clear()
 	]];
 
@@ -176,15 +195,16 @@ UH:CreateEnvironment({
 		for i=1, self:GetAttribute('numkeys') do
 			local binding = self:GetAttribute(tostring(i))
 			if binding then
-				layers::Claim(OWNER, 'MODAL', modifier..binding, 'click', bindRef, tostring(i))
+				layers::Claim(OWNER, 'MODAL', (modifier or '')..binding, 'click', bindRef, tostring(i))
 			end
 		end
 	]];
 })
 
 UH:Wrap('PreClick', [[
-	isActive = down;
 	self:SetAttribute('macrotext', nil)
+	if down and isActive or not down and not isActive then return end
+	isActive = down
 	if not down then
 		if defaultToScan then
 			self:::EndTargetScan()
@@ -192,9 +212,10 @@ UH:Wrap('PreClick', [[
 		return self::SetTarget()
 	elseif defaultToScan then
 		self:::StartTargetScan()
-		self:SetAttribute('macrotext', '/targetenemy')
+		self:SetAttribute('macrotext', '/stopmacro [harm,nodead]\n/targetenemy\n/cleartarget [dead,nohelp]')
 	end
 
+	self:SetAttribute('hotkeySession', (self:GetAttribute('hotkeySession') or 0) + 1)
 	self::SetBindings()
 	self:::DisplayBindings()
 ]])
@@ -202,7 +223,7 @@ UH:Wrap('PreClick', [[
 UH:Hook(Input, 'PreClick', [[
 	self:SetAttribute('macrotext', nil)
 	if down then
-		local command = owner::Input(button)
+		local command = control::Input(button)
 		if command then
 			self:SetAttribute('macrotext', command)
 		end
@@ -227,6 +248,8 @@ function UH:OnDataLoaded()
 	self:OnDisplaySettingsChanged()
 	self:OnTargetSettingsChanged()
 	self:OnModifiersChanged()
+	self:OnHotkeySetChanged()
+	self:UpdateActiveState()
 	return CPAPI.BurnAfterReading;
 end
 
@@ -241,16 +264,16 @@ function UH:OnDisplaySettingsChanged()
 		level   = db('unitHotkeyOffsetFL')   or 10;
 		plates  = db('unitHotkeyNamePlates') or false;
 	};
-	for hotkey in self.Hotkeys:EnumerateActive() do
-		hotkey:OnDisplayUpdated()
-	end
+	if self.isActiveComponent then self:QueueUnitFrameRefresh() end
 end
 
 function UH:OnModifiersChanged()
+	self:Run([[ self::CancelSession() ]])
 	db.Layers:RegisterAttributeDriver(self, 'modifier', db('Gamepad/Index/Modifier/Driver'))
 end
 
 function UH:OnTargetSettingsChanged()
+	self:Run([[ self::CancelSession() ]])
 	for key, varID in pairs({
 		useFocus      = 'unitHotkeyFocusMode';
 		useInstant    = 'unitHotkeyInstantMode';
@@ -264,8 +287,7 @@ end
 function UH:OnHotkeySetChanged()
 	-- Reparse the hotkey set and rebuild the hotkey buttons
 	local evaluator = SetEvaluator[db('unitHotkeySet')]
-	assert(evaluator, 'Invalid hotkey set: '..tostring(db('unitHotkeySet')))
-	local keys, colors = evaluator()
+	local keys, colors = (evaluator or SetEvaluator.Dynamic)()
 	for i, key in ipairs(keys) do
 		self:SetAttribute(tostring(i), key)
 	end
@@ -341,12 +363,18 @@ function UH:ClearUnitFrames()
 end
 
 function UH:ReleaseHotkey(hotkey)
-	self.UnitFrames[hotkey.unitID][hotkey.frame] = nil;
+	local frames = self.UnitFrames[hotkey.unitID]
+	if frames and frames[hotkey.frame] == hotkey then
+		frames[hotkey.frame] = nil
+		if not next(frames) then self.UnitFrames[hotkey.unitID] = nil end
+	end
 	self.Hotkeys:Release(hotkey)
 end
 
 function UH:AddTrackedUnitFrame(unitID, frame)
 	local frames = self.UnitFrames;
+	if frames[unitID] and frames[unitID][frame] then return end
+	if CPAPI.IsObjectRestricted(frame) or not CPAPI.Scrub(frame:IsVisible()) then return end
 	local hotkey = self.Hotkeys:Acquire()
 	frames[unitID] = frames[unitID] or {};
 	frames[unitID][frame] = hotkey;
@@ -358,8 +386,8 @@ function UH:TryAddNamePlateForUnit(unitID)
 	if not self.display.plates then return end;
 
 	local plate = self:GetNamePlateForUnit(unitID)
-	local frame = plate and plate.UnitFrame;
-	if frame and CPAPI.Scrub(UnitIsUnit(frame:GetAttribute('unit'), unitID)) then
+	local frame = plate and not CPAPI.IsObjectRestricted(plate) and plate.UnitFrame;
+	if frame and not CPAPI.IsObjectRestricted(frame) and CPAPI.Scrub(UnitIsUnit(frame:GetAttribute('unit'), unitID)) then
 		self:AddTrackedUnitFrame(unitID, frame)
 	end
 end
@@ -373,6 +401,7 @@ function UH:GetActiveUnitIDs()
 end
 
 function UH:GetNamePlateForUnit(unitID)
+	if not C_NamePlate or not C_NamePlate.GetNamePlateForUnit then return end
 	local retOK, plate = pcall(C_NamePlate.GetNamePlateForUnit, unitID)
 	if retOK then
 		return plate;
@@ -383,23 +412,37 @@ end
 -- Frontend display
 ---------------------------------------------------------------
 function UH:RefreshAll()
+	if not self.isActiveComponent then return end
 	self:ClearUnitFrames()
-	self:RefreshUnitFrames()
-	self:RedrawBindings()
+	if self.displayActive then
+		self:DisplayBindings()
+		if self.displayInput then self:Filter(self.displayInput) end
+	else
+		self:RefreshUnitFrames()
+		self:RedrawBindings()
+	end
 end
 
 function UH:DisplayBindings()
+	self.displayActive = true
+	local drawn,expected=0,0
+	self:RefreshUnitFrames()
 	for unitID, binding in self:GetActiveUnitIDs() do
 		self:TryAddNamePlateForUnit(unitID)
+		expected=expected+1
 		for frame, hotkey in self:GetUnitFramesForUnit(unitID) do
 			hotkey:SetBinding(binding)
 			hotkey:SetUnitFrame(frame)
 			hotkey:SetAlpha(1)
+			drawn=drawn+1
 		end
 	end
+	CPAPI.JournalParty(self,expected,drawn)
 end
 
 function UH:FinalizeBindings(matchedUnitID)
+	CPAPI.JournalEvent('targeting','FinalizeBindings',matchedUnitID and 'matched' or 'released')
+	self.displayActive, self.displayInput = nil, nil
 	local redrawOnFinish, redrawAlpha = self.display.redraw, self.display.alpha;
 	for unitID, binding in self:GetActiveUnitIDs() do
 		if ( unitID == matchedUnitID ) then
@@ -431,6 +474,7 @@ function UH:RedrawBindings()
 end
 
 function UH:Filter(input)
+	self.displayInput = input
 	local filter = INPUT_SEQ_FILTER:format(input)
 	for hotkey in self.Hotkeys:EnumerateActive() do
 		if hotkey:Match(filter) then
@@ -444,7 +488,6 @@ end
 ---------------------------------------------------------------
 -- Frontend async updates
 ---------------------------------------------------------------
-UH.QueueDisplayBindings = CPAPI.Debounce(UH.DisplayBindings, UH)
 UH.QueueUnitFrameRefresh = CPAPI.Debounce(UH.RefreshAll, UH)
 env:RegisterCallback('OnScanUpdate', function(self)
 	if self.isActiveComponent then
@@ -452,9 +495,6 @@ env:RegisterCallback('OnScanUpdate', function(self)
 	end
 end, UH)
 
-function UH:SecureRefreshDisplayBindings()
-	self:QueueDisplayBindings()
-end
 
 ---------------------------------------------------------------
 -- Hotkey display
@@ -467,6 +507,7 @@ function HotkeyMixin:Init()
 end
 
 function HotkeyMixin:Clear()
+	self:StopAnimations()
 	self:ReleaseTextures()
 	self:SetParent(UH)
 	self:SetFrameLevel(1)
@@ -550,13 +591,16 @@ do	-- Need this strata translation to ensure hotkeys are always above the unit f
 	end
 
 	function HotkeyMixin:SetUnitFrame(frame)
-		if frame and frame:IsVisible() then
+		if frame and not CPAPI.IsObjectRestricted(frame) and CPAPI.Scrub(frame:IsVisible()) then
+			self:ClearAllPoints()
 			self:SetParent(UIParent)
 			self:SetPoint(UH.display.anchor, frame, UH.display.anchor, UH.display.offsetX, UH.display.offsetY)
 			self:SetFrameStrata(GetHigherStrata(frame:GetFrameStrata()))
 			self:SetFrameLevel(Clamp(frame:GetFrameLevel() + UH.display.level, 0, 10000))
 			self:SetScale(1)
 			self:Show()
+		else
+			self:Hide()
 		end
 	end
 end
@@ -566,20 +610,25 @@ end
 ---------------------------------------------------------------
 UH.Textures = CreateTexturePool(UH, 'OVERLAY')
 UH.Hotkeys = CreateFramePool('Frame', UH, 'CPUnitHotkeyTemplate',
-	function(pool, hotkey) hotkey:Clear() end, false, HotkeyMixin.Init)
+	function(pool, hotkey)
+		hotkey:Clear()
+		hotkey.frame, hotkey.unitID, hotkey.binding = nil, nil, nil
+	end, false, HotkeyMixin.Init)
 
 -- Periodically clear hotkeys for frames that are no longer visible
-C_Timer.NewTicker(1, GenerateClosure(function(self)
-	local hotkeysToRelease = {};
+function UH:ReleaseHiddenFrames()
+	local hotkeysToRelease
 	for hotkey in self.Hotkeys:EnumerateActive() do
-		if ( hotkey.unitID and hotkey.frame and not hotkey.frame:IsVisible() ) then
+		if hotkey.frame and (CPAPI.IsObjectRestricted(hotkey.frame) or not CPAPI.Scrub(hotkey.frame:IsVisible())) then
+			hotkeysToRelease = hotkeysToRelease or {}
 			tinsert(hotkeysToRelease, hotkey)
 		end
 	end
+	if not hotkeysToRelease then return end
 	for i, hotkey in ipairs(hotkeysToRelease) do
 		self:ReleaseHotkey(hotkey)
 	end
-end, UH))
+end
 
 ---------------------------------------------------------------
 -- Hotkey animations
@@ -613,11 +662,9 @@ end
 function HotkeyMixin:StopAnimations()
 	if self.PartialMatch then
 		self.PartialMatch:Stop()
-		self.PartialMatch:Finish()
 	end
 	if self.FullMatch then
 		self.FullMatch:Stop()
-		self.FullMatch:Finish()
 	end
 end
 
@@ -640,22 +687,47 @@ function AnimationScriptMixin:OnFinishRedraw()
 end
 
 function UH:UpdateActiveState()
-	local active = not db('lazyLoadingEnable') or not not db.Gamepad:GetBindingKey(UH_BINDING_NAME)
+	local active = not db('lazyLoadingEnable') or not not GetActivationKey()
 	if ( active == self.isActiveComponent ) then return end;
 	self.isActiveComponent = active;
 	Scan:SetInterest(self, active)
 	if active then
+		self.cleanupTicker = C_Timer.NewTicker(1, GenerateClosure(self.ReleaseHiddenFrames, self))
 		env.UnitPool:RegisterConsumer(self, 'UnitHotkeys')
 	else
+		self:Run([[ self::CancelSession(); watchedList = nil; wipe(sorted); wipe(lookup) ]])
+		wipe(self.Assignments)
+		if self.cleanupTicker then self.cleanupTicker:Cancel(); self.cleanupTicker = nil end
 		env.UnitPool:UnregisterConsumer('UnitHotkeys')
 		self:ClearUnitFrames()
 	end
 end
 
+local function CancelDisconnectedSession(self, session)
+	if self:GetAttribute('hotkeySession') == session then
+		self:Run([[ self::CancelSession() ]])
+	end
+end
+
+db:RegisterCallback('OnControllerDisconnected', function(self)
+	if self.displayActive then
+		db:RunSafe(CancelDisconnectedSession, self, self:GetAttribute('hotkeySession'))
+	end
+end, UH)
+
 db:RegisterSafeCallbacks(UH.UpdateActiveState, UH,
 	'OnNewBindings',
 	'Settings/lazyLoadingEnable'
 );
+
+local initializeHotkeys = UH.OnDataLoaded
+UH:HookScript('OnEvent', function(self, event, addon)
+	if event == 'ADDON_LOADED' and addon == 'ConsolePort_Target' and self.OnDataLoaded then
+		self:UnregisterEvent('ADDON_LOADED')
+		self.OnDataLoaded = nil
+		db:RunSafe(initializeHotkeys, self)
+	end
+end)
 
 UH:HookScript('PreClick', function(self)
 	if not self.isActiveComponent then

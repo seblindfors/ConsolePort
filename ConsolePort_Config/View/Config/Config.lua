@@ -179,8 +179,6 @@ function Config:OnLoad()
 	end
 	env:RegisterCallback('OnActionSlotEdit', self.OnActionSlotEdit, self)
 	env:RegisterCallback('OnBindingIconClicked', self.OnBindingIconClicked, self)
-	env:RegisterCallback('OnBindingPresetAddClicked', self.OnBindingPresetAddClicked, self)
-	env:RegisterCallback('OnBindingPresetIconClicked', self.OnBindingPresetIconClicked, self)
 
 	env:TriggerEvent('OnConfigLoad', self)
 
@@ -218,8 +216,12 @@ function Config:OnLoad()
 	}))
 	self.Import:SetOnClickHandler(env:Signal('OnImportButtonClicked'))
 	self.Export:SetOnClickHandler(env:Signal('OnExportButtonClicked'))
-	self.Credits:SetScript('OnClick', env:Signal('OnPanelShow', 0))
+	
 
+	self.tabClosures,self.tabHints={},{}
+	for _,method in ipairs({'CatchButton','FreeButton','PauseCatcher','ResumeCatcher','CatchAll','ReleaseClosures','SetCurrentPanelByID','OnActiveDeviceChanged'}) do
+		hooksecurefunc(self,method,self.UpdateTabHints)
+	end
 	self.PanelSelectDelta = {
 		PADLSHOULDER = -1;
 		PADRSHOULDER =  1;
@@ -270,22 +272,63 @@ function Config:OnShow()
 end
 
 function Config:OnShowDelayed()
+	if not self:IsVisible() then return end
 	FrameUtil.UpdateScaleForFit(self, 40, 80)
 	if not self.currentPanelID then
 		self:SetCurrentPanel(SETTINGS)
 	end
+	if db.Stack then
+		db.Stack:UpdateFrameTracker()
+		if db.Cursor and db.Stack:GetVisibleOwner(self) == self and
+			db.Stack:GetVisibleOwner(db.Cursor:GetCurrentNode()) ~= self then
+			if CPAPI.IsNativeNavigationActive() and IsGamePadFreelookEnabled() and not db.Cursor:IsShown() then
+				db.Cursor:RefreshToFrame(self)
+				self.acquiredCursor = db.Cursor:IsShown()
+			end
+			db.Cursor:SetCurrentNodeIfActive(self.Nav, true)
+		end
+	end
 end
 
 function Config:OnHide()
+	if self.acquiredCursor then
+		self.acquiredCursor = nil
+		local node = db.Cursor:GetCurrentNode()
+		while node and not node:IsForbidden() do
+			if node == self then db.Cursor:Disable(); break end
+			node = node:GetParent()
+		end
+	end
 	CPCombatHideMixin.OnHide(self)
 	self:CancelPendingSearches()
+end
+
+function Config:UpdateTabHints()
+	for key,delta in pairs(self.PanelSelectDelta or {}) do
+		local hint=self.tabHints[key]
+		local id=self.currentPanelID
+		local visible=self:IsShown() and db.Gamepad.Active and not self.catcherPaused and not self.catchAllCallback
+			and self.tabClosures[key] and self.ClosureRegistry[key]==self.tabClosures[key]
+			and id and id+delta>=1 and id+delta<=env:GetNumPanels()
+		if visible then
+			if not hint then
+				hint=self:CreateFontString(nil,'OVERLAY','GameFontNormalSmall')
+				self.tabHints[key]=hint
+				local side=delta<0 and 'LEFT' or 'RIGHT'
+				hint:SetPoint('BOTTOM'..side,self.Nav,'BOTTOM'..side,0,-4)
+			end
+			hint:SetText(db.Hotkeys:GetButtonSlugForChord(key) or key)
+			hint:Show()
+		elseif hint then hint:Hide() end
+	end
 end
 
 function Config:SetDefaultClosures()
 	self:ReleaseClosures()
 	for button, delta in pairs(self.PanelSelectDelta) do
-		self:CatchButton(button, self.SetPanelByDelta, self, delta)
+		self.tabClosures[button]=self:CatchButton(button, self.SetPanelByDelta, self, delta)
 	end
+	self:UpdateTabHints()
 end
 
 function Config:FreeButton(button, closure)
@@ -294,7 +337,8 @@ function Config:FreeButton(button, closure)
 	end
 	local panelSelectDelta = self.PanelSelectDelta[button];
 	if panelSelectDelta then
-		self:CatchButton(button, self.SetPanelByDelta, self, panelSelectDelta)
+		self.tabClosures[button]=self:CatchButton(button, self.SetPanelByDelta, self, panelSelectDelta)
+		self:UpdateTabHints()
 	end
 	return true;
 end
@@ -339,18 +383,19 @@ function Config:OnBindingClicked(bindingID, isClearEvent, readonly, element)
 	})
 end
 
-function Config:OnBindingConflict(keyChord, bindingID, curAction)
+function Config:OnBindingConflict(keyChord, bindingID, curAction, keyboardCommit)
 	CPAPI.Popup('ConsolePort_Binding_Conflict', {
 		text = L(
 			'%s is already bound to\n%s\n\nDo you want to change it to\n%s?',
-			db.Hotkeys:GetButtonSlugForChord(keyChord, false, true),
+			keyboardCommit and keyChord or db.Hotkeys:GetButtonSlugForChord(keyChord, false, true),
 			GREEN_FONT_COLOR:WrapTextInColorCode(env:GetBindingName(curAction)),
 			BLUE_FONT_COLOR:WrapTextInColorCode(env:GetBindingName(bindingID))
 		);
 		button1  = YES;
 		button2  = NO;
 		OnAccept = function()
-			env:RunSafe(env.EditBinding, env, keyChord, bindingID)
+			if keyboardCommit then return keyboardCommit() end
+			env:RunSafeKey(keyChord, env.EditBinding, env, keyChord, bindingID)
 		end;
 	})
 end
@@ -373,12 +418,7 @@ local function GetMouseKeyForBinding(bindingID)
 end
 
 local function ShowMousePrompt(text)
-	CPAPI.Next(CPAPI.Popup, 'ConsolePort_Mouse_Emulation', {
-		text    = CPAPI.FormatLongText(text);
-		button1 = OKAY;
-		timeout = 0;
-		whileDead = 1;
-	})
+	CPAPI.Log('%s', text)
 end
 
 function Config:OnMouseBindingChanged(keyChord, bindingID)
@@ -387,15 +427,21 @@ function Config:OnMouseBindingChanged(keyChord, bindingID)
 	local slug  = db.Hotkeys:GetButtonSlugForChord(keyChord, false, true)
 	local name  = BLUE_FONT_COLOR:WrapTextInColorCode(env:GetBindingName(bindingID))
 	local click = MOUSE_CLICK_NAMES[key];
+	if not tContains(db.Gamepad:GetBindingKey(bindingID, true), keyChord) then return end
+	local active = db:GetCVar(db.Gamepad.Mouse.Cvars[key])
 	if ( keyChord:match('^PAD') and not keyChord:find('-', 1, true) ) then
+		if active ~= keyChord then return end
 		return ShowMousePrompt(L(L.PROMPT_MOUSE_BINDING_PLAIN, slug, name, click))
 	end
+	if active and active:lower() ~= 'none' then return end
 	ShowMousePrompt(L(L.PROMPT_MOUSE_BINDING_CHORD, slug, name, click,
 		KEY_BINDINGS_MAC, SETTINGS, MOUSE_SETTING_NAMES[key]))
 end
 
 function Config:OnMouseEmulationChanged(key, value)
 	if db.Gamepad:IsMirroringMouse() or not value or value == 'none' then return end;
+	if db:GetCVar(db.Gamepad.Mouse.Cvars[key]) ~= value
+		or not tContains(db.Gamepad:GetBindingKey(db.Gamepad.Mouse.Binding[key], true), value) then return end
 	local slug = db.Hotkeys:GetButtonSlugForChord(value, false, true)
 	local name = BLUE_FONT_COLOR:WrapTextInColorCode(env:GetBindingName(db.Gamepad.Mouse.Binding[key]))
 	ShowMousePrompt(L(L.PROMPT_MOUSE_EMULATION, slug, MOUSE_CLICK_NAMES[key], name))
@@ -413,26 +459,6 @@ function Config:OnBindingIconClicked(bindingID, isClearEvent, element, callback)
 		call  = callback;
 		owner = element;
 	});
-end
-
-function Config:OnBindingPresetIconClicked(name, icon, element, callback)
-	self:ShowIconSelector({
-		name  = name;
-		icon  = icon;
-		call  = callback;
-		owner = element
-	})
-end
-
-function Config:OnBindingPresetAddClicked(element, callback)
-	self:ShowIconSelector({
-		name  = L'Create Binding Preset';
-		call  = callback;
-		owner = element;
-		button1 = SAVE;
-		hasEditBox = true;
-		initialText = DEFAULT;
-	})
 end
 
 function Config:ShowIconSelector(info)
@@ -557,8 +583,13 @@ end
 function Config:SetCurrentPanelByID(id)
 	local panel = env:GetPanelByID(id)
 	assert(panel, 'Panel does not exist: ' .. tostring(id))
-	if not panel:IsEnabled() then return end;
+	if not panel:IsEnabled() then
+		if CPAPI.JournalStage then CPAPI.JournalStage('settingsPanel','restricted','panel disabled') end
+		return
+	end
+	if CPAPI.JournalCheckpoint then CPAPI.JournalCheckpoint('settingsPanel','requested',id,self.currentPanelID,'enabled panel') end
 	env:TriggerEvent('OnPanelShow', id)
+	if CPAPI.JournalReadback then CPAPI.JournalReadback('settingsPanel',panel,id,self.currentPanelID) end
 end
 
 function Config:SetCurrentPanel(name)
@@ -578,7 +609,7 @@ function Config:SetPanelByDelta(delta)
 	end
 end
 
-do  local panelIDGen, panels = CreateCounter(-1), {};
+do  local panelIDGen, panels = CreateCounter(), {};
 	local function NavButtonOnClick(self, navBar, id)
 		env:TriggerEvent('OnPanelShow', id)
 	end

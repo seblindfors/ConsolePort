@@ -42,6 +42,9 @@ function Movement:OnDataLoaded()
 	CPAPI.RegisterFrameForUnitEvents(self, self.Events, 'player')
 	self:RegisterEvent('PLAYER_REGEN_DISABLED')
 	self:RegisterEvent('PLAYER_REGEN_ENABLED')
+	if CPAPI.IsModernVersion and UnitInVehicle and UnitInVehicleControlSeat and UnitCastingInfo and UnitChannelInfo then
+		self:RegisterEvent('PLAYER_ENTERING_WORLD')
+	end
 	return CPAPI.BurnAfterReading;
 end
 
@@ -77,7 +80,8 @@ function Movement:GetTurnWithCameraValue(value)
 end
 
 function Movement:UpdateTurnWithCamera(value)
-	self.Proxy.TurnWithCamera:Set(self:GetTurnWithCameraValue(value))
+	local turning = self.fmVehicleOverride or self.fmSpellOverride
+	self.Proxy.TurnWithCamera:Set(turning and TURN_ALWAYS or self:GetTurnWithCameraValue(value))
 end
 
 function Movement:PLAYER_REGEN_DISABLED()
@@ -136,25 +140,33 @@ function Movement:UpdateStrafeAngleJump()
 	if self.strafeAngleJumpTicker then
 		self.strafeAngleJumpTicker:Cancel()
 		self.strafeAngleJumpTicker = nil;
+		if not self.enableStrafeAngleJump then
+			self:UpdateStrafeAngleTravel(tonumber(self:GetAttribute(self.Attributes.Travel)))
+			self:UpdateStrafeAngleCombat(tonumber(self:GetAttribute(self.Attributes.Combat)))
+		end
 	end
 	-- Setup the jump hook
 	if not self.enableStrafeAngleJump or self.strafeAngleJumpStart then return end;
-	function self.strafeAngleJumpStop()
-		if IsFalling('player') then return end;
+	function self.strafeAngleJumpStop(ticker)
+		if self.strafeAngleJumpTicker ~= ticker or IsFalling('player') then return end;
 		self.strafeAngleJumpTicker:Cancel()
 		self.strafeAngleJumpTicker = nil;
 		self:UpdateStrafeAngleTravel(tonumber(self:GetAttribute(self.Attributes.Travel)))
 		self:UpdateStrafeAngleCombat(tonumber(self:GetAttribute(self.Attributes.Combat)))
 	end
 	function self.strafeAngleJumpStart()
-		if not IsFalling('player') then return end;
+		self.strafeAngleJumpPending = nil;
+		if not self.enableStrafeAngleJump or self.strafeAngleJumpTicker or not IsFalling('player') then return end;
 		local jumpAngle = db('mvmtStrafeAngleJump')
 		self:UpdateStrafeAngleTravel(jumpAngle)
 		self:UpdateStrafeAngleCombat(jumpAngle)
-		self.strafeAngleJumpTicker = C_Timer.NewTicker(0.1, self.strafeAngleJumpStop)
+		local ticker;
+		ticker = C_Timer.NewTicker(0.1, function() self.strafeAngleJumpStop(ticker) end)
+		self.strafeAngleJumpTicker = ticker;
 	end
 	hooksecurefunc('JumpOrAscendStart', function()
-		if not self.enableStrafeAngleJump or self.strafeAngleJumpTicker then return end;
+		if not self.enableStrafeAngleJump or self.strafeAngleJumpTicker or self.strafeAngleJumpPending then return end;
+		self.strafeAngleJumpPending = true;
 		RunNextFrame(self.strafeAngleJumpStart)
 	end)
 end
@@ -166,37 +178,37 @@ db:RegisterCallback('Settings/mvmtStrafeAngleJumpEnable', Movement.UpdateStrafeA
 ---------------------------------------------------------------
 -- Always turn with camera when casting.
 
-local ALWAYS_TURN_CAMERA_VALUE = 2;
-
 function Movement:UNIT_SPELLCAST_START()
-	if self.fmVehicleOverride then return end;
-	if (self.fmSpellOverride == nil) then
-		self.fmSpellOverride = db('mvmtTurnWithCamera')
-		self:UpdateTurnWithCamera(ALWAYS_TURN_CAMERA_VALUE)
-	end
+	if self.fmSpellOverride then return end
+	self.fmSpellOverride = true
+	self:UpdateTurnWithCamera()
 end
 
 function Movement:UNIT_SPELLCAST_STOP()
-	if self.fmVehicleOverride then return end;
-	if (self.fmSpellOverride ~= nil) then
-		self:UpdateTurnWithCamera(self.fmSpellOverride)
-		self.fmSpellOverride = nil;
-	end
+	if not self.fmSpellOverride then return end
+	self.fmSpellOverride = nil
+	self:UpdateTurnWithCamera()
 end
 
-function Movement:UNIT_ENTERING_VEHICLE()
-	if (self.fmVehicleOverride == nil) then
-		self:UNIT_SPELLCAST_STOP()
-		self.fmVehicleOverride = db('mvmtTurnWithCamera')
-		self:UpdateTurnWithCamera(ALWAYS_TURN_CAMERA_VALUE)
-	end
+function Movement:UNIT_ENTERING_VEHICLE(unit, _, controlSeat)
+	if unit and unit ~= 'player' then return end
+	local steering = controlSeat ~= false or nil
+	if self.fmVehicleOverride == steering then return end
+	self.fmVehicleOverride = steering
+	self:UpdateTurnWithCamera()
 end
 
 function Movement:UNIT_EXITING_VEHICLE()
-	if (self.fmVehicleOverride ~= nil) then
-		self:UpdateTurnWithCamera(self.fmVehicleOverride)
-		self.fmVehicleOverride = nil;
-	end
+	if not self.fmVehicleOverride then return end
+	self.fmVehicleOverride = nil
+	self:UpdateTurnWithCamera()
+end
+
+function Movement:PLAYER_ENTERING_WORLD()
+	-- A loading screen can interrupt both the cast-stop and vehicle-exit events.
+	self.fmVehicleOverride = CPAPI.Scrub(UnitInVehicle('player')) and CPAPI.Scrub(UnitInVehicleControlSeat('player')) or nil
+	self.fmSpellOverride = (CPAPI.Scrub(UnitCastingInfo('player')) or CPAPI.Scrub(UnitChannelInfo('player'))) and true or nil
+	self:UpdateTurnWithCamera()
 end
 
 Movement.UNIT_SPELLCAST_CHANNEL_START = Movement.UNIT_SPELLCAST_START;

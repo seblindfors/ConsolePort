@@ -31,28 +31,15 @@ ConsolePort:AddVariables({
 		desc = 'Show the default mouse action button.';
 		advd = true;
 	};
-	UIaccessUnlimited = _{Data.Bool(false);
-		name = 'Unlimited Navigation';
-		desc = 'Allow cursor to interact with the entire interface, not only panels.';
-		note = 'Combine with use on demand for full cursor control.';
-		advd = true;
-	};
+	UIaccessUnlimited = _{Data.Bool(false); hide = true; personalRetained = true; };
 	UIalgoOptimize = _{Data.Bool(true);
 		name = 'Optimize Algorithm';
 		desc = 'Use optimized pathfinding algorithm for cursor movement.';
 		note = 'Disabling this may cause worse performance with many panels open.';
 		advd = true;
 	};
-	UIshowOnDemand = _{Data.Bool(false);
-		name = 'Use On Demand';
-		desc = 'Cursor appears on demand, instead of in response to a panel showing up.';
-		note = 'Requires Toggle Interface Cursor binding to use the cursor.';
-		advd = true;
-	};
-	UIholdRepeatDisable = _{Data.Bool(false);
-		name = 'Disable Repeated Movement';
-		desc = 'Disable repeated cursor movements - each click will only move the cursor once.';
-	};
+	UIshowOnDemand = _{Data.Bool(false); hide = true; personalRetained = true; };
+	UIholdRepeatDisable = _{Data.Bool(false); hide = true; personalRetained = true; };
 	UIholdRepeatDelay = _{Data.Number(.125, 0.025);
 		name = 'Repeated Movement Delay';
 		desc = 'Delay until a movement is repeated, when holding down a direction, in seconds.';
@@ -129,6 +116,7 @@ env.StandaloneFrameStack = {
 	'CovenantPreviewFrame';
 	'EngravingFrame';
 	'EquipmentFlyoutFrame';
+	'GroupLootHistoryFrame';
 	'LFGDungeonReadyPopup';
 	'OpenMailFrame';
 	'PetBattleFrame';
@@ -144,8 +132,30 @@ env.UnlimitedFrameStack = {
 	DropDownList2;
 };
 
+if CPAPI.IsRetailVersion then
+	for _, name in ipairs({'PVPQueueFrame', 'LootFrame', 'QuestFrame', 'GossipFrame', 'MerchantFrame', 'MailFrame', 'BankFrame', 'ItemTextFrame', 'AuctionHouseFrame', 'ProfessionsFrame', 'ProfessionsCustomerOrdersFrame',
+		'ArchaeologyFrame', 'ItemSocketingFrame', 'TransmogFrame', 'DelvesCompanionConfigurationFrame', 'HouseEditorFrame'}) do
+		tinsert(env.StandaloneFrameStack, name)
+	end
+end
+
+if CPAPI.IsCamelotVersion then
+	-- Only existing frames become candidates; never load a Blizzard interface to navigate it.
+	env.ForeverPanelRoots = {
+		'SettingsPanel', 'GameMenuFrame', 'OpenMailFrame', 'MailFrame', 'BankFrame', 'MerchantFrame', 'AuctionHouseFrame',
+		'ProfessionsFrame', 'ProfessionsBookFrame', 'PlayerSpellsFrame', 'CharacterFrame',
+		'QuestLogFrame', 'WorldMapFrame', 'LFGParentFrame', 'PVEFrame', 'PVPUIFrame',
+		'PVPMatchScoreboard', 'ContainerFrameCombinedBags', 'ArchaeologyFrame', 'ItemSocketingFrame', 'CollectionsJournal',
+	};
+	for _, name in ipairs(env.ForeverPanelRoots) do
+		if name ~= 'OpenMailFrame' and name ~= 'ContainerFrameCombinedBags' then
+			tinsert(env.StandaloneFrameStack, name)
+		end
+	end
+end
+
 env.StaticPopupStack = {};
-env.GroupLootStack   = {};
+env.GroupLootStack   = {'BonusRollFrame'};
 
 for i=1, (NUM_CONTAINER_FRAMES   or 13) do tinsert(env.StandaloneFrameStack, 'ContainerFrame'..i) end
 for i=1, (NUM_GROUP_LOOT_FRAMES  or 4)  do tinsert(env.GroupLootStack,       'GroupLootFrame'..i) end
@@ -180,7 +190,13 @@ env.FramePipelines = { -- global ref, bool or method
 -- Deferred Blizzard addon hooks; pcall-wrapped so one bad hook
 -- does not take the rest of the load callback with it.
 function env.OnAddonLoaded(addOn, script)
-	EventUtil.ContinueOnAddOnLoaded(addOn, GenerateClosure(pcall, script))
+	EventUtil.ContinueOnAddOnLoaded(addOn, function(...)
+		if not script then return end
+		local callback = script
+		script = nil
+		local ok, err = pcall(callback, ...)
+		if not ok then CPAPI.Log('Cursor setup failed for %s: %s', addOn, tostring(err)) end
+	end)
 end
 
 env.Node = LibStub('ConsolePortNode');

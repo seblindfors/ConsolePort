@@ -22,38 +22,19 @@ end
 -- Device selection
 ----------------------------------------------------------------
 -- Renders real devices in a list for individual mapping.
-local function GetRealDevices(defaultDeviceName)
-	local realDevices = {{
-		name = defaultDeviceName or DEFAULT;
-		productID = 0x0;
-		vendorID  = 0x0;
-	}};
-	for i, deviceID in ipairs(C_GamePad.GetAllDeviceIDs()) do
-		local device = C_GamePad.GetDeviceRawState(deviceID)
-		if device then
-			tinsert(realDevices, device)
-		end
-	end
-	return realDevices;
-end
-
-local function GetRealDeviceIDs()
-	local realDeviceIDs = {0x0};
-	for i, deviceID in ipairs(C_GamePad.GetAllDeviceIDs()) do
-		local device = C_GamePad.GetDeviceRawState(deviceID)
-		if device then
-			tinsert(realDeviceIDs, deviceID)
-		end
-	end
-	return realDeviceIDs;
-end
-
-local function GetRawOptions(defaultDeviceName)
-	local options = {};
-	for i, device in ipairs(GetRealDevices(defaultDeviceName)) do
-		tinsert(options, device.name)
-	end
-	return options;
+local function DeviceOptions(defaultName)
+    local ids, names = {0}, {defaultName}
+    local combined = C_GamePad.GetCombinedDeviceID and C_GamePad.GetCombinedDeviceID()
+    for _, id in ipairs(C_GamePad.GetAllDeviceIDs() or {}) do
+        if id ~= 0 and id ~= combined then
+            local device = C_GamePad.GetDeviceRawState(id)
+            if device then
+                ids[#ids+1] = id
+                names[#names+1] = device.name
+            end
+        end
+    end
+    return ids, names
 end
 
 local function ConvertToHex(number)
@@ -80,14 +61,22 @@ local function GetSelectDatapoint()
 			[DP] = db.Data.Select(1, 1);
 		};
 	end
-	DeviceSelectDatapoint[DP]
-		:SetRawOptions(GetRawOptions(ALL))
-		:Set(GetCVarNumberOrDefault(DeviceSelectVariable) + 1)
+    local ids, names = DeviceOptions(ALL)
+    local selected = GetCVarNumberOrDefault(DeviceSelectVariable)
+    local index
+    for i, id in ipairs(ids) do if id == selected then index = i; break end end
+    if not index then
+        index = #ids+1
+        ids[index],names[index] = selected,L'Unknown device selected.'
+    end
+    DeviceSelectDatapoint.deviceIDs = ids
+    DeviceSelectDatapoint[DP]:SetRawOptions(names):Set(index)
 	return DeviceSelectDatapoint;
 end
 
 function DeviceSelect:Init(elementData)
 	local data = elementData:GetData()
+    self.deviceIDs = data.field.deviceIDs
 	xpcall(self.Mount, geterrorhandler(), self, {
 		name      = data.field.name;
 		varID     = data.varID;
@@ -96,8 +85,15 @@ function DeviceSelect:Init(elementData)
 		registry  = db;
 		newObj    = true;
 		callbackFn = function(value)
-			self:OnValueChanged(value)
-			self:Update()
+			if self:IsUserInput() and data.varID == DeviceSelectVariable then
+                local id = self.deviceIDs[value]
+                if id and (id == 0 or C_GamePad.GetDeviceRawState(id)) then
+                    if CPAPI.ForgetMainGamepad then CPAPI.ForgetMainGamepad() end
+                    SetCVar(DeviceSelectVariable, id)
+                end
+            end
+            self:OnValueChanged(value)
+            self:Update()
 		end;
 	})
 	self:Update()
@@ -110,11 +106,13 @@ function DeviceSelect:OnAcquire(new)
 end
 
 function DeviceSelect:GetCurrentDevice()
-	return GetRealDevices()[self:Get()]
+    local id = self:GetCurrentDeviceID()
+    if id == 0 then return {name=DEFAULT, productID=0, vendorID=0} end
+    if id then return C_GamePad.GetDeviceRawState(id) end
 end
 
 function DeviceSelect:GetCurrentDeviceID()
-	return GetRealDeviceIDs()[self:Get()]
+	return self.deviceIDs[self:Get()]
 end
 
 function DeviceSelect:GetHexSlug(vendorID, productID)
@@ -152,7 +150,6 @@ function DeviceSelect:Update()
 	else
 		self:SetText(L'Unknown device selected.')
 	end
-	SetCVar(self.variableID, self:Get() - 1)
 end
 
 ---------------------------------------------------------------
@@ -170,7 +167,9 @@ local function GetEditDatapoint()
 			[DP] = db.Data.Select(1, 1);
 		};
 	end
-	DeviceEditDatapoint[DP]:SetRawOptions(GetRawOptions())
+	local ids, names = DeviceOptions(DEFAULT)
+    DeviceEditDatapoint.deviceIDs = ids
+    DeviceEditDatapoint[DP]:SetRawOptions(names)
 	return DeviceEditDatapoint;
 end
 
@@ -382,7 +381,8 @@ function DeviceProfile:OnActivate()
 				showAlert = 1;
 				fullScreenCover = 1;
 				OnAccept = function()
-					device:ApplyPresetBindings(GetCurrentBindingSet())
+					local ok,reason=db.Gamepad:ApplyUniversalGuideDefaults(false)
+					if not ok then CPAPI.Log('Universal Guide defaults: %s',tostring(reason)) end
 				end;
 				OnHide = function()
 					if device:ConfigHasBluetoothHandling() then
@@ -554,172 +554,20 @@ local BindingPreset = CPAPI.CreateElement('CPBindingPreset', 0, 40)
 ---------------------------------------------------------------
 env.Elements.BindingPreset = BindingPreset;
 
-local BindingPresetIcon = CreateFromMixins(env.Elements.BindingIcon)
-
-local function MakePresetMeta(name, icon)
-	return {
-		Type = db.Gamepad:GetActiveDeviceName();
-		Name = name;
-		Icon = icon;
-	};
-end
-
-local function AddDoubleTooltipLine(tbl, left, right)
-	return tinsert(tbl, {left, right, 1, 1, 1, 1, 1, 1});
-end
-
-local function FindPreset(store, key)
-	for index, datapoint in ipairs(store) do
-		if ( datapoint.key == key and not datapoint.readonly ) then
-			return index, datapoint;
-		end
-	end
-end
-
-function BindingPresetIcon:OnIconChanged(result, saveResult)
-	self.NormalTexture:SetAlpha(not result and 0.25 or 1)
-	self.NormalTexture:SetTexture(result or CPAPI.GetAsset([[Textures\Button\EmptyIcon]]))
-	if saveResult then
-		local data = self:GetParent():GetElementData():GetData()
-		data.meta.Icon = result;
-	end
-end
-
-function BindingPresetIcon:OnClick()
-	local data = self:GetParent():GetElementData():GetData()
-	env:TriggerEvent('OnBindingPresetIconClicked',
-		data.meta.Name,
-		data.meta.Icon,
-		self,
-		self.OnIconChanged
-	);
-end
-
 function BindingPreset:OnAcquire(new)
 	if new then
 		InitializeSetting(self, BindingPreset)
-		self:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
-		self:SetScript('OnClick', BindingPreset.OnClick)
-
-		CPAPI.Specialize(self.Icon, BindingPresetIcon)
-
-		local base = env.Settings.Base;
-		self:HookScript('OnEnter', base.OnEnter)
-		self:HookScript('OnLeave', base.OnLeave)
-
-		self.UpdateTooltip  = base.UpdateTooltip;
-		self.leftClickHint  = APPLY;
-		self.rightClickHint = EDIT;
+		self:RegisterForClicks('LeftButtonUp')
+		self:SetScript('OnClick', BindingPreset.Apply)
+		self.Icon:EnableMouse(false)
+		self.leftClickHint = APPLY
 	end
 end
 
 function BindingPreset:Init(elementData)
 	local data = elementData:GetData()
 	self:SetText(data.meta.Name)
-	self.Icon:SetEnabled(not data.readonly)
 	self.Icon.NormalTexture:SetTexture(data.meta.Icon)
-
-	self.tooltipDoubles = {};
-	if data.meta.Type then
-		AddDoubleTooltipLine(self.tooltipDoubles, TYPE, data.meta.Type)
-	end
-	if data.meta.Class then
-		for i=1, GetNumClasses() do
-			local className, classID = GetClassInfo(i)
-			if (data.meta.Class == classID) then
-				AddDoubleTooltipLine(self.tooltipDoubles, CLASS, className)
-			end
-		end
-	end
-	if data.meta.Spec and GetSpecializationInfoByID then
-		local specName = select(2, GetSpecializationInfoByID(data.meta.Spec))
-		if specName then
-			AddDoubleTooltipLine(self.tooltipDoubles, SPECIALIZATION, specName)
-		end
-	end
-	local realm = data.key and data.key:match('^.*%)%s*(.+)$');
-	if realm then
-		AddDoubleTooltipLine(self.tooltipDoubles, L'Realm', realm)
-	end
-end
-
-function BindingPreset:OnClick(button)
-	if ( button == 'RightButton' ) then
-		return self:Edit()
-	end
-	return self:Apply()
-end
-
-function BindingPreset:Edit()
-	local data = self:GetElementData():GetData()
-	if data.readonly then
-		return CPAPI.Log('Preset %s cannot be modified.', data.meta.Name)
-	end
-	CPAPI.Popup('ConsolePort_Modify_Binding_Preset', {
-		text = EDIT..': %s';
-		button1 = SAVE_CHANGES;
-		button2 = CANCEL;
-		button3 = DELETE;
-		hasEditBox = 1;
-		OnShow = function(self, data)
-			local editBox = self.editBox or self:GetEditBox();
-			editBox:SetText(data.key)
-		end;
-		OnAccept = function(popup, data)
-			local editBox = popup.editBox or popup:GetEditBox();
-			local newKey  = editBox:GetText():trim()
-			local oldKey  = data.key;
-			if ( newKey == '' ) then
-				return CPAPI.Log('Preset key cannot be empty.')
-			end
-			if ( newKey == data.key ) then
-				return CPAPI.Log('Preset key is unchanged.')
-			end
-			self:Rename(oldKey, newKey, data)
-		end;
-		OnAlt = function(_, data)
-			self:Delete(data)
-		end;
-	}, data.meta.Name, nil, data)
-end
-
-function BindingPreset:Rename(old, new, data)
-	-- TODO: This is a bit hacky, and eventually the whole "Shared"
-	-- data structure should probably be reevaluated.
-
-	if db.Shared.Data[new] then
-		return CPAPI.Log('Preset key %s already exists.', new)
-	end
-
-	local meta = MakePresetMeta(new, data.meta.Icon)
-
-	db.Shared.Data[new] = db.Shared.Data[old];
-	db.Shared.Data[old] = nil;
-	db.Shared.Data[new].Meta = meta;
-	db.Shared:CollectCharacterGarbage()
-	data.key, data.meta = new, meta;
-
-	local _, object = FindPreset(data.store, old)
-	if object then
-		object.key, object.meta = new, meta;
-	end
-
-	env:TriggerEvent('Settings.OnDirty')
-end
-
-function BindingPreset:Delete(data)
-	-- TODO: This is a bit hacky, and eventually the whole "Shared"
-	-- data structure should probably be reevaluated.
-
-	if db.Shared:RemoveData(data.key, 'Bindings') then
-		CPAPI.Log('Preset %s has been deleted.', data.meta.Name)
-		local index = FindPreset(data.store, data.key)
-		if index then
-			tremove(data.store, index)
-		end
-		db.Shared:CollectCharacterGarbage()
-		env:TriggerEvent('Settings.OnDirty')
-	end
 end
 
 function BindingPreset:Apply()
@@ -735,17 +583,8 @@ function BindingPreset:Apply()
 		showAlert = 1;
 		fullScreenCover = 1;
 		OnAccept = function(_, data)
-			if data.device then
-				for combination, binding in pairs(data.device:ApplyPresetBindings(GetCurrentBindingSet())) do
-					env:TriggerEvent('OnBindingChanged', combination, binding)
-				end
-			else
-				for button, set in pairs(data.preset) do
-					for modifier, binding in pairs(set) do
-						env:SetBinding(modifier..button, binding, true)
-					end
-				end
-				CPAPI.SaveBindings()
+			for combination, binding in pairs(data.device:ApplyPresetBindings(GetCurrentBindingSet())) do
+				env:TriggerEvent('OnBindingChanged', combination, binding)
 			end
 			CPAPI.Log('Preset %s has been applied.', data.meta.Name)
 		end;
@@ -764,50 +603,20 @@ function BindingPreset:Data(datapoint)
 end
 
 ---------------------------------------------------------------
-local BindingPresetAdd = CPAPI.CreateElement('CPBindingPresetAdd', 0, 40)
----------------------------------------------------------------
-env.Elements.BindingPresetAdd = BindingPresetAdd;
-
-function BindingPresetAdd:OnAcquire(new)
-	if new then
-		InitializeSetting(self, BindingPresetAdd)
-		self:SetText(ADD)
-		self.Icon:EnableMouse(false)
-		self.Icon.NormalTexture:SetTexture([[Interface\PaperDollInfoFrame\Character-Plus]])
-		self:SetScript('OnClick', self.OnClick)
-	end
+local MainGamepad = CPAPI.CreateElement('CPMainGamepadSetting', 0, 40)
+env.Elements.MainGamepad = MainGamepad
+function MainGamepad:OnAcquire(new)
+    if new then
+        InitializeSetting(self, MainGamepad)
+        self:SetText('Press here to set main gamepad')
+        self.Icon:EnableMouse(false)
+        self.Icon.NormalTexture:SetTexture(CPAPI.GetAsset([[Icons\64\xbox_c_options]]))
+        self:SetScript('OnClick', MainGamepad.OnClick)
+    end
 end
-
-function BindingPresetAdd:OnClick()
-	env:TriggerEvent('OnBindingPresetAddClicked', self, self.OnAdded)
-end
-
-function BindingPresetAdd:OnAdded(icon, _, name)
-	name = name and name:trim() or nil;
-	if ( not name or name:len() == 0 ) then
-		return CPAPI.Log('Preset name cannot be empty.')
-	end
-	if not icon then
-		return CPAPI.Log('Preset icon cannot be empty.')
-	end
-
-	local data = self:GetElementData():GetData()
-	local entry = db.Shared.Data[name] or {};
-	db.Shared.Data[name] = entry;
-
-	entry.Bindings = db.Gamepad:GetBindings(true)
-	entry.Meta = MakePresetMeta(name, icon)
-
-	local dp, store = data.add(entry.Meta, data.make(entry.Bindings), false, name)
-	dp.store = store;
-
-	env:TriggerEvent('Settings.OnDirty')
-	CPAPI.Log('Preset %s has been created.', name)
-end
-
-function BindingPresetAdd:Data(datapoint)
-	return {
-		add   = datapoint.add;
-		make  = datapoint.make;
-	};
+function MainGamepad:OnClick()
+    self:SetChecked(false)
+    local ok,message=CPAPI.SetSoleMainGamepad()
+    CPAPI.Log('%s',message)
+    if ok then env:TriggerEvent('Settings.OnDirty') end
 end

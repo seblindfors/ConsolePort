@@ -450,6 +450,19 @@ function CPAPI.EventHandler(handler, events)
 	return handler;
 end
 
+-- The native result is target-specific and unavailable for some objects.
+function CPAPI.GetInteractionRange(unit)
+	if InCombatLockdown() then return end
+	if UnitIsInInteractRange then
+		local eligible = CPAPI.Scrub(UnitIsInInteractRange(unit))
+		if eligible ~= nil then return eligible end
+	end
+	local guid = CPAPI.Scrub(UnitGUID(unit))
+	if guid and guid:match('^Creature%-') and CanLootUnit then
+		return CPAPI.Scrub(select(2, CanLootUnit(guid)))
+	end
+end
+
 CPAPI.IsEventValid = C_EventUtils and (function(event)
 	return type(event) == 'string' and C_EventUtils.IsEventValid(event)
 end) or (function()
@@ -461,7 +474,33 @@ end) or (function()
 	end
 end)()
 
- function CPAPI.RegisterFrameForEvents(frame, events)
+-- Owns the ordinary (non-unit) events of one feature's dedicated frame.
+-- Apply the union of enabled groups without disturbing shared subscriptions.
+function CPAPI.CreateEventSubscription(frame, groups, enabled)
+	local active, wanted = {}, {}
+	return function()
+		wipe(wanted)
+		for key, events in pairs(groups) do
+			if enabled(key) then
+				for _, event in ipairs(events) do wanted[event] = true end
+			end
+		end
+		for event in pairs(active) do
+			if not wanted[event] then
+				frame:UnregisterEvent(event)
+				active[event] = nil
+			end
+		end
+		for event in pairs(wanted) do
+			if not active[event] and CPAPI.IsEventValid(event) then
+				frame:RegisterEvent(event)
+				active[event] = true
+			end
+		end
+	end
+end
+
+function CPAPI.RegisterFrameForEvents(frame, events)
 	for _, event in pairs(events) do
 		if CPAPI.IsEventValid(event) then
 			frame:RegisterEvent(event)

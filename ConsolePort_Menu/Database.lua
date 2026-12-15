@@ -17,11 +17,7 @@ ConsolePort:AddVariables({
 		desc = 'Font size of the ring slice buttons.';
 		deps = { gameMenuEnable = true };
 	};
-	gameMenuCustomSet = _{Data.Bool(false);
-		name = 'Use Custom Button Set';
-		desc = 'Use a custom set of buttons for the game menu, otherwise the button set will be dynamically determined.';
-		deps = { gameMenuEnable = true };
-	};
+	gameMenuCustomSet = _{Data.Bool(false); hide = true; personalRetained = true; };
 	gameMenuAccept = _{Data.Button('PAD1');
 		name = 'Primary Button';
 		desc = 'Performs an action and closes the menu.';

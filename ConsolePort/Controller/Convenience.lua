@@ -3,6 +3,33 @@
 ---------------------------------------------------------------
 local _, db, L = ...; L = db.Locale;
 
+local previousPropagation = {}
+local function RestorePointerPropagation(frame)
+	local previous = previousPropagation[frame]
+	if previous == nil then return end
+	if InCombatLockdown() then
+		db:RunSafeKey(frame, RestorePointerPropagation, frame)
+		return
+	end
+	previousPropagation[frame] = nil
+	if frame:GetPropagateKeyboardInput() then frame:SetPropagateKeyboardInput(previous) end
+end
+
+local function AllowPropagation(frame)
+	if not InCombatLockdown() and previousPropagation[frame] == nil then
+		previousPropagation[frame] = frame:GetPropagateKeyboardInput()
+		frame:SetPropagateKeyboardInput(true)
+	end
+end
+
+local function ForwardPointerClick(frame, button)
+	if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and db.Gamepad.IsPointerClickChord and db.Gamepad:IsPointerClickChord(button) then
+		AllowPropagation(frame)
+		return true
+	end
+	RestorePointerPropagation(frame)
+end
+
 -- Remove the need to type 'DELETE' when removing rare or better quality items
 do  local DELETE_ITEM = CopyTable(StaticPopupDialogs.DELETE_ITEM);
 	DELETE_ITEM.timeout = 5; -- also add a timeout
@@ -41,16 +68,38 @@ do local MovieControls = {
 	};
 
 	local function MovieOnGamePadButtonDown(controls, self, button)
+		if ForwardPointerClick(self, button) then return end
+		local binding = GetBindingFromClick(button)
+		if self == CinematicFrame then
+			if CinematicFrame_OnGamePadButtonDown then
+				if InputUtil and InputUtil.IsGamepadUIEnabled() then
+					if GamepadMode.IsBindingGroupActive(self.binding) or button == GAMEPAD_MENU_RIGHT or button == GAMEPAD_FACE_RIGHT then return end
+				elseif binding == 'TOGGLEGAMEMENU' then
+					return
+				end
+			end
+			if not self.isRealCinematic then
+				if IsInCinematicScene() then
+					if not CanCancelScene() then return end
+				elseif not CanExitVehicle() then return end
+			end
+		end
 		if controls.PAD1 and controls.PAD2 then
 			controls.PAD1:SetText(('%s %s'):format(GetBindingText('PAD1', '_ABBR'), YES))
 			controls.PAD2:SetText(('%s %s'):format(GetBindingText('PAD2', '_ABBR'), NO))
 		end
 
-		local binding = GetBindingFromClick(button)
 		if controls[button] then
+			if not controls[button]:IsVisible() then
+				(self.CloseDialog or self.closeDialog):Show()
+				return
+			end
+			if self == CinematicFrame then
+				CPAPI.LastCinematicPad = { at = GetTime(), button = button, confirmVisible = controls[button]:IsVisible() }
+			end
 			controls[button]:Click()
 		elseif ( binding == 'SCREENSHOT' or binding == 'TOGGLEMUSIC' or binding == 'TOGGLESOUND' ) then
-			self:SetPropagateKeyboardInput(true)
+			AllowPropagation(self)
 		else
 			(self.CloseDialog or self.closeDialog):Show()
 		end
@@ -59,6 +108,7 @@ do local MovieControls = {
 	for frame, controls in pairs(MovieControls) do
 		if frame then
 			frame:HookScript('OnGamePadButtonDown', GenerateClosure(MovieOnGamePadButtonDown, controls))
+			frame:HookScript('OnHide', RestorePointerPropagation)
 		end
 	end
 end
@@ -138,6 +188,7 @@ if ColorPickerFrame then
 		end
 	end)
 	ColorPickerFrame:SetScript('OnGamePadButtonDown', function(self, button)
+		if ForwardPointerClick(self, button) then return end
 		if controls[button] then
 			controls[button]:Click()
 		end
@@ -158,6 +209,7 @@ if ColorPickerFrame then
 		end
 	end)
 	ColorPickerFrame:HookScript('OnHide', function(self)
+		RestorePointerPropagation(self)
 		db.Radial:ToggleFocusFrame(self, false)
 		if oldNode then
 			ConsolePort:SetCursorNode(oldNode)
@@ -175,19 +227,19 @@ end
 local Handler = CPAPI.CreateEventHandler({'Frame', '$parentConvenienceHandler', ConsolePort}, {
 	'MERCHANT_SHOW';
 	'MERCHANT_CLOSED';
-	'BAG_UPDATE_DELAYED';
 	'QUEST_AUTOCOMPLETE';
 	'TRADE_SHOW';
 	'TRADE_CLOSED';
 })
 
 Handler.SellJunkHelper = function(item)
-	local isUnlimited  = Handler.autoSellUnlimited;
-	local isJunkItem   = C_Item.GetItemQuality(item) == Enum.ItemQuality.Poor;
-	local isEquippable = C_Item.IsEquippableItem(C_Item.GetItemLink(item))
-
-	if isJunkItem and (isUnlimited or not isEquippable) then
-		C_Container.UseContainerItem(item:GetBagAndSlot())
+	local bag, slot = item:GetBagAndSlot()
+	local info = C_Container.GetContainerItemInfo(bag, slot)
+	if not info or info.isLocked or info.hasNoValue or info.quality ~= Enum.ItemQuality.Poor then return end
+	if CPAPI.ProtectCleanupItem(bag,slot,info) then return end
+	if Handler.autoSellUnlimited or (info.hyperlink and not C_Item.IsEquippableItem(info.hyperlink)) then
+		if CPAPI.JournalHealth then CPAPI.JournalHealth.Attempt('junk',bag,slot,info.itemID) end
+		C_Container.UseContainerItem(bag, slot)
 	end
 end
 
@@ -197,10 +249,9 @@ end
 
 function Handler:MERCHANT_SHOW()
 	CPAPI.IsMerchantAvailable = true;
-	if db('autoSellJunk') then
-		self.autoSellUnlimited = UnitLevel('player') >= db('autoSellJunkLevelLimit');
-		CPAPI.IteratePlayerInventory(self.SellJunkHelper)
-	end
+	if not db('autoSellJunk') or InCombatLockdown() or GetCursorInfo() then return end
+	self.autoSellUnlimited = UnitLevel('player') >= db('autoSellJunkLevelLimit')
+	CPAPI.IteratePlayerInventory(self.SellJunkHelper)
 end
 
 function Handler:TRADE_SHOW()
@@ -211,14 +262,63 @@ function Handler:TRADE_CLOSED()
 	CPAPI.IsTradeAvailable = nil;
 end
 
-function Handler:BAG_UPDATE_DELAYED()
-	-- repeat attempt to auto-sell junk to handle server throttling
-	if CPAPI.IsMerchantAvailable then
-		self:MERCHANT_SHOW()
-	end
-end
-
 function Handler:QUEST_AUTOCOMPLETE(...)
 	-- automatically show autocomplete quests
 	ShowQuestComplete(...)
+end
+
+
+if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and ToggleAllBags and OpenBag and IsBagOpen
+	and Enum and Enum.BagIndex and C_Container and C_Container.GetContainerNumSlots then
+	local function openReagentBag()
+		local reagentBag = Enum.BagIndex.ReagentBag
+		if not InCombatLockdown() and reagentBag and (not CPAPI.IsCamelotVersion or reagentBag <= (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or -1))
+			and IsBagOpen(0) and not IsBagOpen(reagentBag)
+			and C_Container.GetContainerNumSlots(reagentBag) > 0 then
+			OpenBag(reagentBag)
+		end
+	end
+	if OpenAllBags then hooksecurefunc('OpenAllBags', openReagentBag) end
+end
+
+if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and IsBagOpen and OpenBag and CloseAllBags and (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS) then
+	local combatBags = CreateFrame('Frame')
+	local interrupted, internal
+	local function observeBags(bags,open)
+		if not CPAPI.JournalCheckpoint then return end
+		local expected=open and 'previously open bags' or 'closed bags'
+		for _,bag in ipairs(bags) do
+			if (not not IsBagOpen(bag))~=open then
+				return CPAPI.JournalCheckpoint('combatBags','incomplete',expected,bag)
+			end
+		end
+		CPAPI.JournalCheckpoint('combatBags','observed',expected,#bags)
+	end
+	local function abandon() if not internal then interrupted = nil end end
+	for _, name in ipairs({'ToggleAllBags','ToggleBag','OpenBag','OpenAllBags','CloseBag','CloseAllBags','ToggleBackpack','OpenBackpack','CloseBackpack'}) do
+		if type(_G[name])=='function' then hooksecurefunc(name, abandon) end
+	end
+	for _,event in ipairs({'PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','PLAYER_LEAVING_WORLD','PLAYER_DEAD','BANKFRAME_OPENED','MERCHANT_SHOW'}) do combatBags:RegisterEvent(event) end
+	combatBags:SetScript('OnEvent',function(_,event)
+		if event=='PLAYER_REGEN_DISABLED' then
+			local bags={}
+			for bag=0,NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS do
+				if IsBagOpen(bag) then bags[#bags+1]=bag end
+			end
+			if #bags>0 then
+				internal=true
+				CloseAllBags()
+				internal=nil
+				interrupted=bags
+				observeBags(bags,false)
+			end
+		elseif event=='PLAYER_REGEN_ENABLED' then
+			local bags=interrupted
+			interrupted=nil
+			if not bags or InCombatLockdown() or UnitIsDeadOrGhost('player') or GameMenuFrame:IsShown()
+				or GetUIPanel and (GetUIPanel('center') or GetUIPanel('left') or GetUIPanel('doublewide')) then return end
+			for _,bag in ipairs(bags) do if not IsBagOpen(bag) then OpenBag(bag) end end
+			observeBags(bags,true)
+		else interrupted=nil end
+	end)
 end

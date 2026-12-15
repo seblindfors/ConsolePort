@@ -10,24 +10,38 @@ local SPELL_MENU_SIZE = 440;
 ---------------------------------------------------------------
 
 function SpellMenu:SetSpell(spellID)
-	self:SetDisplaySpell(spellID)
+	CPAPI.JournalAdventure('spellMenu','openAttempt',spellID)
+	if InCombatLockdown() or type(spellID) ~= 'number' or spellID <= 0 or not self:SetDisplaySpell(spellID) then
+		CPAPI.JournalAdventure('spellMenu','openUnavailable',spellID)
+		return self:Hide()
+	end
 	self:SetWidth(SPELL_MENU_SIZE)
 	self:SetTooltip()
 	self:SetCommands()
 	self:FixHeight()
 	self:Show()
 	self:RedirectCursor()
+	if C_Spell.IsSpellDataCached and C_Spell.RequestLoadSpellData and not C_Spell.IsSpellDataCached(spellID) then
+		self:RegisterEvent('SPELL_DATA_LOAD_RESULT')
+		C_Spell.RequestLoadSpellData(spellID)
+	end
 end
 
 function SpellMenu:SetDisplaySpell(spellID)
 	self:SetSpellID(spellID)
 	if self:IsSpellEmpty() then
-		return self:Hide()
+		return
 	end
 	local name, subtext = self:GetSpellName(), self:GetSpellSubtext();
+	name = name or tostring(spellID)
 	local hasSubtext = subtext and subtext ~= '';
 	self.Portrait.Icon:SetTexture(self:GetSpellTexture())
 	self.Name:SetText(hasSubtext and ('%s: %s'):format(name, WHITE_FONT_COLOR:WrapTextInColorCode(subtext)) or name)
+	return true
+end
+
+function SpellMenu:CanExecuteCommand()
+	return self:IsShown() and not InCombatLockdown() and not self:IsSpellEmpty()
 end
 
 ---------------------------------------------------------------
@@ -46,12 +60,13 @@ end
 -- Commands
 ---------------------------------------------------------------
 function SpellMenu:Pickup()
-	C_Spell.PickupSpell(self:GetSpellID())
+	if not GetCursorInfo() then C_Spell.PickupSpell(self:GetSpellID()) end
 	self:Hide()
 end
 
 function SpellMenu:AddUtilityRingCommand()
 	local link = self:GetSpellLink()
+	if not self:GetSpellName() then return end
 	local action = {
 		type  = 'spell';
 		spell = self:GetSpellName();
@@ -137,7 +152,8 @@ function SpellMenu:ClearTooltip()
 end
 
 function SpellMenu:DisplayBindingsForSpellID(spellID)
-	if not spellID then return self.BindingHeader:Hide() end;
+	self.BindingHeader:Hide()
+	if not spellID then return end
 	local actionButtons = C_ActionBar.FindSpellActionButtons(spellID)
 	if actionButtons then
 		local slugs = {};
@@ -181,7 +197,18 @@ end
 ---------------------------------------------------------------
 -- Handlers and init
 ---------------------------------------------------------------
+function SpellMenu:SPELL_DATA_LOAD_RESULT(spellID, success)
+	if spellID ~= self:GetSpellID() or not self:IsShown() then return end
+	self:UnregisterEvent('SPELL_DATA_LOAD_RESULT')
+	if success and self:SetDisplaySpell(spellID) then
+		self:SetTooltip()
+		self:SetCommands()
+		self:FixHeight()
+	end
+end
+
 function SpellMenu:OnHide()
+	if C_Spell.IsSpellDataCached then self:UnregisterEvent('SPELL_DATA_LOAD_RESULT') end
 	self.BindingHeader:Hide()
 end
 
@@ -190,6 +217,7 @@ function SpellMenu:OnCursorChanged(isDefault, cursorType, oldCursorType)
 	if ConsolePortConfig and ConsolePortConfig:IsShown() then return end;
 
 	local placer = ConsolePortActionPlacer;
+	if placer and placer.placing then return end
 	if ( isDefault and oldCursorType == Enum.UICursorType.Spell ) then
 		if ( placer and placer:IsShown() and not placer.placing ) then
 			placer:Hide()

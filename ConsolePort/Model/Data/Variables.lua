@@ -13,10 +13,18 @@ local unpack, _, db = unpack, ...; _ = CPAPI.Define; db.Data();
 ------------------------------------------------------------------------------------------------------------
 db:Register('Variables', CPAPI.Callable({
 	_(GENERAL, SETTING_GROUP_SYSTEM);
+	_('Controller Immersion', SETTING_GROUP_SYSTEM);
+	automaticInputSwitching = _{Bool(false); name="Automatic Input Switching"; desc="Switch between native and controller action bars when your input changes."; };
+	companionMode = _{Bool(false); name='Companion Mode'; desc='Let a second physical controller operate a cosmetic companion from your owned battle pets. Enable using the primary controller.'; };
+	dynamicControllerLighting = _{Bool(not not CPAPI.HasGamepadLight); name = 'Dynamic Controller Lighting';
+		desc = 'Change controller light color and brightness with your gameplay state.'; hide = not CPAPI.HasGamepadLight; };
+	dynamicControllerVibration = _{Bool(not not CPAPI.HasGamepadVibration); name = 'Dynamic Controller Vibration';
+		desc = 'Use short vibration patterns for supported gameplay events. Enabling plays a brief hardware check.'; hide = not CPAPI.HasGamepadVibration; };
+	_(GENERAL, SETTING_GROUP_SYSTEM);
 	useCharacterSettings = _{Bool(false);
-		name = 'Character Specific';
+		name = 'Use character-specific settings';
 		desc = 'Use character specific addon settings for this character.';
-		list = 'ConsolePort';
+		list = 'ConsolePort VR';
 	};
 	actionPageCondition = _{String(nil);
 		name = 'Action Page Condition';
@@ -33,13 +41,56 @@ db:Register('Variables', CPAPI.Callable({
 		desc = 'Override class theme for interface styling.';
 		hide = true;
 	};
-	scanContainers = _{String('UIParent');
+	scanContainers = _{hide = true; personalRetained = true; String('UIParent');
 		name = 'Frame Scan Containers';
 		desc = 'Comma-separated list of container frames to scan for unit frames and action buttons.';
 		note = 'Container names are resolved from the global environment. Invalid entries are ignored; if no entry resolves, UIParent is used.';
 		advd = true;
 	};
 	--------------------------------------------------------------------------------------------------------
+	_('World Map', SETTING_GROUP_SYSTEM);
+	revealUnexploredMap = _{Bool(false); name='Reveal Unexplored Map Areas'; desc='Display native zone artwork on supported World Maps, including the smaller quest-log view. Exploration progress is unchanged.';};
+	showMissingPortals = _{Bool(false); name='Show Missing Portals'; desc='Show mapped portal entrances without an individual Blizzard marker. Select an entrance to track a waypoint.'; hide=not CPAPI.IsRetailVersion;};
+	_('Character Synchronization', SETTING_GROUP_SYSTEM);
+	syncVRBindings = _{Bool(false); name='Synchronize bindings'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	syncVRRings = _{Bool(false); name='Synchronize rings'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	syncVRCamera = _{Bool(false); name='Synchronize camera'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	syncVRHUD = _{Bool(false); name='Synchronize HUD'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	syncVRLighting = _{Bool(false); name='Synchronize lighting'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	syncVRVibration = _{Bool(false); name='Share vibration preferences between characters'; desc='Share future changes to the vibration preference with your participating characters on this client.';};
+	syncVRTargeting = _{Bool(false); name='Synchronize targeting'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	syncVRMap = _{Bool(false); name='Synchronize map'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	syncVRPreferences = _{Bool(false); name='Synchronize preferences'; desc='Share future compatible changes between participating characters on this client. Existing values are kept on first enrollment.';};
+	_('Dynamic Camera', SETTING_GROUP_SYSTEM);
+	dc7Enabled = _{Bool(not not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera)); name = 'Enable immersive camera'; desc = 'Use ConsolePort VR situation profiles. Disable DynamicCam to give ConsolePort VR camera control.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Explore = _{Bool(true); name = 'Outdoor exploration'; desc = 'Use the exploration distance outdoors.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7ExploreDistance = _{deps = { dc7Explore = true }; Range(16, 1, 1, 39); name = 'Outdoor exploration distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Indoor = _{Bool(true); name = 'Indoor exploration'; desc = 'Apply the indoor distance after the doorway delay.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7IndoorDistance = _{deps = { dc7Indoor = true }; Range(12, 1, 1, 39); name = 'Indoor exploration distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Mount = _{Bool(true); name = 'Ground mount'; desc = 'Use the mounted distance on the ground.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7MountDistance = _{deps = { dc7Mount = true }; Range(20, 1, 1, 39); name = 'Ground mount distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Flight = _{Bool(true); name = 'Flight'; desc = 'Use the flight distance while airborne in flight.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7FlightDistance = _{deps = { dc7Flight = true }; Range(26, 1, 1, 39); name = 'Flight distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Combat = _{Bool(true); name = 'Combat'; desc = 'Only widen the view when entering combat.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7CombatDistance = _{deps = { dc7Combat = true }; Range(18, 1, 1, 39); name = 'Combat distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Boss = _{Bool(true); name = 'Boss encounter'; desc = 'Only widen the view during an encounter.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7BossDistance = _{deps = { dc7Boss = true }; Range(29, 1, 1, 39); name = 'Boss encounter distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Dialogue = _{Bool(true); name = 'NPC conversation'; desc = 'Move closer during quest or gossip conversations until you move or take control.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7DialogueDistance = _{deps = { dc7Dialogue = true }; Range(6, 1, 1, 39); name = 'NPC conversation distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7AFK = _{Bool(not not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera)); name = 'AFK cinematic'; desc = 'Use the AFK view when safe. Input ends the cinematic.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7AFKDistance = _{deps = { dc7AFK = true }; Range(20, 1, 1, 39); name = 'AFK cinematic distance'; desc = 'Target distance in yards. The client zoom limit takes precedence.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Duration = _{Range(1.2, 0.1, 0.2, 5); name = 'Transition duration'; desc = 'Seconds to move between camera distances.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Smooth = _{Bool(true); name = 'Ease in and out'; desc = 'Use a smooth start and finish. Clear for linear movement.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Delay = _{Range(0.5, 0.1, 0, 4); name = 'Activation delay'; desc = 'Seconds a new situation must remain active.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Restore = _{Range(1.2, 0.1, 0, 8); name = 'Restoration delay'; desc = 'Seconds before returning to a lower-priority profile.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Doorway = _{Range(0.7, 0.1, 0, 5); name = 'Doorway delay'; desc = 'Minimum dwell time when entering or leaving an indoor profile.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Pitch = _{Bool(not not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera)); name = 'Subtle ground pitch'; desc = 'Gently tilt during automatic ground zoom transitions.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Tilt = _{Range(1.5, 0.5, 0, 5); name = 'Ground pitch amount'; desc = 'Maximum relative tilt in degrees during a full ground transition.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Rotate = _{Bool(true); name = 'Rotate while AFK'; desc = 'Pan slowly while the AFK cinematic is active.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Fade = _{Bool(not not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera)); name = 'Dim interface while AFK'; desc = 'Fade to 30 percent of the current interface opacity.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Reactive = _{Bool(not not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera)); name = 'Reactive manual zoom'; desc = 'Quick successive zoom inputs add distance, scaled down near the character.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Boost = _{Range(1, 0.25, 0, 3); name = 'Reactive zoom strength'; desc = 'Extra distance per repeated input at a wide zoom.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
+	dc7Defaults = _{Bool(false); name = 'Restore camera defaults'; desc = 'Reset only Dynamic Camera settings in this profile, including the master switch.'; hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverCamera); };
 	_('Movement', SETTING_GROUP_SYSTEM);
 	--------------------------------------------------------------------------------------------------------
 	mvmtAnalog = _{Bool(true);
@@ -47,12 +98,12 @@ db:Register('Variables', CPAPI.Callable({
 		desc = 'Movement is analog, translated from your movement stick angle.';
 		note = 'Disable to use discrete legacy movement controls.';
 	};
-	mvmtStrafeAngleTravel = _{Range(0, 5, 0, 180);
+	mvmtStrafeAngleTravel = _{Range(115, 5, 0, 180);
 		name = 'Strafe Angle (Travel)';
 		desc = 'Controls when your character transitions from strafing to facing your movement stick direction. Expressed in degrees, from looking straight forward.';
 		note = 'When set to zero, always face your movement stick direction.\nWhen set to max, never face your movement stick direction.';
 	};
-	mvmtStrafeAngleCombat = _{Range(180, 5, 0, 180);
+	mvmtStrafeAngleCombat = _{Range(115, 5, 0, 180);
 		name = 'Strafe Angle (Combat)';
 		desc = 'Controls when your character transitions from strafing to facing your movement stick direction while in combat. Expressed in degrees, from looking straight forward.';
 		note = 'When set to zero, always face your movement stick direction.\nWhen set to max, never face your movement stick direction.';
@@ -61,14 +112,13 @@ db:Register('Variables', CPAPI.Callable({
 		name = 'Run / Walk Threshold';
 		desc = 'Controls when your character starts running. Expressed as a fraction of your total movement stick radius.';
 	};
-	mvmtTurnWithCamera = _{Map(db:GetCVar('GamePadTurnWithCamera', 2), {[0] = NEVER, [1] = 'In Combat', [2] = ALWAYS, [3] = 'Out of Combat'});
+	mvmtTurnWithCamera = _{Map(3, {[0] = NEVER, [1] = 'In Combat', [2] = ALWAYS, [3] = 'Out of Combat'});
 		name = 'Turn Character With Camera';
 		desc = 'Turn your character facing when you turn your camera angle.';
 	};
-	mvmtStrafeAngleJumpEnable = _{Bool(false);
+	mvmtStrafeAngleJumpEnable = _{Bool(true);
 		name = 'Enable Strafe Angle (Jump)';
 		desc = 'Enable separate strafe angle threshold for when your character is in the air.';
-		advd = true;
 	};
 	mvmtStrafeAngleJump = _{Range(0, 5, 0, 180);
 		name = 'Strafe Angle (Jump)';
@@ -77,22 +127,8 @@ db:Register('Variables', CPAPI.Callable({
 		advd = true;
 		deps = { mvmtStrafeAngleJumpEnable = true };
 	};
-	mvmtStrafeAngleTravelMacro = _{String(nil);
-		name = 'Strafe Angle Macro Condition (Travel)';
-		desc = 'Macro condition to override the strafe angle threshold for travel.';
-		note = 'Takes the format of...\n'
-			.. BLUE'[condition] angle; nil'
-			.. '\n...where each condition/angle is separated by a semicolon, and "nil" clears the override.';
-		advd = true;
-	};
-	mvmtStrafeAngleCombatMacro = _{String(nil);
-		name = 'Strafe Angle Macro Condition (Combat)';
-		desc = 'Macro condition to override the strafe angle threshold for combat.';
-		note = 'Takes the format of...\n'
-			.. BLUE'[condition] angle; nil'
-			.. '\n...where each condition/angle is separated by a semicolon, and "nil" clears the override.';
-		advd = true;
-	};
+	mvmtStrafeAngleTravelMacro = _{String(nil); hide = true; personalRetained = true; };
+	mvmtStrafeAngleCombatMacro = _{String(nil); hide = true; personalRetained = true; };
 	--------------------------------------------------------------------------------------------------------
 	_(BINDING_HEADER_TARGETING, BINDING_HEADER_TARGETING);
 	--------------------------------------------------------------------------------------------------------
@@ -106,7 +142,7 @@ db:Register('Variables', CPAPI.Callable({
 		desc = 'Target friends automatically by looking at them.';
 		note = 'A friendly soft target can be acquired while having an enemy hard target.';
 	};
-	trgtEnemyIcon = _{Bool(db:GetCVar('SoftTargetIconEnemy', false));
+	trgtEnemyIcon = _{Bool(true);
 		name = 'Show Enemy Target Icon';
 		desc = 'Show icon above the current enemy soft target.';
 		deps = { trgtEnemy = function(value) return value > 0 end };
@@ -140,7 +176,7 @@ db:Register('Variables', CPAPI.Callable({
 	trgtAnyTabTarget = _{Map(1, {[0] = OFF, [1] = 'Hostile', [2] = 'Friendly'});
 		name = 'Target Any Tab Targeting';
 		desc = 'Pressing Target Any (Hold) first selects the nearest enemy or friend. The reticle then adjusts the pick while held.';
-		hide = not C_GamepadTargeting or nil;
+		hide = not C_GamepadTargeting or (CPAPI.IsCamelotVersion and not CPAPI.CanTargetAny()) or nil;
 	};
 	--------------------------------------------------------------------------------------------------------
 	_(UNIT_FRAME_DROPDOWN_SUBSECTION_TITLE_INTERACT, BINDING_HEADER_TARGETING);
@@ -149,7 +185,7 @@ db:Register('Variables', CPAPI.Callable({
 		name = 'Enable Player Interact';
 		desc = 'Open unit menu when interacting with other players.';
 	};
-	trgtPlayerInteractFriendlyOnly = _{Bool(false);
+	trgtPlayerInteractFriendlyOnly = _{Bool(true);
 		name = 'Friendly Players Only';
 		desc = 'Only open the unit menu when interacting with friendly players.';
 		deps = { trgtEnablePlayerInteract = true };
@@ -161,18 +197,15 @@ db:Register('Variables', CPAPI.Callable({
 		name = 'Show Enemy Tooltip';
 		desc = 'Show the tooltip of your enemy soft target.';
 	};
-	trgtFriendTooltip = _{Bool(db:GetCVar('SoftTargetTooltipFriend', false));
+	trgtFriendTooltip = _{Bool(true);
 		name = 'Show Friendly Tooltip';
 		desc = 'Show the tooltip of your friendly soft target.';
 	};
-	trgtHardTooltip = _{Bool(false);
-		name = 'Show Hard Target Tooltip';
-		desc = 'Show the tooltip of your current target whenever no aiming, interact or reticle tooltip is showing.';
-	};
+	trgtHardTooltip = _{Bool(false); hide = true; personalRetained = true; };
 	trgtAimTooltip = _{Bool(true);
 		name = 'Show Aiming Tooltip';
 		desc = 'Show the tooltip of each unit picked while holding a hold-to-target binding.';
-		hide = not C_GamepadTargeting or nil;
+		hide = not C_GamepadTargeting or (CPAPI.IsCamelotVersion and not CPAPI.CanTargetAny()) or nil;
 	};
 	mouseShowCenterTooltip = _{Bool(true);
 		name = 'Show Reticle Tooltip';
@@ -190,19 +223,15 @@ db:Register('Variables', CPAPI.Callable({
 	trgtShowInteractNameplate = _{Bool(not not CPAPI.IsRetailVersion);
 		name = 'Interact Tooltip on Name Plate';
 		desc = 'Attach the interact tooltip to the name plate of the unit, when it has one.';
-		hide = not CPAPI.IsRetailVersion;
+		hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverInteractPlate);
 	};
-	trgtShowMinimalInteractNamePlate = _{Bool(false);
+	trgtShowMinimalInteractNamePlate = _{Bool(not not CPAPI.IsRetailVersion);
 		name = 'Interact Tooltip Without Background';
 		desc = 'Remove the background of the interact tooltip while it sits on a name plate.';
-		hide = not CPAPI.IsRetailVersion;
+		hide = not (CPAPI.IsRetailVersion or CPAPI.HasForeverInteractPlate);
 		deps = { trgtShowInteractNameplate = true };
-		advd = true;
 	};
-	trgtTooltipOnPlate = _{Bool(CPAPI.IsCamelotVersion or false);
-		name = 'Unit Tooltips on Name Plate';
-		desc = 'Attach the enemy, friendly, aiming and reticle tooltips to the name plate of the unit, when it has one.';
-	};
+	trgtTooltipOnPlate = _{Bool(CPAPI.IsCamelotVersion or false); hide = true; personalRetained = true; };
 	trgtTooltipDelay = _{Range(0.25, 0.05, 0, 1);
 		name = 'Name Plate Tooltip Delay';
 		desc = 'Seconds a unit must stay picked before its tooltip shows on the name plate.';
@@ -222,6 +251,23 @@ db:Register('Variables', CPAPI.Callable({
 		list = 'Appearance';
 		desc = 'Marks your hidden center cursor position at all times.';
 		note = 'Use together with [@cursor] macros to place reticle spells in a single click.';
+	};
+
+	vrBugSound = _{Bool(true); name = 'Bug notification sound'; hide = not (CPAPI.IsRetailVersion or (CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.vrBugSound)); };
+
+
+
+
+	smartFishingBinding = _{Bool(not not (CPAPI.IsRetailVersion or (CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.smartFishingBinding)));
+		name = 'Cast and reel with the fishing binding';
+		desc = 'While channeling Fishing, the Cast fishing button uses the client Interact action. Press it when you hear or see the bite.';
+		hide = not (CPAPI.IsRetailVersion or (CPAPI.ForeverFeatures and CPAPI.ForeverFeatures.smartFishingBinding));
+	};
+	crosshairContext = _{Bool(true);
+		name = 'Contextual crosshair colors';
+		desc = 'Color the aim indicator for friendly, hostile and interactable targets.';
+		deps = { crosshairEnable = true };
+		hide = not CPAPI.IsModernVersion;
 	};
 	crosshairStyle = _{Select('Reticle', 'Crosshair', 'Reticle');
 		name = 'Style';
@@ -276,13 +322,13 @@ db:Register('Variables', CPAPI.Callable({
 		name = 'Show Aim Indicator';
 		list = 'Appearance';
 		desc = 'Draws an arrow on the ground from your character at the camera stick\'s angle while a targeting button is held.';
-		hide = not C_GamepadTargeting or nil;
+		hide = not C_GamepadTargeting or (CPAPI.IsCamelotVersion and not CPAPI.CanTargetAny()) or nil;
 	};
 	aimIndicatorTilt = _{Range(0.42, 0.02, 0.2, 1.0);
 		name = 'Ground Tilt';
 		list = 'Appearance';
 		desc = 'How flat the ground is drawn under the aim indicator. Lower values match a camera closer to the ground.';
-		hide = not C_GamepadTargeting or nil;
+		hide = not C_GamepadTargeting or (CPAPI.IsCamelotVersion and not CPAPI.CanTargetAny()) or nil;
 		advd = true;
 	};
 	reticleSwingTimer = _{Bool(true);
@@ -293,12 +339,8 @@ db:Register('Variables', CPAPI.Callable({
 		hide = not C_SwingTimer or nil;
 	};
 	--------------------------------------------------------------------------------------------------------
-	mouseAlwaysCentered = _{Bool(false);
-		name = 'Always Show Cursor';
-		list = 'Visibility';
-		desc = 'Always keep cursor centered and visible when controlling camera.';
-	};
-	mouseHideCursorOnMovement = _{Bool(false);
+	mouseAlwaysCentered = _{Bool(false); hide = true; personalRetained = true; };
+	mouseHideCursorOnMovement = _{Bool(true);
 		name = 'Hide Cursor On Movement';
 		list = 'Visibility';
 		desc = 'Cursor hides when you start moving, if free of obstacles.';
@@ -310,7 +352,7 @@ db:Register('Variables', CPAPI.Callable({
 		desc = 'Which modifier to use to toggle the mouse cursor when double-tapped.';
 	};
 	--------------------------------------------------------------------------------------------------------
-	mouseFreeCursorReticle = _{Map(0, {[0] = OFF, [1] = VIDEO_OPTIONS_ENABLED, [2] = TARGET});
+	mouseFreeCursorReticle = _{Map(2, {[0] = OFF, [1] = VIDEO_OPTIONS_ENABLED, [2] = TARGET});
 		name = 'Ground Targeting Cursor';
 		list = 'Behavior';
 		desc = 'Ground-targeted spells use the free cursor instead of the center-fixed reticle.';
@@ -322,13 +364,7 @@ db:Register('Variables', CPAPI.Callable({
 		desc = 'Automatically control cursor when picking up items.';
 		advc = true;
 	};
-	mouseHandlingReversed = _{Bool(false);
-		name = 'Reverse Mouse Handling';
-		list = 'Behavior';
-		desc = 'Left mouse button emulation toggles center-fixed mode instead of free-roaming mode. Right mouse button emulation toggles free-roaming mode instead of center-fixed mode.',
-		note = 'Combine with '..BLUE(INTERACT_ON_LEFT_CLICK_TEXT)..' to make left click work similarly to right click without risk of unwanted combat engagements.',
-		advd = true;
-	};
+	mouseHandlingReversed = _{Bool(false); hide = true; personalRetained = true; };
 	mouseAutoClearCenter = _{Number(2.0, 0.25, true);
 		name = 'Automatic Cursor Timeout';
 		list = 'Behavior';
@@ -351,17 +387,17 @@ db:Register('Variables', CPAPI.Callable({
 	--------------------------------------------------------------------------------------------------------
 	_('Radial Menus', INTERFACE_LABEL);
 	--------------------------------------------------------------------------------------------------------
-	radialClearFocusMode = _{Map(1, {[1] = 'Either', [2] = 'Timeout', [3] = 'Deadzone'});
+	radialClearFocusMode = _{hide = true; personalRetained = true; Map(1, {[1] = 'Either', [2] = 'Timeout', [3] = 'Deadzone'});
 		name = 'Clear Focus Mode';
 		desc = 'How to clear focus after intercepting stick input.';
 		note = 'Timeout clears focus after a set time, deadzone clears focus when stick input is neutral.';
 	};
-	radialClearFocusTime = _{Number(1.5, 0.025);
+	radialClearFocusTime = _{hide = true; personalRetained = true; Number(1.5, 0.025);
 		name = 'Clear Focus Time';
 		desc = 'Time to clear focus after intercepting stick input, in seconds.';
 		deps = { radialClearFocusMode = function(value) return value ~= 3 end };
 	};
-	radialClearFocusDeadzone = _{Range(0, 0.0025, 0, 0.25);
+	radialClearFocusDeadzone = _{hide = true; personalRetained = true; Range(0, 0.0025, 0, 0.25);
 		name = 'Clear Focus Deadzone';
 		desc = 'Deadzone to clear focus after intercepting stick input.';
 		deps = { radialClearFocusMode = function(value) return value ~= 2 end };
@@ -377,16 +413,16 @@ db:Register('Variables', CPAPI.Callable({
 		advd = true;
 	};
 	radialPrimaryStick = _{Select('Movement', unpack(STICK_SELECT));
-		name = 'Primary Stick';
+		name = 'Default ring stick';
 		desc = 'Stick to use for main radial actions.';
 		note = 'Make sure your choice does not conflict with your bindings.';
 	};
-	petRingPrimaryStick = _{Select(DEFAULT, DEFAULT, unpack(STICK_SELECT));
+	petRingPrimaryStick = _{hide = true; personalRetained = true; Select(DEFAULT, DEFAULT, unpack(STICK_SELECT));
 		name = 'Pet Ring Stick';
 		desc = 'Stick to use for the pet ring. Default follows the radial menu primary stick.';
 		advd = true;
 	};
-	petRingPosition = _{Point {
+	petRingPosition = _{hide = true; personalRetained = true; Point {
 			point    = { Select('CENTER', 'CENTER', 'TOP', 'BOTTOM', 'LEFT', 'RIGHT', 'TOPLEFT', 'TOPRIGHT', 'BOTTOMLEFT', 'BOTTOMRIGHT') };
 			relPoint = { Select('CENTER', 'CENTER', 'TOP', 'BOTTOM', 'LEFT', 'RIGHT', 'TOPLEFT', 'TOPRIGHT', 'BOTTOMLEFT', 'BOTTOMRIGHT') };
 			x        = { Number(0, 1, true) };
@@ -440,11 +476,7 @@ db:Register('Variables', CPAPI.Callable({
 	--------------------------------------------------------------------------------------------------------
 	_('Interface Cursor', INTERFACE_LABEL);
 	--------------------------------------------------------------------------------------------------------
-	UIWrapDisable = _{Bool(false);
-		name = 'Disable Wrapping';
-		desc = 'Prevent the cursor from wrapping when navigating.';
-		advd = true;
-	};
+	UIWrapDisable = _{Bool(false); hide = true; personalRetained = true; };
 	--------------------------------------------------------------------------------------------------------
 	_(ACCESSIBILITY_LABEL, INTERFACE_LABEL); -- Accessibility
 	--------------------------------------------------------------------------------------------------------
@@ -459,18 +491,14 @@ db:Register('Variables', CPAPI.Callable({
 	};
 	UIscale = _{Number(1, 0.025, true);
 		name = 'Global Scale';
-		desc = 'Scale of most ConsolePort frames, relative to UI scale.';
+		desc = 'Scale of most ConsolePort VR frames, relative to UI scale.';
 		note = 'Action bar is scaled separately.';
 		advd = true;
 	};
 	--------------------------------------------------------------------------------------------------------
 	_('Power Level', INTERFACE_LABEL);
 	--------------------------------------------------------------------------------------------------------
-	powerLevelShow = _{Bool(false);
-		name = 'Show Gauge';
-		desc = 'Display power level for the current active gamepad.';
-		note = 'This will not work with Xbox controllers connected via bluetooth. The Xbox Adapter is required.';
-	};
+	powerLevelShow = _{Bool(false); hide = true; personalRetained = true; };
 	powerLevelShowIcon = _{Bool(true);
 		name = 'Show Type Icon';
 		desc = 'Display icon next to the power level for the current active gamepad.';
@@ -484,64 +512,27 @@ db:Register('Variables', CPAPI.Callable({
 	--------------------------------------------------------------------------------------------------------
 	_( ACTIONBARS_LABEL, SETTING_GROUP_GAMEPLAY ); -- Action Bars
 	--------------------------------------------------------------------------------------------------------
-	bindingShowExtraBars = _{Bool(false);
-		name = 'Show All Action Bars';
-		desc = 'Show bonus bar configuration for characters without stances.';
-		advd = true;
-	};
-	bindingShowSpellMenuGrid = _{Bool(false);
-		name = 'Show Action Bar Grid on Spell Pickup';
-		desc = 'Display the action bar grid when picking up a spell on the cursor.';
-		advd = true;
-	};
+	bindingShowExtraBars = _{Bool(false); hide = true; personalRetained = true; };
+	bindingShowSpellMenuGrid = _{Bool(false); hide = true; personalRetained = true; };
 	disableHotkeyRendering = _{Bool(false);
 		name = 'Disable Hotkey Rendering';
 		desc = 'Disables customization to hotkeys on regular action bars.';
 		advd = true;
 	};
-	useAtlasIcons = _{Bool(not CPAPI.IsClassicEraVersion and not CPAPI.IsAnniVersion);
-		name = 'Use Default Hotkey Icons';
-		desc = 'Uses the default hotkey icons instead of the custom icons provided by ConsolePort.';
-		note = 'Requires reload.';
-		hide = CPAPI.IsClassicEraVersion;
-		advd = true;
-	};
+	useAtlasIcons = _{Bool(not CPAPI.IsClassicEraVersion and not CPAPI.IsAnniVersion); hide = true; personalRetained = true; };
 	--------------------------------------------------------------------------------------------------------
 	_( BINDINGS_OPT, SETTING_GROUP_GAMEPLAY ); -- Bindings
 	--------------------------------------------------------------------------------------------------------
-	bindingOverlapEnable = _{Bool(false);
-		name = 'Allow Binding Overlap';
-		desc = 'Allow binding multiple combos to the same binding.';
-		list = SETTINGS;
-	};
-	bindingAllowSticks = _{Bool(false);
-		name = 'Allow Radial Bindings';
-		desc = 'Allow binding discrete radial stick inputs.';
-		list = SETTINGS;
-	};
+	bindingOverlapEnable = _{Bool(false); hide = true; personalRetained = true; };
+	bindingAllowSticks = _{Bool(false); hide = true; personalRetained = true; };
 	bindingCatchTime = _{Range(5, 1, 1, 10);
 		name = 'Binding Catch Timeframe';
 		desc = 'Timeframe to catch a binding in the configuration, in seconds.';
 		advd = true;
 	};
-	layersTapLatch = _{Bool(false);
-		name = 'Tap to Latch';
-		desc = 'Tapping a modifier latches it until tapped again. Holding always overrides.';
-		list = 'Modifiers';
-		advd = true;
-	};
-	layersDoubleBar = _{Bool(false);
-		name = 'Doubled Bar';
-		desc = 'A modifier gets its own bar, which combines with nothing. With Tap to Latch, double tap to swap to it until tapped again. Without, tap then hold to use it while held.';
-		list = 'Modifiers';
-		advd = true;
-	};
-	layersOrdered = _{Bool(false);
-		name = 'Modifier Order';
-		desc = 'Pressing Ctrl then Shift is a different layer from Shift then Ctrl.';
-		list = 'Modifiers';
-		advd = true;
-	};
+	layersTapLatch = _{Bool(false); hide = true; personalRetained = true; };
+	layersDoubleBar = _{Bool(false); hide = true; personalRetained = true; };
+	layersOrdered = _{Bool(false); hide = true; personalRetained = true; };
 	gamepadPagedBar = _{Range(1, 1, 1, 10);
 		name = 'Paged Gamepad Bar';
 		desc = 'Gamepad bar that swaps to the stance or form bar, the way the main action bar does for a keyboard.';
@@ -555,72 +546,18 @@ db:Register('Variables', CPAPI.Callable({
 		list = 'Presets';
 		advd = true;
 	};
-	bindingPresetCondition = _{String(nil);
-		name = 'Preset Load Condition';
-		desc = 'Macro condition to automatically load a binding preset by name when the condition applies.';
-		note = 'Takes the format of...\n'
-			.. '|cFF3FC7EB[condition] Preset Name; nil|r\n\n'
-			.. 'Auto-saved presets are named "Character (Specialization) Realm", using class instead of specialization on Classic.\n\n'
-			.. 'The preset loads outside of combat when the condition applies. Character presets take precedence over device presets.';
-		list = 'Presets';
-		advd = true;
-	};
-	emulatePADPADDLE1 = _{Pseudokey('none');
-		name = 'Emulate P1 '..(KEY_PADPADDLE1 or '');
-		desc = 'Keyboard button to emulate the paddle 1 button.';
-		advd = true;
-	};
-	emulatePADPADDLE2 = _{Pseudokey('none');
-		name = 'Emulate P2 '..(KEY_PADPADDLE2 or '');
-		desc = 'Keyboard button to emulate the paddle 2 button.';
-		advd = true;
-	};
-	emulatePADPADDLE3 = _{Pseudokey('none');
-		name = 'Emulate P3 '..(KEY_PADPADDLE3 or '');
-		desc = 'Keyboard button to emulate the paddle 3 button.';
-		advd = true;
-	};
-	emulatePADPADDLE4 = _{Pseudokey('none');
-		name = 'Emulate P4 '..(KEY_PADPADDLE4 or '');
-		desc = 'Keyboard button to emulate the paddle 4 button.';
-		advd = true;
-	};
-	emulatePAD5 = _{Pseudokey('none');
-		name = 'Emulate '..(KEY_PAD5 or 'Pad 5');
-		desc = 'Keyboard button to emulate the pad 5 button.';
-		advd = true;
-	};
-	emulatePAD6 = _{Pseudokey('none');
-		name = 'Emulate '..(KEY_PAD6 or 'Pad 6');
-		desc = 'Keyboard button to emulate the pad 6 button.';
-		advd = true;
-	};
-	emulatePADBACK = _{Pseudokey('none');
-		name = 'Emulate '..(KEY_PADBACK or 'Pad Back');
-		desc = 'Keyboard button to emulate the back button.';
-		advd = true;
-	};
-	emulatePADFORWARD = _{Pseudokey('none');
-		name = 'Emulate '..(KEY_PADFORWARD or 'Pad Forward');
-		desc = 'Keyboard button to emulate the forward button.';
-		advd = true;
-	};
-	emulatePADSYSTEM = _{Pseudokey('none');
-		name = 'Emulate '..(KEY_PADSYSTEM or 'Pad System');
-		desc = 'Keyboard button to emulate the system button.';
-		advd = true;
-	};
-	emulatePADSOCIAL = _{Pseudokey('none');
-		name = 'Emulate '..(KEY_PADSOCIAL or 'Pad Social');
-		desc = 'Keyboard button to emulate the social button.';
-		advd = true;
-	};
-	interactButton = _{Button('PAD1', true):Set('none', true);
-		name = 'Click Override Button';
-		desc = 'Button or combination used to click when a given condition applies, but act as a normal binding otherwise.';
-		note = 'Use a shoulder button combined with crosshair for smooth and precise interactions. The click is performed at crosshair or cursor location.';
-		advd = true;
-	};
+	bindingPresetCondition = _{String(nil); hide = true; personalRetained = true; };
+	emulatePADPADDLE1 = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePADPADDLE2 = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePADPADDLE3 = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePADPADDLE4 = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePAD5 = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePAD6 = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePADBACK = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePADFORWARD = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePADSYSTEM = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	emulatePADSOCIAL = _{Pseudokey('none'); hide = true; personalRetained = true; };
+	interactButton = _{Button('PAD1', true):Set('none', true); hide = true; personalRetained = true; };
 	interactCondition = _{String('[vehicleui] nil; [@target,noharm][@target,noexists][@target,harm,dead] TURNORACTION; nil');
 		name = 'Click Override Condition';
 		desc = 'Macro condition to enable the click override button. The default condition clicks right mouse button when there is no enemy target.';
@@ -630,21 +567,5 @@ db:Register('Variables', CPAPI.Callable({
 		advd = true;
 	};
 	--------------------------------------------------------------------------------------------------------
-	_('Touchpad', SETTING_GROUP_SYSTEM);
-	--------------------------------------------------------------------------------------------------------
-	LEDMode = _{Map(1, {[1] = FACTION, [2] = TARGET, [3] = PLAYER, [4] = 'RGB', [5] = CUSTOM, [6] = OFF});
-		name = 'LED Color Type';
-		desc = 'Type of LED color to use for the touchpad.';
-		note = 'Requires a touchpad with LED support.';
-		hide = not C_GamePad.SetLedColor;
-		list = COLOR;
-	};
-	LEDColor = _{Color('ff00fcff');
-		name = 'LED Custom Color';
-		desc = 'Custom color to use for the touchpad LED.';
-		hide = not C_GamePad.SetLedColor;
-		deps = { LEDMode = 5 };
-		list = COLOR;
-	};
 },  --------------------------------------------------------------------------------------------------------
 function(self, key) return (rawget(self, key) or {})[1] end))

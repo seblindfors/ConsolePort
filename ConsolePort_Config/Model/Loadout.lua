@@ -67,10 +67,12 @@ do local customHeader = ' |TInterface\\Store\\category-icon-featured:18:18:0:0:6
 end
 
 do local primaryHeader = '  |TInterface\\Store\\category-icon-wow:18:18:0:0:64:64:18:46:18:46|t  ' .. PRIMARY;
+	_G[primaryHeader] = primaryHeader;
 	function LoadoutInfo:AddPrimaryBinding(name, bindingID, readonly)
 		self:AddBindingToCategory(name, bindingID, primaryHeader, readonly)
 		self.Custom[bindingID] = name;
-		self.Headers[bindingID] = customHeader;
+		self.Headers[bindingID] = primaryHeader;
+		if CPAPI and CPAPI.JournalReadback then CPAPI.JournalReadback('bindingHeader',self,bindingID,primaryHeader) end
 	end
 end
 
@@ -106,6 +108,34 @@ function LoadoutInfo:GetCategoryName(header)
 		name = tostring(header)
 	end
 	return name;
+end
+
+-- Limit editor choices without removing command metadata used by bindings and backups.
+local hiddenCommands = {
+	PREVIOUSACTIONPAGE = true, NEXTACTIONPAGE = true, TOGGLEACTIONBARLOCK = true, TOGGLEAUTOSELFCAST = true,
+}
+for i = 1, 10 do
+	hiddenCommands['SHAPESHIFTBUTTON'..i] = true
+	hiddenCommands['BONUSACTIONBUTTON'..i] = true
+end
+for i = 1, 6 do hiddenCommands['ACTIONPAGE'..i] = true end
+
+function LoadoutInfo:GetEditorBindings()
+	local dictionary = self:RefreshDictionary()
+	local visible = {}
+	for category, entries in pairs(dictionary) do
+		local rows, heading = {}, nil
+		for _, entry in ipairs(entries) do
+			if entry.name:match('^PREFACE') then
+				heading = entry
+			elseif not hiddenCommands[entry.binding] then
+				if heading then rows[#rows+1], heading = heading, nil end
+				rows[#rows+1] = entry
+			end
+		end
+		if #rows > 0 then visible[category] = rows end
+	end
+	return visible
 end
 
 function LoadoutInfo:RefreshDictionary()
@@ -368,7 +398,15 @@ LoadoutInfo.Collectors = {
 		return items;
 	end;
 	-----------------------------------------------------------
-	Mounts = C_MountJournal and C_MountJournal.GetNumDisplayedMounts and (function()
+	Mounts = CPAPI.IsRetailVersion and (function()
+		local mounts = {}
+		for _, id in ipairs(C_MountJournal.GetMountIDs()) do
+			if select(11, C_MountJournal.GetMountInfoByID(id)) then
+				mounts[#mounts+1] = id
+			end
+		end
+		return mounts, 'mountID'
+	end) or C_MountJournal and C_MountJournal.GetNumDisplayedMounts and (function()
 	-----------------------------------------------------------
 		local mounts = {};
 		for i=1, C_MountJournal.GetNumDisplayedMounts() do
@@ -516,7 +554,21 @@ function LoadoutInfo:RefreshCollections(flatten)
 	-- Mounts
 	do  local mounts, isNewAPI = collect(self.Collectors.Mounts, COMPANION_MOUNT)
 		if IsDataValid(mounts) then
-			if isNewAPI then
+			if isNewAPI == 'mountID' then
+				local function spell(id)
+					return (select(2, C_MountJournal.GetMountInfoByID(id)))
+				end
+				AddCollection(mounts, {
+					name    = MOUNTS;
+					match   = function(id) return C_ActionBar.FindSpellActionButtons(spell(id)) end;
+					pickup  = function(id) C_Spell.PickupSpell(spell(id)) end;
+					tooltip = function(tip, id) tip:SetSpellByID(spell(id)) end;
+					texture = function(id) return (select(3, C_MountJournal.GetMountInfoByID(id))) end;
+					title   = function(id) return (C_MountJournal.GetMountInfoByID(id)) end;
+					map     = function(map, id) return map.spellID(spell(id)) end;
+					header  = ITEMS;
+				})
+			elseif isNewAPI then
 				local ConvertHalfAssedCompanionAPI = not CPAPI.IsModernVersion and function(...)
 					return self.SecureHandlerMap.spell(nil, nil, C_MountJournal.GetDisplayedMountInfo(...))
 				end;

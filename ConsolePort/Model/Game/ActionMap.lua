@@ -6,7 +6,9 @@ local _, db = ...;
 -- button needs. Read at runtime by the rings, and by the loadout
 -- editor in the config module.
 ---------------------------------------------------------------
-local ActionMap = db:Register('ActionMap', {
+-- Conversion callbacks refer to this table, so declare it before defining them.
+local ActionMap;
+ActionMap = db:Register('ActionMap', {
 	-- Simple types -------------------------------------------
 	action = function(action) return {
 		type   = 'action';

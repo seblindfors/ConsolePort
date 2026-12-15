@@ -5,7 +5,7 @@ local ITEMS_ROW_INDEX = env.QMenuID();
 local Item = {};
 ---------------------------------------------------------------
 function Item:OnLoad()
-	self.Icon = self.icon; -- since "icon" is mixed in by CPAPI.GetItemInfoInstant.
+	self.Icon = self.icon;
 	self:SetAttribute(CPAPI.ActionTypePress, 'item')
 	self:SetAttribute(CPAPI.ActionUseOnKeyDown, true)
 	self:RegisterForClicks('AnyDown')
@@ -20,22 +20,26 @@ function Item:OnLoad()
 end
 
 function Item:SetData(data)
-	Mixin(self, data)
+	self.bagID, self.slotIndex = data.bagID, data.slotIndex;
 	self.iconFileID = data.icon;
-	self.icon = self.Icon;
-
-	self:SetAttribute('bag', data.bagID)
-	self:SetAttribute('slot', data.slotIndex)
 	self:SetID(data.itemID)
 
 	-- LAB API data
 	self._state_type   = 'item';
 	self._state_action = ('item:%s'):format(data.itemID);
+	local link = CPAPI.Scrub(C_Container.GetContainerItemLink(data.bagID, data.slotIndex))
+	self.itemTarget = link and tonumber(link:match('item:(%d+)')) == data.itemID and link or self._state_action;
+	self:SetAttribute('item', self.itemTarget)
+	self:SetAttribute('quickMenuItemID', data.itemID)
 	self:Update()
 end
 
 function Item:GetAction()
 	return self._state_type, self._state_action;
+end
+
+function Item:GetBagAndSlot()
+	return self.bagID, self.slotIndex
 end
 
 function Item:Update()
@@ -56,7 +60,15 @@ function Item:OnEnter()
 end
 
 function Item:UpdateTooltip()
-	GameTooltip:SetBagItem(self:GetBagAndSlot())
+	local bag, slot = self.bagID, self.slotIndex
+	local id = CPAPI.Scrub(C_Container.GetContainerItemID(bag, slot))
+	if id == self:GetID() and (self.itemTarget == self._state_action or
+		self.itemTarget == CPAPI.Scrub(C_Container.GetContainerItemLink(bag, slot))) then
+		if ConsolePort.SetVRBagTooltip then ConsolePort:SetVRBagTooltip(GameTooltip, bag, slot)
+		else GameTooltip:SetBagItem(bag, slot) end
+	else
+		GameTooltip:SetHyperlink(self.itemTarget)
+	end
 	if self:IsUsable() then
 		local hasAddedLine, text = false, env:GetTooltipPromptForClick('LeftButton', ('%s & %s'):format(USE_ITEM or USE, CLOSE))
 		if text then
@@ -74,7 +86,7 @@ function Item:UpdateTooltip()
 end
 
 function Item:OnLeave()
-	GameTooltip:Hide()
+	if CPAPI.Scrub(GameTooltip:IsOwned(self)) then GameTooltip:Hide() end
 	self:UnlockHighlight()
 end
 
@@ -92,8 +104,12 @@ local BUTTON_GAP    = BUTTON_STRIDE - BUTTON_SIZE;
 function ItemManager:OnLoad()
 	function self.InventoryIterator(item)
 		local itemID = C_Container.GetContainerItemID(item:GetBagAndSlot())
-		if C_Item.IsUsableItem(itemID) then
-			tinsert(self.query, Mixin(item, CPAPI.GetItemInfoInstant(itemID)))
+		if itemID and C_Item.IsUsableItem(itemID) then
+			local data = CPAPI.GetItemInfoInstant(itemID)
+			if data.itemID and data.classID and data.itemType then
+				data.bagID, data.slotIndex = item:GetBagAndSlot()
+				tinsert(self.query, data)
+			end
 		end
 	end;
 	local QMenu = self:GetParent();
@@ -109,13 +125,18 @@ function ItemManager:OnLoad()
 	for _, settingID in pairs(self.types) do
 		db:RegisterSafeCallback('Settings/'..settingID, self.UpdateAllItems, self)
 	end
+	self:UpdateAllItems()
 end
 
 function ItemManager:UpdateAllItems()
 	if InCombatLockdown() then self.dirty = true return end;
+	wipe(self.query)
 	CPAPI.IteratePlayerInventory(self.InventoryIterator)
 	self:ProcessResults()
 	self:RenderItems()
+	if self:GetParent():IsVisible() then
+		self:GetParent():Run([[ self::UpdateLayout(); self::RefreshNodes(true) ]])
+	end
 end
 
 function ItemManager:ProcessResults()
@@ -278,6 +299,7 @@ function ItemManager:RenderItems()
 	local rows = self:PackRows(categoryList);
 
 	local yCursor, maxRowWidth, count = -TITLE_HEIGHT, 0, CreateCounter();
+	local assigned = 0; -- All category headers share this pool for the current layout.
 	for _, row in ipairs(rows) do
 		local xCursor = 0;
 		local rowPixelHeight = BUTTON_SIZE + (row.maxNumRows - 1) * ROW_STRIDE;
@@ -295,7 +317,8 @@ function ItemManager:RenderItems()
 			header:ClearAllPoints()
 			header:SetPoint('TOPLEFT', self, 'TOPLEFT', xCursor, -(yCursor + TITLE_HEIGHT))
 			header:SetSize(catWidth, catHeight)
-			header:LayoutItems()
+			header:LayoutItems(assigned)
+			assigned = assigned + #cat.items
 			header:Show()
 
 			xCursor = xCursor + catWidth + BUTTON_GAP;
@@ -317,6 +340,7 @@ function ItemManager:ReleaseAll()
 		self[i]:Hide()
 	end
 	self.buttonPool:ReleaseAll()
+	if CPAPI.JournalReadback then CPAPI.JournalReadback('quickRelease',self.buttonPool,0) end
 end
 
 function ItemManager:AcquireHeader(i)

@@ -124,7 +124,7 @@ function Config:OnSelectSet(elementData, setID, isSelected)
 end
 
 function Config:OnSetUpdate(setID, isSelected)
-	self.Portrait.Icon:SetTexture(env:GetSetIcon(isSelected and setID))
+	self.Portrait.Icon:SetTexture(self:IsEmbedded() and CPAPI.GetAsset([[Textures\Logo\CP_Thumb]]) or env:GetSetIcon(isSelected and setID))
 	self.Portrait:Play()
 	self.Name:SetText(
 		isSelected and Container:GetBindingDisplayNameForSetID(setID)

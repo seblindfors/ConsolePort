@@ -79,11 +79,7 @@ function Set:OnAcquire(new)
 		self:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
 		CPAPI.Specialize(self.Binding, Binding)
 	end
-	RunNextFrame(function()
-		if self:GetChecked() then
-			ConsolePort:SetCursorNodeIfActive(self)
-		end
-	end)
+
 end
 
 function Set:OnRelease()
@@ -155,9 +151,18 @@ function Sets:OnLoad()
 	env:RegisterCallback('OnAddNewSet', self.OnAddNewSet, self)
 	env:RegisterCallback('OnSetUpdate', self.OnSetUpdate, self)
 	env:RegisterCallback('OnFlashSets', self.OnFlashSets, self)
+	env:RegisterCallback('OnManagedRingsChanged', function(list)
+		if list:IsShown() then list:RefreshManagedSets() end
+	end, self)
+end
+
+function Sets:RefreshManagedSets()
+	local config = self:GetParent()
+	self:SetData(env:GetData(), env:GetShared(), config and config.currentSetID)
 end
 
 function Sets:OnShow()
+	self:RefreshManagedSets()
 	self:GetScrollView():ReinitializeFrames()
 end
 
@@ -212,11 +217,18 @@ function Sets:OnFlashSets()
 end
 
 function Sets:SetData(data, sharedData, selectedSetID)
+	local focus=ConsolePort:GetCursorNode()
+	local focusedData
+	self:GetScrollView():ForEachFrame(function(frame,element)
+		if frame==focus then focusedData=element:GetData() end
+	end)
+	local restore
 	self.playerSets:Flush()
 	self.sharedSets:Flush()
 
 	for setID, set in db.table.spairs(data) do
-		self.playerSets:Insert( Set:New(setID, set, data, setID == selectedSetID) )
+		local element=self.playerSets:Insert(Set:New(setID,set,data,setID==selectedSetID))
+		if focusedData and focusedData.setID==setID and focusedData.owner==data then restore=element end
 	end
 	self.addPlayerSet.container = data;
 	self.playerSets:Insert( self.addPlayerSet )
@@ -224,8 +236,14 @@ function Sets:SetData(data, sharedData, selectedSetID)
 
 	for setID, set in db.table.spairs(sharedData) do
 		-- For shared sets, they should be disabled if they conflict with player sets.
-		self.sharedSets:Insert( Set:New(setID, set, sharedData, setID == selectedSetID, not not data[setID]) )
+		local element=self.sharedSets:Insert(Set:New(setID,set,sharedData,setID==selectedSetID,not not data[setID]))
+		if focusedData and focusedData.setID==setID and focusedData.owner==sharedData then restore=element end
 	end
 	self.addSharedSet.container = sharedData;
 	self.sharedSets:Insert( self.addSharedSet )
+	if restore and self:IsVisible() then
+		self.ScrollBox:ScrollToElementData(restore,ScrollBoxConstants.AlignCenter,0,true)
+		local frame=self:GetScrollView():FindFrame(restore)
+		if frame then ConsolePort:SetCursorNodeIfActive(frame) end
+	end
 end

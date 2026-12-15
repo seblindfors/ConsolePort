@@ -109,7 +109,21 @@ do -- Data handler
 		-- Lets the global import/export find whichever layout is active.
 		env.db:Register('BarLayoutKey', activeLayout, true)
 
-		if not _G[activeSettings] then _G[activeSettings] = {} end;
+		local saved=_G[activeSettings]
+		if saved and not rawget(saved,'vrDefaults30') then
+			if rawget(saved,'fadeXPBar')==nil then saved.fadeXPBar=false end
+			if rawget(saved,'dynamicBarHUD')==nil then saved.dynamicBarHUD=false end
+		end
+		if not saved then
+			saved = {}
+			if CPAPI.IsRetailVersion and not _G[VAR_LAYOUT] and not _G[VAR_SHARED_LAYOUT] then
+				saved = { clusterBorderStyle = 'Normal', dynamicBarHUD = true, criticalCombatText = true,
+					fadeXPBar = true, clusterShowAll = false, watchTopTextVisibility = 'hover',
+					watchTopTextFormat = 'progress' }
+			end
+			_G[activeSettings] = saved
+		end
+		saved.vrDefaults30=true
 		local settings = CPAPI.Proxy(_G[activeSettings], self.Defaults);
 		env:Register('Settings', settings, true)
 		env:Default(settings)
@@ -226,6 +240,7 @@ do -- Widget factory
 
 	function env:Release(widget, release)
 		ActiveWidgets[widget] = nil;
+		if widget.ClearDynamicCallbacks then widget:ClearDynamicCallbacks() end
 		(release or HideAndClearAnchors)(widget);
 		if widget.OnRelease then
 			widget:OnRelease();
@@ -366,7 +381,17 @@ end
 -- controller owns every modifier condition across the whole suite.
 env.ModComplement = CPAPI.ModComplement;
 env.IsModSubset   = CPAPI.IsModSubset;
-env.ConvertDriver = CPAPI.ConvertDriver;
+function env.ConvertDriver(driver)
+	-- The shipped vehicle-bar clauses are also present in saved layouts.
+	if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and driver then
+		driver = driver:gsub('%[vehicleui%]%[overridebar%]()', function(after)
+			local prefix, extra = '[vehicleui][overridebar]', '[possessbar][shapeshift]'
+			if driver:sub(after, after + #extra - 1) == extra then return prefix end
+			return prefix .. extra
+		end)
+	end
+	return CPAPI.ConvertDriver(driver)
+end
 env.MapDriver     = CPAPI.MapDriver;
 
 function env.MakeMacroDriverDesc(text, outcome, condition, state, simple, arguments, states, baseColor)
@@ -515,6 +540,9 @@ function env:ApplyPresetOptions(preset)
 end
 
 function env:ApplyPreset(preset)
+	if InCombatLockdown() then
+		return self:RunSafe(self.ApplyPreset, self, preset)
+	end
 	preset = CopyTable(preset)
 	self:ReleaseAll()
 	self:ApplyPresetOptions(preset)

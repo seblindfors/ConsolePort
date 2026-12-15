@@ -39,8 +39,57 @@ env.DynamicWidgetMixin = DynamicWidget;
 ---------------------------------------------------------------
 local NESTING_LEVEL = 1; -- How deep to register callbacks
 
+local function flushPropertyChanges(widget)
+	local queue = widget.pendingProps
+	if not queue then return end
+	widget.pendingProps = nil
+	widget:RefreshDynamicCallbacks()
+	for _, change in ipairs(queue) do
+		local source = change.source
+		if widget.dynamicEvents and widget.dynamicEvents[source.event] == source then
+			widget:OnPropsChanged(unpack(change, 1, change.n))
+		end
+	end
+end
+
+local function dispatchProperty(widget, sub, key, ...)
+	if not widget.dynamicEvents or widget.dynamicEvents[sub.event] ~= sub then return end
+	local queue = widget.pendingProps
+	local inCombat = InCombatLockdown()
+	if not inCombat and not queue then
+		widget:RefreshDynamicCallbacks()
+		if widget.dynamicEvents[sub.event] == sub then return widget:OnPropsChanged(key, ...) end
+		return
+	end
+
+	-- Ordinary edits rebuild from current props. Keep mover and highlight requests
+	-- separate so a pointer event cannot displace a pending layout update.
+	local kind = (key == 'OnMoveStart' or key == 'OnHighlight') and key or false
+	if not queue then
+		queue = {}
+		widget.pendingProps = queue
+		widget.flushDynamicProps = widget.flushDynamicProps or GenerateClosure(flushPropertyChanges, widget)
+		env:RunSafe(widget.flushDynamicProps)
+	end
+	for i = #queue, 1, -1 do
+		if queue[i].source == sub and queue[i].kind == kind then
+			table.remove(queue, i)
+			break
+		end
+	end
+	queue[#queue + 1] = {source = sub, kind = kind, n = 1 + select('#', ...), key, ...}
+	if not inCombat then flushPropertyChanges(widget) end
+end
+
 function DynamicWidget:SetDynamicCallbacks(props, level)
-	env:RegisterCallback(tostring(props), self.OnPropsChanged, self);
+	local event = tostring(props)
+	local sub = self.dynamicEvents[event]
+	if not sub then
+		sub = {event = event}
+		self.dynamicEvents[event] = sub
+		env:RegisterCallback(event, dispatchProperty, self, sub)
+	end
+	sub.current = true
 	if level == 0 then return end;
 	for _, datapoint in pairs(props) do
 		if type(datapoint) == 'table' then
@@ -49,26 +98,35 @@ function DynamicWidget:SetDynamicCallbacks(props, level)
 	end
 end
 
-function DynamicWidget:ClearDynamicCallbacks(props, level)
-	env:UnregisterCallback(tostring(props), self);
-	if level == 0 then return end;
-	for _, datapoint in pairs(props) do
-		if type(datapoint) == 'table' then
-			self:ClearDynamicCallbacks(datapoint, level - 1)
-		end
+function DynamicWidget:ClearDynamicCallbacks()
+	if not self.dynamicEvents then return end
+	for event in pairs(self.dynamicEvents) do
+		env:UnregisterCallback(event, self)
 	end
+	self.dynamicEvents = nil
+	if self.pendingProps then wipe(self.pendingProps); self.pendingProps = nil end
 end
 
 function DynamicWidget:SetDynamicProps(props)
-	if self.props then
-		self:ClearDynamicCallbacks(self.props, self:GetPropNestingLevel())
-		self.props = nil;
-	end
+	if self.props ~= props then self:ClearDynamicCallbacks() end
 	if self.SetCommonProps then
 		self:SetCommonProps(props)
 	end
 	self.props = props;
-	self:SetDynamicCallbacks(props, self:GetPropNestingLevel())
+	self.dynamicEvents = self.dynamicEvents or {}
+	self:RefreshDynamicCallbacks()
+end
+
+function DynamicWidget:RefreshDynamicCallbacks()
+	self:SetDynamicCallbacks(self.props, self:GetPropNestingLevel())
+	for event, sub in pairs(self.dynamicEvents) do
+		if not sub.current then
+			env:UnregisterCallback(event, self)
+			self.dynamicEvents[event] = nil
+		else
+			sub.current = nil
+		end
+	end
 end
 
 function DynamicWidget:OnPropsChanged(key, value)

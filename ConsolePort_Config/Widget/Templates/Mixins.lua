@@ -199,8 +199,60 @@ function BindingCatcher:ResetComposition()
 	self.sequence, self.baseText, self.shownFeedback, self.feedbackKey = nil, nil, nil, nil;
 end
 
+local function nativeSlot(action)
+	if type(action)~='string' then return end
+	local n=action:match('^ACTIONBUTTON(%d+)$') or action:match('^MULTIACTIONBAR[1-7]BUTTON(%d+)$')
+	return n and tonumber(n)>=1 and tonumber(n)<=12
+end
+local function keyboardKey(chord)
+	local base=chord:gsub('ALT%-',''):gsub('CTRL%-',''):gsub('SHIFT%-',''):gsub('META%-','')
+	return not (base:match('^PAD') or base:match('^BUTTON%d+$') or base:match('^MOUSEWHEEL'))
+end
+local function firstKeyboard(action,context)
+	for _,key in ipairs({GetBindingKey(action,false,context)}) do
+		if keyboardKey(key) then return key end
+	end
+end
+local function keyboardEdit(action,key,previous,context,conflict)
+	if InCombatLockdown() or not nativeSlot(action) then return end
+	local set=GetCurrentBindingSet()
+	if set~=Enum.BindingSet.Account and set~=Enum.BindingSet.Character then return end
+	if firstKeyboard(action,context)~=previous or (key and (GetBindingAction(key,false,context) or '')~=conflict) then return end
+	if key and not SetBinding(key,action,context) then return end
+	if previous and previous~=key and not SetBinding(previous,nil,context) then
+		if key then SetBinding(key,conflict~='' and conflict or nil,context) end
+		return
+	end
+	local saved=CPAPI.SaveBindings(set)
+	local observed=(not key or GetBindingAction(key,false,context)==action) and
+		(not previous or previous==key or GetBindingAction(previous,false,context)~=action)
+	CPAPI.JournalAdventure('hybridBindings',saved and observed and 'assignmentObserved' or 'assignmentUnverified',action)
+	if saved and observed then env:TriggerEvent('OnBindingChanged',key or previous,action);return true end
+end
+function BindingCatcher:OnKeyDown(key)
+	local data=self:GetParent().data
+	local action=data and data.bindingID
+	if not nativeSlot(action) then return CPButtonCatcherMixin.OnKeyDown(self,key) end
+	if InCombatLockdown() then return end
+	CPPropagationMixin.SetPropagation(self,false)
+	if key=='ESCAPE' then self:GetParent():Hide();return end
+	if key:match('^PAD') or key:match('SHIFT$') or key:match('CTRL$') or key:match('ALT$') or key:match('META$') or key=='UNKNOWN' then return end
+	local context=C_KeyBindings.GetBindingContextForAction(action)
+	local previous=firstKeyboard(action,context)
+	local chord=CPAPI.CreateKeyChord(key)
+	local clear=chord=='BACKSPACE'
+	local current=GetBindingAction(chord,false,context) or ''
+	if clear and not previous then return end
+	local edited=not clear and chord or nil
+	local function commit() return keyboardEdit(action,edited,previous,context,current) end
+	if not clear and current~='' and current~=action then
+		self:GetParent():Hide()
+		CPAPI.Next(env.TriggerEvent,env,'OnBindingConflict',chord,action,current,commit)
+	elseif commit() then self:GetParent():Hide() end
+end
 function BindingCatcher:OnShow()
 	self:ResetComposition()
+	self:SetScript("OnKeyDown",self.OnKeyDown)
 	CPPopupBindingCatchButtonMixin.OnShow(self)
 end
 
@@ -226,6 +278,16 @@ function BindingCatcher:GetPromptText()
 end
 
 -- The modifiers that will be part of the binding, held and tapped.
+function BindingCatcher:TryCatchBinding(info,t1,t2,data)
+	if data and nativeSlot(data.bindingID) then
+		local old=firstKeyboard(data.bindingID,C_KeyBindings.GetBindingContextForAction(data.bindingID))
+		info.text=info.text:gsub('([^\n]*)$',function(line)
+			return ('Keyboard: %s. Press a key to set or Backspace to clear.\n%s'):format(old or NOT_BOUND or 'Unbound',line)
+		end,1)
+	end
+	return CPPopupBindingCatchButtonMixin.TryCatchBinding(self,info,t1,t2,data)
+end
+
 function BindingCatcher:OnUpdate(elapsed)
 	CPPopupBindingCatchButtonMixin.OnUpdate(self, elapsed)
 	local text = self:GetDialogText();

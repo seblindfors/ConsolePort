@@ -111,7 +111,11 @@ function CPWatchbar:ToggleXPBarFade(xpBarEnabled)
 end
 
 function CPWatchbar:SetTotemBarProps(props)
-	if not self.TotemBar or not props.enabled then return end;
+	if not self.TotemBar then return end
+	if not props or not props.enabled then
+		if self.TotemBar.ClearDynamicCallbacks then self.TotemBar:ClearDynamicCallbacks() end
+		return
+	end
 	if not self.TotemBar.SetDynamicProps then
 		Mixin(self.TotemBar, env.ConfigurableWidgetMixin)
 		self.TotemBar:SetScript('OnUpdate', nil)
@@ -122,7 +126,11 @@ function CPWatchbar:SetTotemBarProps(props)
 end
 
 function CPWatchbar:SetStanceBarProps(props)
-	if not self.StanceBar or not props.enabled then return end;
+	if not self.StanceBar then return end
+	if not props or not props.enabled then
+		if self.StanceBar.ClearDynamicCallbacks then self.StanceBar:ClearDynamicCallbacks() end
+		return
+	end
 	if not self.StanceBarUpdate then
 		local stanceButtons = self.StanceBar.StanceButtons;
 		self.StanceBarUpdate = function(stanceBar)
@@ -219,6 +227,11 @@ end
 function CPWatchbar:OnHints(alpha)
 	if self.TotemBar  then self.TotemBar:SetAlpha(alpha)  end;
 	if self.StanceBar then self.StanceBar:SetAlpha(alpha) end;
+end
+
+function CPWatchbar:OnRelease()
+	self:SetTotemBarProps(nil)
+	self:SetStanceBarProps(nil)
 end
 
 ---------------------------------------------------------------

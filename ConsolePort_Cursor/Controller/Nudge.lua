@@ -77,9 +77,19 @@ function Nudge:OnShow()
 end
 
 function Nudge:OnHide()
+	self:ClearNudgeAnchor()
 	self:UnregisterEvent('MODIFIER_STATE_CHANGED')
 	self:EnableGamePadButton(false)
 	self:Reset()
+end
+
+function Nudge:ClearNudgeAnchor()
+	local cursor = env.Cursor
+	local _, forced = cursor:GetCustomAnchor()
+	if forced then
+		cursor:SetCustomAnchor(nil)
+		if not InCombatLockdown() and cursor:IsVisible() then cursor:RefreshAnchor() end
+	end
 end
 
 function Nudge:IsAnyButtonDown()
@@ -87,11 +97,14 @@ function Nudge:IsAnyButtonDown()
 end
 
 function Nudge:OnGamePadButtonDown(button)
+	if (CPAPI.IsRetailVersion or CPAPI.IsCamelotVersion) and db.Gamepad.IsPointerClickChord and db.Gamepad:IsPointerClickChord(button) then
+		return CPPropagationMixin.SetPropagation(self, true)
+	end
 	local closure = self.Flags[button];
-	if not closure then return self:SetPropagateKeyboardInput(true) end;
+	if not closure then return CPPropagationMixin.SetPropagation(self, true) end;
 	self:UpdateInput(closure, true);
 	self:SetScript('OnUpdate', self.UpdatePosition)
-	self:SetPropagateKeyboardInput(false)
+	CPPropagationMixin.SetPropagation(self, false)
 end
 
 function Nudge:OnGamePadButtonUp(button)
@@ -110,7 +123,8 @@ function Nudge:Reset()
 end
 
 function Nudge:OnBindingCatcherShown(isCatcherShown)
-	self:SetShown(not isCatcherShown)
+	self.catcherShown = isCatcherShown
+	self:SetShown(not isCatcherShown and not InCombatLockdown())
 end
 
 db:RegisterCallback('OnBindingCatcherShown', Nudge.OnBindingCatcherShown, Nudge)
@@ -122,7 +136,7 @@ function Nudge:UpdateInput(direction, isDown)
 	self.input = direction(self.input, isDown);
 end
 
-function Nudge:UpdatePosition()
+function Nudge:UpdatePosition(elapsed)
 	local cursor = env.Cursor;
 	if self:IsAnyButtonDown() and cursor:IsVisible() then
 		local nX, nY = self:GetDirectionVector(self.input)
@@ -130,8 +144,9 @@ function Nudge:UpdatePosition()
 		nY = Lerp(self.y, nY, .075);
 		self:SetXY(nX, nY)
 
-		local delta  = self:GetDelta()
+		local delta = self:GetDelta() * 60 * math.min(elapsed, .05)
 		local cX, cY = Node.GetCenter(cursor)
+		if not cX or not cY then return end
 		local tX, tY = cX + (nX * delta), cY + (nY * delta);
 
 		local customAnchor, forceAnchor = cursor:GetCustomAnchor()
@@ -163,10 +178,11 @@ function Nudge:MODIFIER_STATE_CHANGED()
 	if isActive then return end;
 
 	local cursor = env.Cursor;
-	if not cursor:GetCustomAnchor() then return end;
+	self:Reset()
+	local _, forced = cursor:GetCustomAnchor()
+	if not forced then return end;
 	if InCombatLockdown() then
 		cursor:SetCustomAnchor(nil)
-		self:Reset()
 		return
 	end
 
@@ -179,8 +195,16 @@ function Nudge:MODIFIER_STATE_CHANGED()
 		cursor:SetCurrent(target)
 		cursor:SelectAndPosition(cursor:GetSelectParams(target, true, true))
 	end
-	self:Reset()
 end
 
+db:RegisterCallback('OnControllerDisconnected', function()
+	if Nudge.input ~= nil then
+		Nudge:ClearNudgeAnchor()
+		Nudge:Reset()
+	end
+end)
+
 Nudge.PLAYER_REGEN_DISABLED = Nudge.Hide;
-Nudge.PLAYER_REGEN_ENABLED  = Nudge.Show;
+function Nudge:PLAYER_REGEN_ENABLED()
+	self:SetShown(not self.catcherShown)
+end

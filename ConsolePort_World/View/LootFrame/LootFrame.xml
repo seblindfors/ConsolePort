@@ -8,4 +8,5 @@
 
 	<Script file="LootButton.lua"/>
 	<Script file="LootFrame.lua"/>
+	<Script file="Cleanup.lua"/>
 </Ui>

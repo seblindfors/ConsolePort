@@ -9,11 +9,224 @@ function DataAPI:OnDataLoaded()
 	return CPAPI.BurnAfterReading;
 end
 
-function DataAPI:UpdateDataSource()
-	local settings, saveAsID;
+-- Preserve the effective preferences of older profiles.
+function CPAPI.PreservePreviousDefaults(settings)
+	if not settings then return end
+	local previous = {
+		crosshairColor = 'ff4596ff';
+		crosshairContext = false;
+		dc7AFK = false;
+		dc7AFKDistance = 18;
+		dc7BossDistance = 25;
+		dc7CombatDistance = 16;
+		dc7Delay = 0.2;
+		dc7DialogueDistance = 5;
+		dc7Doorway = 1;
+		dc7Enabled = false;
+		dc7ExploreDistance = 10;
+		dc7Fade = false;
+		dc7FlightDistance = 22;
+		dc7IndoorDistance = 7;
+		dc7MountDistance = 15;
+		dc7Pitch = false;
+		dc7Reactive = false;
+		dc7Restore = 1.5;
+		dc7Tilt = 2;
+		dynamicControllerLighting = false;
+		dynamicControllerVibration = false;
+		hideTalkingHead = false;
+		mouseFreeCursorReticle = 0;
+		mouseHideCursorOnMovement = false;
+		mvmtStrafeAngleCombat = 180;
+		mvmtStrafeAngleJumpEnable = false;
+		mvmtStrafeAngleTravel = 0;
+		mvmtTurnWithCamera = db:GetCVar('GamePadTurnWithCamera', 2);
+		retailCollectMail = false;
+		retailDepositReagents = false;
+		retailFastLoot = false;
+		retailResurrect = false;
+		retailSingleGossip = false;
+		ringGenerateall = false;
+		ringGeneratemarkers = false;
+		ringGeneratemounts = false;
+		ringGeneratepings = false;
+		ringGenerateprofessions = false;
+		ringGeneratesmart = false;
+		ringGeneratetravel = false;
+		ringMountFavoritesOnly = false;
+		ringPetFavoritesOnly = false;
+		ringPetsEnabled = false;
+		ringStickySelect = false;
+		smartBagCleanup = false;
+		smartFishingBinding = false;
+		trgtEnemyIcon = db:GetCVar('SoftTargetIconEnemy', false);
+		trgtFriendTooltip = db:GetCVar('SoftTargetTooltipFriend', false);
+		trgtPlayerInteractFriendlyOnly = false;
+		trgtShowMinimalInteractNamePlate = false;
+		unitHotkeyButton5 = 'none';
+		unitHotkeyButton6 = 'none';
+		unitHotkeyButton7 = 'none';
+		unitHotkeyButton8 = 'none';
+		useGlobalLootTooltip = false;
+	}
+	for key,value in pairs(previous) do
+		if rawget(settings,key)==nil then settings[key]=value end
+	end
+end
 
+local function FreshPersonalSettings()
+	if CPAPI.IsRetailVersion then
+		return {
+			UIshowOnDemand = false;
+			autoSellJunk = true;
+			companionMode = true;
+			crosshairColor = "ff00fcff";
+			crosshairContext = true;
+			dc7AFK = true;
+			dc7AFKDistance = 20;
+			dc7Boost = 1;
+			dc7Boss = true;
+			dc7BossDistance = 29;
+			dc7Combat = true;
+			dc7CombatDistance = 18;
+			dc7Delay = 0.5;
+			dc7Dialogue = true;
+			dc7DialogueDistance = 6;
+			dc7Doorway = 0.7000000000000001;
+			dc7Duration = 1.2;
+			dc7Enabled = true;
+			dc7Explore = true;
+			dc7ExploreDistance = 16;
+			dc7Fade = true;
+			dc7Flight = true;
+			dc7FlightDistance = 26;
+			dc7Indoor = true;
+			dc7IndoorDistance = 12;
+			dc7Mount = true;
+			dc7MountDistance = 20;
+			dc7Pitch = true;
+			dc7Reactive = true;
+			dc7Restore = 1.2;
+			dc7Rotate = true;
+			dc7Smooth = true;
+			dc7Tilt = 1.5;
+			dynamicControllerLighting = true;
+			dynamicControllerVibration = true;
+			hideTalkingHead = true;
+			mouseHideCursorOnMovement = true;
+			mvmtAnalog = true;
+			mvmtStrafeAngleCombat = 115;
+			mvmtStrafeAngleJumpEnable = true;
+			mvmtStrafeAngleTravel = 115;
+			powerLevelShow = false;
+			retailAcceptReady = true;
+			retailBindOnLoot = true;
+			retailCollectMail = true;
+			retailDepositReagents = true;
+			retailFastLoot = true;
+			retailGroupSummon = true;
+			retailGuildRepair = true;
+			retailPersonalRepair = true;
+			retailQuestTurnIn = true;
+			retailReleasePvP = true;
+			retailResurrect = true;
+			retailShareAccept = true;
+			retailSingleGossip = true;
+			retailTransmogDiscount = true;
+			revealUnexploredMap = true;
+			ringGenerateaddons = true;
+			ringGenerateall = true;
+			ringGeneratemarkers = true;
+			ringGeneratemounts = true;
+			ringGeneratepets = true;
+			ringGeneratepings = true;
+			ringGenerateprofessions = true;
+			ringGeneratesmart = true;
+			ringGeneratetravel = true;
+			ringMountFavoritesOnly = true;
+			ringPetFavoritesOnly = true;
+			ringPetsEnabled = true;
+			ringStickySelect = true;
+			smartBagCleanup = true;
+			smartFishingBinding = true;
+			syncVRBindings = true;
+			syncVRCamera = true;
+			syncVRHUD = true;
+			syncVRLighting = true;
+			syncVRMap = true;
+			syncVRPreferences = true;
+			syncVRRings = true;
+			syncVRTargeting = true;
+			syncVRVibration = true;
+			trgtEnemyIcon = true;
+			trgtFriendTooltip = true;
+			trgtPlayerInteractFriendlyOnly = true;
+			trgtShowMinimalInteractNamePlate = true;
+			unitHotkeyButton5 = "PADDDOWN";
+			unitHotkeyButton6 = "PADDRIGHT";
+			unitHotkeyButton7 = "PADDLEFT";
+			unitHotkeyButton8 = "PADDUP";
+			useGlobalLootTooltip = true;
+		}
+	end
+	if CPAPI.IsCamelotVersion then
+		return {
+			mvmtAnalog = true;
+			mvmtStrafeAngleCombat = 0;
+			mvmtStrafeAngleTravel = 0;
+			ringGenerateall = true;
+			ringGeneratemarkers = true;
+			ringGeneratemounts = true;
+			ringGeneratepings = true;
+			ringGenerateprofessions = true;
+			ringGeneratesmart = true;
+			ringGeneratetravel = true;
+			ringMountFavoritesOnly = false;
+			ringStickySelect = true;
+		}
+	end
+	return {}
+end
+
+function DataAPI:UpdateDataSource()
+	local fresh = not ConsolePortVRDefaultsVersion and not ConsolePortSettings and not ConsolePortCharacterSettings
+	local settings, saveAsID;
+	local function migrateRetailSettings(source)
+		if not source then return end
+		for _, key in ipairs({'vrCenterMap','vrInputTest','vrDiagnosticsStart','vrDiagnosticsShow','vrDiagnosticsStop'}) do
+			rawset(source, key, nil)
+		end
+		local mode = rawget(source, 'gamepadLightMode')
+		if mode ~= nil then
+			if rawget(source, 'dynamicControllerLighting') == nil then
+				rawset(source, 'dynamicControllerLighting', mode == 2 or mode == 3 or mode == 4)
+			end
+			rawset(source, 'gamepadLightMode', nil)
+		end
+		if CPAPI.IsRetailVersion then
+			rawset(source, 'retailOpenContainers', nil)
+			rawset(source, 'ringPetQuality', nil)
+			rawset(source, 'ringPetLimit', nil)
+		end
+		if source.retailSingleGossip == nil and source.retailSuggestedGossip then source.retailSingleGossip = true end
+		source.retailSuggestedGossip = nil
+		source.retailRestock = nil
+		source.retailRestockTarget = nil
+		source.retailRestockGoldCap = nil
+		if source.retailSellJunk == nil then return end
+		if source.retailSellJunk then source.autoSellJunk = true end
+		source.retailSellJunk = nil
+	end
+	migrateRetailSettings(ConsolePortSettings)
+	migrateRetailSettings(ConsolePortCharacterSettings)
+
+	if not ConsolePortVRDefaultsVersion then
+		ConsolePortVRPendingControllerSetup = fresh and 'universal54' or nil
+		CPAPI.PreservePreviousDefaults(ConsolePortSettings)
+		ConsolePortVRDefaultsVersion=30
+	end
 	if not ConsolePortSettings then
-		ConsolePortSettings = {};
+		ConsolePortSettings = fresh and FreshPersonalSettings() or {};
 	end
 
 	if ConsolePortCharacterSettings then
@@ -29,6 +242,8 @@ function DataAPI:UpdateDataSource()
 	db:Register('Settings', settings, true)
 	db:Default(settings)
 	db:Save('Settings', saveAsID)
+	if CPAPI.JournalReadback then CPAPI.JournalReadback('settingsScope',self,saveAsID=='ConsolePortCharacterSettings') end
+	if CPAPI.JournalSettings then CPAPI.JournalSettings(fresh,saveAsID=='ConsolePortCharacterSettings',type(settings)=='table') end
 end
 
 function DataAPI:OnToggleCharacterSettings(enabled)
@@ -56,6 +271,16 @@ function DataAPI:OnVariablesReset()
 	local source = db('Settings')
 	local changed = CopyTable(source)
 	wipe(source)
+	if source==ConsolePortCharacterSettings then
+		for key,value in pairs(self.Defaults) do
+			if key~='useCharacterSettings' and rawget(ConsolePortSettings,key)~=nil and ConsolePortSettings[key]~=value then
+				source[key]=copy(value)
+				changed[key]=true
+			end
+		end
+		source.useCharacterSettings=true
+		changed.useCharacterSettings=nil
+	end
 	self:TriggerVariableUpdates(changed)
 end
 

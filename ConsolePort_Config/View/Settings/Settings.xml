@@ -1,6 +1,6 @@
 <Ui>
+	<CheckButton name="CPMainGamepadSetting" inherits="CPIconSetting" virtual="true"/>
 	<CheckButton name="CPBindingPreset" inherits="CPIconSetting" virtual="true"/>
-	<CheckButton name="CPBindingPresetAdd" inherits="CPIconSetting" virtual="true"/>
 
 	<Script file="Elements.lua"/>
 	<Script file="Settings.lua"/>

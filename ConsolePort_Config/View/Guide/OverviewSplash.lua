@@ -226,6 +226,7 @@ function Chord:OnEnter()
 		GameTooltip:AddLine('\n')
 		AddDoubleLine(KEY_BINDING, slug)
 	end
+	if self.micButton then GameTooltip:AddLine('DualSense microphone mute') end
 	GameTooltip:Show()
 end
 
@@ -239,6 +240,7 @@ end
 
 function Chord:OnClick()
 	if self.cvar then return end;
+	if self.micButton and not CPAPI.EnableDualSenseMicBinding(self:GetBaseBinding()) then return end
 
 	local readOnlyText = db.Bindings:IsReadOnlyBinding(self.bindingID)
 	if readOnlyText then
@@ -640,6 +642,19 @@ function ComboButton:SetData(index, numButtons, data, isLeft, activeMods)
 	self:RenderChords(data, isLeft, activeMods)
 	self:RenderPositionAndLines(numButtons, isLeft)
 	self:SetBaseBinding(data.button)
+	if self.padRight then self.padRight:Hide() end
+	if data.micButton then self.Icon:SetAtlas('voicechat-icon-mic-mute') end
+	if data.centralPad then
+		self.Icon:SetTexture(CPAPI.GetAsset([[Icons\64\PS_C_BACK]]))
+		if not self.padRight then
+			self.padRight = self:CreateTexture(nil, 'OVERLAY')
+			self.padRight:SetPoint('TOPLEFT', self.Icon, 'TOP')
+			self.padRight:SetPoint('BOTTOMRIGHT', self.Icon)
+			self.padRight:SetTexture(CPAPI.GetAsset([[Icons\64\PS_C_BACK2]]))
+			self.padRight:SetTexCoord(.5, 1, 0, 1)
+		end
+		self.padRight:Show()
+	end
 end
 
 function ComboButton:SetColor(r, g, b)
@@ -663,6 +678,7 @@ function ComboButton:RenderChords(data, isLeft, activeMods)
 		local isAlt  = mod:match(ALT_MATCH);
 		local base   = mod:gsub(ALT_MATCH, '');
 		local chord = active[base] or self:AcquireChord(relAnchor)
+		chord.micButton = data.micButton
 		chord:SetChord(mod, baseButton, isAlt)
 		if not isAlt then
 			chord:SetPoint(anchor, self, relAnchor, ((index - 1) * 40 * delta) + (delta * 12), 0)
@@ -1010,11 +1026,29 @@ function Overview:SetDevice(device)
 		return a.points[#a.points][2] < b.points[#b.points][2];
 	end
 
-	for button, position in pairs(device.Layout) do
+	local micBinding
+	local positions = device.Layout
+	if device.Name == 'PlayStation 5' then
+		local active = C_GamePad.GetActiveDeviceID()
+		local raw = active and C_GamePad.GetDeviceRawState(active)
+		if not (raw and (raw.productID == 0x0DF2 or (raw.name or ''):lower():find('edge', 1, true))) then
+			positions = CopyTable(positions)
+			for _, id in ipairs({'PADBACK','PAD6','PADPADDLE1','PADPADDLE2','PADPADDLE3','PADPADDLE4'}) do
+				positions[id] = nil
+			end
+			positions.PAD5 = {1, 1, 0, 70, 40, 15, 66, -94, 120, -195}
+			positions.PADSYSTEM = {-1, 1, 0, -10, 40, -60, 120, -195}
+			micBinding = CPAPI.GetDualSenseMicBinding and CPAPI.GetDualSenseMicBinding(true)
+			if micBinding then positions[micBinding] = {1, 1, 2, -40, 40, -100, 120, -270} end
+		end
+	end
+	for button, position in pairs(positions) do
 		assert(#position % 2 == 0, 'Invalid position format for button: ' .. button)
 		local target, level = ExtractTargetAndLevel(position)
 		tinsert(target, {
 			button   = button;
+			micButton = button == micBinding;
+			centralPad = positions ~= device.Layout and button == 'PAD5';
 			level    = level;
 			points   = ExtractPoints(position);
 		})
@@ -1058,10 +1092,11 @@ do -- Add overview to guide content
 	local function OnDefaults()
 		local activeDevice = env:GetActiveDevice()
 		if not activeDevice then return end;
-		for combination, binding in pairs(activeDevice:GetPresetBindings()) do
-			env:SetBinding(combination, binding)
-		end
-		CPAPI.Log('Preset %s has been applied.', activeDevice.Name)
+		local ok,reason=db.Gamepad:ApplyUniversalGuideDefaults(false)
+		if not ok then return CPAPI.Log('Universal Guide defaults: %s',tostring(reason)) end
+		local overview=Guide.canvas and Guide.canvas.Overview
+		if overview then overview:OnCharacterBindingsChanged() end
+		CPAPI.Log('Universal Guide bindings restored.')
 	end
 
 	local Predicate = env.HasActiveDevice();

@@ -150,16 +150,16 @@ local ActionPickupHandlers = {
 		for tab = 1, CPAPI.GetNumSpellTabs() do
 			local spellTabInfo = CPAPI.GetSpellTabInfo(tab)
 			local slots, offset = spellTabInfo.numSpellBookItems, spellTabInfo.itemIndexOffset;
-			for i = (offset+1), (slots+offset) do
+			for i = (offset or 0) + 1, (offset or 0) + (slots or 0) do
 				local spellInfo = CPAPI.GetSpellBookItemInfo(i, BOOKTYPE_SPELL)
-				local spellType, spellID = spellInfo.itemType, spellInfo.spellID;
-				if (spellType == SKILLTYPE_FLYOUT and spellID == id) then
+				if spellInfo.itemType == SKILLTYPE_FLYOUT and spellInfo.actionID == id then
 					return CPAPI.PickupSpellBookItem(i, BOOKTYPE_SPELL)
 				end
 			end
 		end
 	end;
 	macro = function(id, name, icon, body)
+		if not name or not body then return end
 		local function IsEquivalentMacro(mName, mIcon, mBody)
 			return ( mName == name and mIcon == icon and mBody == body )
 		end
@@ -237,7 +237,7 @@ local Aggregators = {
 	ConsolePortUtility1 = function() return db.Rings and db.Rings.Data end;
 	ConsolePortUtility2 = function() return db.Rings and db.Rings.Shared end;
 	ConsolePortBindings = function() return db.Gamepad:GetBindings(true) end;
-	ConsolePortDevices  = function() return db.Gamepad.Devices end;
+	ConsolePortDevices  = function() return ConsolePortDevices end;
 	ConsolePortSettings = function()
 		local settings = {};
 		for varID in db:For('Variables') do
@@ -339,6 +339,10 @@ local Evaluators = {
 		return true;
 	end};
 	{'ConsolePort_BarLoadout', function(actions)
+		if GetCursorInfo() then
+			CPAPI.Log('Clear the cursor before importing an action bar loadout.')
+			return
+		end
 		for page, set in pairs(actions) do
 			for slot, actionInfo in pairs(set) do
 				if not db.Actionbar:IsExportableBar(page) then break end;
@@ -351,7 +355,7 @@ local Evaluators = {
 						PlaceAction(actionID)
 					end
 					ClearCursor()
-				else
+				elseif next(actionInfo) == nil then
 					PickupAction(actionID)
 					ClearCursor()
 				end
@@ -432,15 +436,15 @@ local function CreateAsyncCallback(callback)
 		if not mutex then
 			mutex = true;
 			RunNextFrame(function()
-				callback()
 				mutex = nil;
+				callback()
 			end)
 		end
 	end
 end
 
 local ActivePopup;
-env:RegisterCallback('OnImportButtonClicked', function(self)
+local function importSections(self)
 	if ActivePopup then return end;
 
 	local dataBin = env.CreateDataContainer()
@@ -495,19 +499,21 @@ env:RegisterCallback('OnImportButtonClicked', function(self)
 			editBox:SetAttribute('hidekeyboard', true)
 		end;
 		OnAccept = function(popup)
-			db:RunSafe(EvaluateImportData, dataBin.Browser:Compile())
+			db:RunSafeKey(EvaluateImportData, EvaluateImportData, dataBin.Browser:Compile())
 		end;
 	})
-end, env)
+end
 
-env:RegisterCallback('OnExportButtonClicked', function(self)
+local function exportSections(self)
 	if ActivePopup then return end;
 
 	local dataBin = env.CreateDataContainer()
 
 	local alias = AliasMapExport;
 	local data  = GenerateExportData()
+	local active;
 	local callback = CreateAsyncCallback(function()
+		if not active then return end
 		local data = dataBin.Browser:Compile()
 		local editBox = ActivePopup.editBox or ActivePopup:GetEditBox()
 		if next(data) then
@@ -535,11 +541,13 @@ env:RegisterCallback('OnExportButtonClicked', function(self)
 			editBox:HighlightText()
 		end;
 		OnHide = function(popup)
+			active = false;
 			local editBox = popup.editBox or popup:GetEditBox();
 			ActivePopup, self.output = nil, nil;
 			editBox:SetAttribute('hidekeyboard', nil)
 		end;
 		OnShow = function(popup, data)
+			active = true;
 			local browser = dataBin.Browser;
 			local editBox = popup.editBox or popup:GetEditBox();
 			dataBin:AdjustSize(popup)
@@ -547,4 +555,77 @@ env:RegisterCallback('OnExportButtonClicked', function(self)
 			editBox:SetAttribute('hidekeyboard', true)
 		end;
 	}, data)
-end, env)
+end
+local function report(err)
+	CPAPI.Log('Settings transfer: %s', tostring(err))
+end
+
+local function fullExport()
+	local ok, text = pcall(function() return env.Serialize(env.FullBackup.ForExport()) end)
+	if not ok then return report(text) end
+	CPAPI.Popup('ConsolePort_FullExport', {
+		text = 'Settings and bindings for this account and character. Auction history and bug reports stay local. Copy the backup string.';
+		hasEditBox = 1; maxLetters = 0; button1 = DONE;
+		OnShow = function(popup)
+			local box = popup.editBox or popup:GetEditBox()
+			box:SetText(text)
+			box:SetFocus()
+			box:HighlightText()
+		end;
+		OnHide = function(popup)
+			(popup.editBox or popup:GetEditBox()):SetText('')
+			text = nil
+		end;
+	})
+end
+
+local function fullImport()
+	if CPAPI.JournalStage then CPAPI.JournalStage('importPrompt','requested','full restore') end
+	CPAPI.Popup('ConsolePort_FullImport', {
+		text = 'Paste a full ConsolePort VR backup. Same-client restore replaces your settings. Migration from Retail or Forever merges compatible preferences and saves a recovery copy before reloading.';
+		hasEditBox = 1; maxLetters = 0; button1 = 'Restore and reload'; button2 = CANCEL;
+		button3 = ConsolePortVRTransferState and ConsolePortVRTransferState.backup and 'Undo migration' or nil;
+		OnAlt = function()
+			if CPAPI.JournalStage then CPAPI.JournalStage('importPrompt','attempt','undo') end
+			local ok,err=pcall(env.FullBackup.Restore,ConsolePortVRTransferState.backup)
+			if CPAPI.JournalStage then CPAPI.JournalStage('importPrompt',ok and 'pending' or 'rejected','undo') end
+			if not ok then report(err) end
+		end;
+		OnShow = function(popup)
+			local box = popup.editBox or popup:GetEditBox()
+			box:SetText('')
+			box:SetFocus()
+			if CPAPI.JournalReadback then CPAPI.JournalReadback('importFocus',box) end
+		end;
+		OnCancel = function()
+			if CPAPI.JournalStage then CPAPI.JournalStage('importPrompt','cancelled','no apply') end
+		end;
+		OnAccept = function(popup)
+			if CPAPI.JournalStage then CPAPI.JournalStage('importPrompt','attempt','accepted') end
+			local box = popup.editBox or popup:GetEditBox()
+			local ok, err = pcall(function()
+				local text = box:GetText():match('^%s*(.-)%s*$')
+				assert(text:sub(1, 2) == '!1', 'A full backup string is required.')
+				local data = env.Deserialize(text)
+				assert(type(data) == 'table' and data.format == 'ConsolePortFull', 'Invalid full backup.')
+				env.FullBackup.Restore(data)
+			end)
+			if CPAPI.JournalStage then CPAPI.JournalStage('importPrompt',ok and 'pending' or 'rejected','restore') end
+			if not ok then report(err) end
+		end;
+	})
+end
+
+local function choose(event, full, sections)
+	env:RegisterCallback(event, function(self)
+		if ActivePopup then return end
+		CPAPI.Popup('ConsolePort_TransferMode', {
+			text = event == 'OnExportButtonClicked' and 'Export configuration' or 'Import configuration';
+			button1 = 'All settings'; button2 = CANCEL; button3 = 'Choose sections';
+			OnAccept = function() full() end;
+			OnAlt = function() sections(self) end;
+		})
+	end, env)
+end
+choose('OnExportButtonClicked', fullExport, exportSections)
+choose('OnImportButtonClicked', fullImport, importSections)

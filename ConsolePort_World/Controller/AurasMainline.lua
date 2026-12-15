@@ -30,54 +30,45 @@ function Aura:GetFilter()
 	return self:GetParent():GetAttribute('filter');
 end
 
-function Aura:GetData()
-	-- Accessing a secret aura throws while tainted; the data can also
-	-- come back as a plain table with secret fields, which the aura
-	-- instance APIs then refuse as arguments.
-	local ok, data = pcall(GetAuraDataByIndex, 'player', self:GetID(), self:GetFilter())
-	if not ok or IsSecret(data) then
-		return nil, true;
-	end
+local function readAura(index, filter)
+	local ok, data = pcall(GetAuraDataByIndex, 'player', index, filter)
+	if not ok then return nil, false end
+	if IsSecret(data) then return nil, true end
 	return data, data and IsSecret(data.auraInstanceID);
 end
 
-function Aura:Update()
-	local data, secret = self:GetData()
-	if secret then
-		self:Show()
-		if not ( data and pcall(self.SetIcon, self, data.icon) ) then
-			self:SetIcon(UNKNOWN_ICON)
-		end
-		self:SetCount(nil, true, true)
-		CooldownFrame_Clear(self.cooldown)
-		return
-	end
-	if not data then
-		return self:Hide()
-	end
+function Aura:Update(data, secret)
 	self:Show()
-	self:SetIcon(data.icon)
-	self:SetCount(GetDisplayCount('player', data.auraInstanceID), true, true)
-	local duration = GetAuraDuration('player', data.auraInstanceID)
+	local icon = data and data.icon
+	if IsSecret(icon) then icon = nil end
+	self:SetIcon(icon or UNKNOWN_ICON)
+	local count, duration
+	if not secret and data and data.auraInstanceID then
+		local ok, value = pcall(GetDisplayCount, 'player', data.auraInstanceID)
+		if ok and not IsSecret(value) then count = value end
+		ok, value = pcall(GetAuraDuration, 'player', data.auraInstanceID)
+		if ok and not IsSecret(value) then duration = value end
+	end
+	self.Count:SetText(count)
 	if duration then
 		self.cooldown:SetCooldownFromDurationObject(duration)
 	else
 		CooldownFrame_Clear(self.cooldown)
 	end
-	if GameTooltip:IsOwned(self) then
+	if CPAPI.Scrub(GameTooltip:IsOwned(self)) then
 		self:OnEnter()
 	end
 end
 
 function Aura:OnHide()
-	if GameTooltip:IsOwned(self) then
+	if CPAPI.Scrub(GameTooltip:IsOwned(self)) then
 		GameTooltip:Hide()
 	end
 end
 
 function Aura:OnEnter()
 	GameTooltip:SetOwner(self, 'ANCHOR_BOTTOMRIGHT')
-	local data, secret = self:GetData()
+	local data, secret = readAura(self:GetID(), self:GetFilter())
 	if not ( data or secret ) then
 		return GameTooltip:Hide()
 	end
@@ -95,7 +86,7 @@ function Aura:OnEnter()
 end
 
 function Aura:OnLeave()
-	GameTooltip:Hide()
+	if CPAPI.Scrub(GameTooltip:IsOwned(self)) then GameTooltip:Hide() end
 	self:UnlockHighlight()
 end
 
@@ -109,10 +100,7 @@ CPAPI.Props(Row)
 
 function Row:OnLoad()
 	self.slots = {};
-	self:RegisterUnitEvent('UNIT_AURA', 'player')
-	self:RegisterEvent('PLAYER_REGEN_ENABLED')
 	self:HookScript('OnEvent', self.Update)
-	self:HookScript('OnShow', self.Update)
 end
 
 function Row:EnsureSlots(numSlots)
@@ -129,16 +117,6 @@ function Row:EnsureSlots(numSlots)
 	end
 end
 
-function Row:GetNumAuras()
-	local filter, count = self:GetAttribute('filter'), 0;
-	for i = 1, MAX_SLOTS do
-		local ok, data = pcall(GetAuraDataByIndex, 'player', i, filter)
-		if ( ok and not data ) then break end;
-		count = i;
-	end
-	return count;
-end
-
 function Row:UpdateSize(numSlots)
 	-- A frame without explicit width resolves to a nil rect,
 	-- dangling every row anchored below it.
@@ -152,34 +130,43 @@ end
 
 function Row:Update()
 	if InCombatLockdown() then return end;
-	local numAuras = self:GetNumAuras()
-	self:EnsureSlots(numAuras)
-	for i, slot in ipairs(self.slots) do
-		if ( i > numAuras ) then
-			slot:Hide()
-		else
-			slot:Update()
+	local numAuras = 0
+	if self:IsEnabled() then
+		local filter = self:GetAttribute('filter')
+		for i = 1, MAX_SLOTS do
+			local data, secret = readAura(i, filter)
+			if not data and not secret then break end
+			if not self.slots[i] then self:EnsureSlots(i) end
+			self.slots[i]:Update(data, secret)
+			numAuras = i
 		end
 	end
+	for i = numAuras + 1, self:GetAttribute('numAuras') or 0 do self.slots[i]:Hide() end
+	if self:GetAttribute('numAuras') == numAuras then return end
 	self:UpdateSize(numAuras)
 	self:SetAttribute('numAuras', numAuras)
 	self:SetShown(self:IsEnabled() and numAuras > 0)
-	self:GetParent():Run([[ self::UpdateLayout() ]])
+	if self:GetParent():IsVisible() then
+		self:GetParent():Run([[ self::UpdateLayout(); self::RefreshNodes() ]])
+	end
 end
 
 function Row:UpdateState(enabled)
 	self:SetEnabled(enabled)
 	if enabled then
-		RegisterStateDriver(self, 'visible', '[combat] nil; true')
+		self:RegisterUnitEvent('UNIT_AURA', 'player')
+		self:RegisterEvent('PLAYER_REGEN_ENABLED')
 		self:SetAttribute('_onstate-visible', [[
 			if newstate and (self:GetAttribute('numAuras') or 0) > 0 then
 				self:Show()
 			else
 				self:Hide()
 			end
-			self:GetParent():RunAttribute('UpdateLayout')
 		]])
+		RegisterStateDriver(self, 'visible', '[combat] nil; true')
 	else
+		self:UnregisterEvent('UNIT_AURA')
+		self:UnregisterEvent('PLAYER_REGEN_ENABLED')
 		UnregisterStateDriver(self, 'visible')
 		self:Hide()
 	end

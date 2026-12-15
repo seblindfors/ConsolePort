@@ -328,7 +328,7 @@ do -- Initializer
 	local function BindingsProvider(AddSetting, GetSortIndex)
 		local main, head = SETTING_GROUP_GAMEPLAY, KEY_BINDINGS_MAC;
 		local sort = GetSortIndex(main, head);
-		local bindings = env.BindingInfo:RefreshDictionary()
+		local bindings = env.BindingInfo:GetEditorBindings()
 
 		for category, set in env.table.spairs(bindings) do
 			local list = category:trim();

@@ -56,6 +56,7 @@ Cursor:Execute(([[
 	ACTIONS = newtable();
 	HELPFUL = newtable();
 	HARMFUL = newtable();
+	ROUTED = newtable();
 	BUTTONS = newtable();
 	---------------------------------------
 	Focus  = self:GetFrameRef('SetFocus')
@@ -74,16 +75,14 @@ Cursor:CreateEnvironment({
 		local action = node:GetAttribute('action')
 
 		if unit and not action then
-			if self::IsDrawn(node:GetRect()) and self::IsValidNode(unit) and node:IsVisible() then
+			if UnitExists(unit) and node:IsVisible() and self::IsDrawn(node:GetRect()) and self::IsValidNode(unit) then
 				NODES[node] = true;
 			end
 		elseif action and tonumber(action) then
 			local parent = node:GetParent()
 			local owner  = parent and parent:GetName() or 1;
 			self::AddOwner(owner)
-			if ( ACTIONS[owner][node] == nil ) then
-				ACTIONS[owner][node] = unit or false;
-			end
+			ACTIONS[owner][node] = true;
 		end
 	]];
 	AddOwner = [[
@@ -99,6 +98,9 @@ Cursor:CreateEnvironment({
 		for object in pairs(CACHE) do
 			node = object; self::FilterNode()
 		end
+		node = nil;
+		if not NODES[curnode] then curnode = nil end
+		if not NODES[oldnode] then oldnode = nil end
 	]];
 	FilterOld = [[
 		return UnitExists(oldnode:GetAttribute('unit'));
@@ -145,22 +147,18 @@ Cursor:CreateEnvironment({
 		Target:SetAttribute('unit', nil)
 	]];
 	PrepareReroute = [[
-		local reroute = self:GetAttribute('useroute')
-		if reroute then
-			if widget then
-				self::ResetOwnerReroute(widget)
-			else
-				for owner in pairs(ACTIONS) do
-					self::ResetOwnerReroute(owner)
-				end
+		for action in pairs(ROUTED) do
+			if not widget or ACTIONS[widget][action] then
+				self::RestoreAction(action)
 			end
 		end
-		return reroute;
+		return self:GetAttribute('useroute');
 	]];
-	ResetOwnerReroute = [[
-		local owner = ...;
-		for action, unit in pairs(ACTIONS[owner]) do
-			action:SetAttribute('unit', unit or nil)
+	RestoreAction = [[
+		local action = ...;
+		if ROUTED[action] ~= nil then
+			action:SetAttribute('unit', ROUTED[action] or nil)
+			ROUTED[action] = nil;
 			if action:GetAttribute('backup-checkselfcast') ~= nil then
 				action:SetAttribute('checkselfcast', action:GetAttribute('backup-checkselfcast'))
 				action:SetAttribute('backup-checkselfcast', nil)
@@ -201,6 +199,7 @@ Cursor:CreateEnvironment({
 		local owner, unit = ...;
 		local buttons = actionset[owner];
 		for action in pairs(buttons) do
+			ROUTED[action] = action:GetAttribute('unit') or false;
 			action:SetAttribute('unit', unit)
 			action:SetAttribute('backup-checkselfcast', action:GetAttribute('checkselfcast'))
 			action:SetAttribute('backup-checkfocuscast', action:GetAttribute('checkfocuscast'))
@@ -241,12 +240,14 @@ Cursor:CreateEnvironment({
 			self::UpdateNodes()
 			self::RefreshOwners()
 			self::SelectNewNode(0)
-			self:Show()
 		else
 			self::ClearFocusUnit()
-			self::PrepareReroute()
+			for action in pairs(ROUTED) do self::RestoreAction(action) end
 			self:SetAttribute('node', nil)
 			self:SetAttribute(CURSOR_UNIT, nil)
+			self:SetAttribute('unit', nil)
+			self:SetAttribute('relation', nil)
+			self:ClearAllPoints()
 			layers::ReleaseAll(OWNER)
 			self:Hide()
 		end
@@ -254,7 +255,7 @@ Cursor:CreateEnvironment({
 	-- State handlers:
 	UpdateUnitExists = [[
 		local exists = ...;
-		if not exists then
+		if enabled and not exists then
 			self::UpdateNodes()
 			self::SelectNewNode(0)
 		end
@@ -318,6 +319,15 @@ function Cursor:OnDataLoaded()
 	for direction, varID in pairs(self.Directions) do
 		self:Execute(('BUTTONS[%q] = %q'):format(direction, db(varID)))
 	end
+	self:Run([[
+		if enabled then
+			layers::ReleaseAll(OWNER)
+			self::SetBaseBindings(self:GetAttribute('navmodifier'))
+			self::UpdateNodes()
+			self::RefreshOwners()
+			self::SelectNewNode(0)
+		end
+	]])
 
 	self:RegisterEvent('ADDON_LOADED')
 	self.ADDON_LOADED = self.GROUP_ROSTER_UPDATE;
@@ -329,7 +339,6 @@ db:RegisterSafeCallbacks(Cursor.OnDataLoaded, Cursor,
 	'Settings/raidCursorMode',
 	'Settings/raidCursorAutoFocus',
 	'Settings/raidCursorModifier',
-	'Settings/raidCursorScale',
 	'Settings/raidCursorFilter',
 	'Settings/raidCursorUp',
 	'Settings/raidCursorDown',
@@ -342,6 +351,11 @@ db:RegisterSafeCallbacks(Cursor.OnDataLoaded, Cursor,
 -- Script handlers
 ---------------------------------------------------------------
 function Cursor:OnHide()
+	self.unit, self.isCasting, self.isChanneling, self.resetPortrait = nil, nil, nil, nil;
+	self:UnregisterEvent('UNIT_HEALTH')
+	if CPAPI.JournalReadback then CPAPI.JournalReadback('raidOwner',self,false) end
+	self:HideCastingInfo()
+	self.LineSheen:Hide()
 	for _, event in ipairs(self.PlayerEvents) do self:UnregisterEvent(event) end
 	for _, event in ipairs(self.ActiveEvents) do self:UnregisterEvent(event) end
 end
@@ -349,11 +363,18 @@ end
 function Cursor:OnShow()
 	for _, event in ipairs(self.PlayerEvents) do self:RegisterUnitEvent(event, 'player') end
 	for _, event in ipairs(self.ActiveEvents) do self:RegisterEvent(event) end
+	local unit = self:GetAttribute(CPAPI.RaidCursorUnit)
+	if unit then self:UpdateUnit(unit) end
 end
 
 function Cursor:OnAttributeChanged(attribute, value)
-	if (attribute == CPAPI.RaidCursorUnit) and value then
-		self:UpdateUnit(value)
+	if attribute == CPAPI.RaidCursorUnit then
+		if value then
+			self:UpdateUnit(value)
+		else
+			self.unit = nil;
+			self:UnregisterEvent('UNIT_HEALTH')
+		end
 	elseif (attribute == 'node') then
 		self:UpdateNode(value)
 	end
@@ -429,6 +450,7 @@ do 	local IsSpellHarmful, IsSpellHelpful = C_Spell.IsSpellHarmful, C_Spell.IsSpe
 		self.UnitPortrait:SetPortrait(unit)
 		if unit then
 			self:RegisterUnitEvent('UNIT_HEALTH', unit)
+			if CPAPI.JournalReadback then CPAPI.JournalReadback('raidOwner',self,true) end
 		else
 			self:UnregisterEvent('UNIT_HEALTH')
 		end
@@ -502,24 +524,30 @@ do 	local IsSpellHarmful, IsSpellHelpful = C_Spell.IsSpellHarmful, C_Spell.IsSpe
 	local GetTime, Clamp, pi = GetTime, Clamp, math.pi;
 	function Cursor:UpdateCastbar(startCast, endCast)
 		local time = GetTime() * 1000;
-		local progress = (time - startCast) / (endCast - startCast)
+		local progress = Clamp((time - startCast) / (endCast - startCast), 0, 1)
 		progress = self.isChanneling and 1 - progress or progress;
 		self:SetSpinnerProgress(progress)
 		self:SetSpellProgress(progress)
 	end
 
 	function Cursor:UpdateCastingState(name, texture, isCasting, isChanneling, startTime, endTime)
-		if self:IsApplicableSpell(name) then
+		name, texture, startTime, endTime = CPAPI.Scrub(name, texture, startTime, endTime)
+		if type(startTime) == 'number' and type(endTime) == 'number' and endTime > startTime
+			and texture and self:IsApplicableSpell(name) then
 			self:UpdateSpinnerColor(self.color)
 			self:SetCastingInfo(texture, isCasting, isChanneling, startTime, endTime)
 		else
+			self.isCasting, self.isChanneling, self.startTime, self.endTime = nil, nil, nil, nil;
+			self.LineSheen:Hide()
 			self:HideCastingInfo()
 		end
 	end
 
 	function Cursor:IsApplicableSpell(spell)
-		return self:GetAttribute('relation')
-			== (IsSpellHarmful(spell) and 'harm' or IsSpellHelpful(spell) and 'help');
+		if not spell then return false end
+		local relation = self:GetAttribute('relation')
+		return (relation == 'harm' and CPAPI.Scrub(IsSpellHarmful(spell)))
+			or (relation == 'help' and CPAPI.Scrub(IsSpellHelpful(spell)));
 	end
 
 	function Cursor:SetSpellTexture(texture)
@@ -596,41 +624,86 @@ db:RegisterCallbacks(Cursor.UpdatePointer, Cursor,
 ---------------------------------------------------------------
 -- UI Caching
 ---------------------------------------------------------------
-local CachedFrames = {[Cursor] = true; [Cursor.Toggle] = true};
-local PendingBars, PendingParents = {}, {};
-local function CursorCacheNode(node)
-	if not Cursor.isActiveComponent then return end;
-	if not CachedFrames[node] then
-		CachedFrames[node] = true;
-		Cursor:AddFrame(node)
-		return true;
+local Counts, GlobalFrames = {}, {};
+local Bars, Parents = setmetatable({}, {__mode = 'k'}), setmetatable({}, {__mode = 'k'});
+
+local function ReconcileFrames(previous, current)
+	local changed;
+	for frame in pairs(current) do
+		if previous[frame] == nil and frame ~= Cursor and frame ~= Cursor.Toggle
+			and frame ~= Cursor.SetFocus and frame ~= Cursor.SetTarget then
+			if not Counts[frame] then Cursor:AddFrame(frame); changed = true end
+			Counts[frame] = (Counts[frame] or 0) + 1;
+			previous[frame] = true;
+		end
+	end
+	for frame in pairs(previous) do
+		if current[frame] == nil then
+			previous[frame] = nil;
+			local remaining = Counts[frame] - 1;
+			if remaining == 0 then
+				Counts[frame] = nil;
+				Cursor:SetFrameRef('cachenode', frame)
+				Cursor:Execute([[CACHE[self:GetFrameRef('cachenode')] = nil]])
+				changed = true;
+			else
+				Counts[frame] = remaining;
+			end
+		end
+	end
+	if changed then
+		Cursor:SetFrameRef('cachenode', Cursor)
+		Cursor:Run([[
+			for action in pairs(ROUTED) do self::RestoreAction(action) end
+			wipe(ACTIONS); wipe(HELPFUL); wipe(HARMFUL);
+			if enabled then
+				self::UpdateNodes()
+				self::RefreshOwners()
+				self::SelectNewNode(0)
+			else
+				wipe(NODES)
+				if not CACHE[curnode] then curnode = nil end
+				if not CACHE[oldnode] then oldnode = nil end
+			end
+		]])
 	end
 end
-Scan:RegisterCallback(Scan.Any, CursorCacheNode)
+
+env:RegisterCallback('OnScanUpdate', function(self, kind, frames)
+	if self.isActiveComponent and kind == Scan.Any then
+		ReconcileFrames(GlobalFrames, frames)
+	end
+end, Cursor)
 
 function Cursor:AddFrame(frame)
 	self:SetFrameRef('cachenode', frame)
-	self:Execute([[
-		CACHE[self:GetFrameRef('cachenode')] = true;
-	]])
+	self:Execute([[CACHE[self:GetFrameRef('cachenode')] = true]])
 end
 
-function Cursor:CacheActionBar(bar)
-	if not self.isActiveComponent then
-		PendingBars[bar] = true;
-		return
+local function RefreshSource(sources, parent)
+	if not Cursor.isActiveComponent then return end
+	local previous = sources[parent] or {};
+	sources[parent] = previous;
+	local current = {};
+	if not CPAPI.IsObjectRestricted(parent) then
+		local frames = sources == Bars and tInvert { CPAPI.Scrub(parent:GetChildren()) }
+			or db.Actionbar:GetActionButtons(true, parent);
+		Scan.Execute(function(frame) current[frame] = true end, next(frames), GenerateClosure(next, frames), true)
 	end
-	local iterator = GenerateClosure(next, tInvert { bar:GetChildren() })
-	Scan.Execute(CursorCacheNode, iterator(), iterator, true)
+	ReconcileFrames(previous, current)
+end
+
+local function RefreshBar(bar) RefreshSource(Bars, bar) end
+local function RefreshParent(parent) RefreshSource(Parents, parent) end
+
+function Cursor:CacheActionBar(bar)
+	Bars[bar] = Bars[bar] or false;
+	if self.isActiveComponent then db:RunSafeKey(bar, RefreshBar, bar) end
 end
 
 function Cursor:CacheActionButtons(parent)
-	if not self.isActiveComponent then
-		PendingParents[parent] = true;
-		return
-	end
-	local iterator = GenerateClosure(next, db.Actionbar:GetActionButtons(true, parent))
-	Scan.Execute(CursorCacheNode, iterator(), iterator, true)
+	Parents[parent] = Parents[parent] or false;
+	if self.isActiveComponent then db:RunSafeKey(parent, RefreshParent, parent) end
 end
 
 function Cursor:UpdateActiveState()
@@ -644,15 +717,21 @@ function Cursor:UpdateActiveState()
 	self.isActiveComponent = active;
 	Scan:SetInterest(self, active)
 	if active then
-		for bar in pairs(PendingBars) do
-			self:CacheActionBar(bar)
-		end
-		wipe(PendingBars)
-		for parent in pairs(PendingParents) do
-			self:CacheActionButtons(parent)
-		end
-		wipe(PendingParents)
-		self:CacheActionButtons(UIParent)
+		Parents[UIParent] = Parents[UIParent] or false;
+		for bar in pairs(Bars) do RefreshBar(bar) end
+		for parent in pairs(Parents) do RefreshParent(parent) end
+	else
+		self:Run([[
+			if enabled then self::ToggleCursor(false) end
+			for action in pairs(ROUTED) do self::RestoreAction(action) end
+			wipe(CACHE); wipe(NODES); wipe(ACTIONS); wipe(HELPFUL); wipe(HARMFUL);
+			node, curnode, oldnode = nil, nil, nil;
+		]])
+		self:SetFrameRef('cachenode', self)
+		wipe(GlobalFrames)
+		wipe(Counts)
+		for bar in pairs(Bars) do Bars[bar] = false end
+		for parent in pairs(Parents) do Parents[parent] = false end
 	end
 end
 
@@ -746,8 +825,10 @@ do 	local UnitChannelInfo, UnitCastingInfo = UnitChannelInfo, UnitCastingInfo;
 	end
 
 	function Cursor:UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
-		local info = CPAPI.GetSpellInfo(spellID)
-		local name, texture = info.name, info.iconID;
+		spellID = CPAPI.Scrub(spellID)
+		local info = spellID and CPAPI.GetSpellInfo(spellID)
+		if not info then return end
+		local name, texture = CPAPI.Scrub(info.name, info.iconID)
 		if name and texture then
 			if self:IsApplicableSpell(name) then
 				self:SetSpellTexture(texture)
@@ -758,6 +839,5 @@ do 	local UnitChannelInfo, UnitCastingInfo = UnitChannelInfo, UnitCastingInfo;
 				end
 			end
 		end
-		self.isCasting = false;
 	end
 end

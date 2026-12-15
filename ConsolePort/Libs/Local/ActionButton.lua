@@ -170,22 +170,29 @@ end
 
 function Lib.SkinUtility.SkinChargeCooldown(self, skin, reset)
 	local obj = self.chargeCooldown;
-	if ( not obj or ( self.hookedChargeCooldown == obj ) ) then
-		return;
-	end
-	if self.hookedChargeCooldown then
-		reset(self.hookedChargeCooldown, self)
-	end
+	if self.hookedChargeCooldown == obj then return end
+	if self.releaseChargeSkin then self.releaseChargeSkin() end
+	if not obj then return end
 	local script = obj:GetScript('OnCooldownDone')
+	local onDone
+	local function release()
+		if self.releaseChargeSkin ~= release then return end
+		self.releaseChargeSkin, self.hookedChargeCooldown = nil, nil
+		if obj:GetScript('OnCooldownDone') == onDone then
+			obj:SetScript('OnCooldownDone', script)
+		end
+		if CPAPI and CPAPI.JournalReadback then CPAPI.JournalReadback('chargeSkin',obj,onDone,'release') end
+		reset(obj, self)
+	end
+	onDone = function(...)
+		release()
+		if script then return script(...) end
+	end
+	self.releaseChargeSkin = release
 	self.hookedChargeCooldown = obj;
 	skin(obj, self)
-	obj:SetScript('OnCooldownDone', function()
-		self.hookedChargeCooldown = nil;
-		reset(obj, self)
-		if script then
-			script(obj)
-		end
-	end)
+	obj:SetScript('OnCooldownDone', onDone)
+	if CPAPI and CPAPI.JournalReadback then CPAPI.JournalReadback('chargeSkin',obj,onDone,'attach') end
 end
 
 ---------------------------------------------------------------

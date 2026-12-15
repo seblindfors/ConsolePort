@@ -28,6 +28,7 @@ function CPHintMixin:OnShow()
 end
 
 function CPHintMixin:OnHide()
+	db.Alpha.Cancel(self)
 	self.isActive = false
 	self:SetData(nil, nil)
 end
@@ -89,6 +90,12 @@ CPHintBarMixin = {}
 function CPHintBarMixin:OnLoad()
 	self.Hints = {}
 	self:SetAlpha(0)
+	db:RegisterCallback('OnDesktopInputChanged',function(bar,desktop)
+		if desktop then
+			db.Alpha.Cancel(bar)
+			CPAPI.Index(bar).Hide(bar)
+		elseif bar.presentationRequested then bar:Show(); db.UIHandle:RestoreHints() end
+	end,self)
 	self:SetParent(UIParent)
 	self:SetIgnoreParentAlpha(true)
 	self:SetFrameStrata('FULLSCREEN_DIALOG')
@@ -96,12 +103,16 @@ function CPHintBarMixin:OnLoad()
 end
 
 function CPHintBarMixin:Show()
+	self.presentationRequested=true
+	if db.Mouse and db.Mouse.desktopInput then return end
 	self:SetScale(db('UIscale'))
 	CPAPI.Index(self).Show(self)
 	db.Alpha.FadeIn(self, 0.1, self:GetAlpha(), 1)
 end
 
 function CPHintBarMixin:Hide()
+	self.presentationRequested=nil
+	if not self:IsShown() then return end
 	db.Alpha.FadeOut(self, 0.1, self:GetAlpha(), 0, {
 		finishedFunc = CPAPI.Index(self).Hide;
 		finishedArg1 = self;
@@ -205,8 +216,9 @@ end
 
 function CPHintFocusMixin:HideHints()
 	if self.hints then
-		for key in pairs(hints) do
+		for key in pairs(self.hints) do
 			self.handle:RemoveHint(key)
+			if CPAPI and CPAPI.JournalReadback then CPAPI.JournalReadback('hintRelease',self.handle,key) end
 		end
 	end
 end

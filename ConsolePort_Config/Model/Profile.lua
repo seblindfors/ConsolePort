@@ -38,39 +38,39 @@ db:Register('Profile', CPAPI.Proxy({
 	};
 	Camera = {
 		{	name = 'Camera Yaw-Only Deadzone';
-			path = 'stickConfigs/<stick:Camera>/deadzoneX';
+			path = 'stickConfigs/<stick:Camera>/deadzoneX'; hide = true;
 			data = Range(0.05, 0.05, 0, 0.95);
 			desc = 'Yaw-only deadzone for camera, applied before the 2D deadzone.';
 			note = ('|T%s:128:128:0|t'):format([[Interface\AddOns\ConsolePort_Config\Assets\DeadzoneXa.blp]]);
 		};
 		{	name = 'Camera Pitch-Only Deadzone';
-			path = 'stickConfigs/<stick:Camera>/deadzoneY';
+			path = 'stickConfigs/<stick:Camera>/deadzoneY'; hide = true;
 			data = Range(0.2, 0.05, 0, 0.95);
 			desc = 'Pitch-only deadzone for camera, applied before the 2D deadzone.';
 			note = ('|T%s:128:128:0|t'):format([[Interface\AddOns\ConsolePort_Config\Assets\DeadzoneYa.blp]]);
 		};
 		{	name = 'Camera 2D Deadzone';
-			path = 'stickConfigs/<stick:Camera>/deadzone';
+			path = 'stickConfigs/<stick:Camera>/deadzone'; hide = true;
 			data = Range(0.25, 0.05, 0, 0.95);
 			desc = '2D deadzone for camera that takes into account pitch and yaw movement together.';
 			note = ('|T%s:128:128:0|t'):format([[Interface\AddOns\ConsolePort_Config\Assets\Deadzone2Da.blp]]);
 		};
 		{
 			name = 'Camera Yaw Axis';
-			path = 'stickConfigs/<stick:Camera>/axisX';
+			path = 'stickConfigs/<stick:Camera>/axisX'; hide = true;
 			data = Map('RStickX', kSelectAxisOptions);
 			desc = 'The analog input for left/right Camera Yaw.';
 		};
 		{
 			name = 'Camera Pitch Axis';
-			path = 'stickConfigs/<stick:Camera>/axisY';
+			path = 'stickConfigs/<stick:Camera>/axisY'; hide = true;
 			data = Map('RStickY', kSelectAxisOptions);
 			desc = 'The analog input for up/down Camera Pitch.';
 		};
 		{
 			list = 'Camera Look';
 			name = 'Yaw Axis';
-			path = 'stickConfigs/<stick:Look>/axisX';
+			path = 'stickConfigs/<stick:Look>/axisX'; hide = true;
 			data = Map('GStickX', kSelectAxisOptions);
 			desc = 'The analog input for left/right Camera Yaw "look" feature.';
 			note = 'Camera Look is a temporary turn of the camera based on the current analog input.';
@@ -78,7 +78,7 @@ db:Register('Profile', CPAPI.Proxy({
 		{
 			list = 'Camera Look';
 			name = 'Pitch Axis';
-			path = 'stickConfigs/<stick:Look>/axisY';
+			path = 'stickConfigs/<stick:Look>/axisY'; hide = true;
 			data = Map('GStickY', kSelectAxisOptions);
 			desc = 'The analog input for up/down Camera Pitch "look" feature.';
 			note = 'Camera Look is a temporary turn of the camera based on the current analog input.';

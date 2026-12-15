@@ -28,6 +28,7 @@ function Renderer:Init()
 	self.providers = {}; -- Data providers for the settings index.
 	self.mutators  = {}; -- Mutators for the settings index.
 	self.callbacks = {}; -- Callbacks to respond to visibility changes.
+	self.reportedFailures = {};
 	assert(self.OnIndexChanged, 'Renderer must implement OnIndexChanged')
 	assert(self.GetSearchTitle, 'Renderer must implement GetSearchTitle')
 end
@@ -213,16 +214,16 @@ function Renderer:OnSearch(text, onCompleted) text = text:lower();
 	end
 
 	local function TestString(str)
-		return str and str:lower():find(text);
+		return str and str:lower():find(text, 1, true);
 	end
 
-	local function FilterDatapoint(dp)
+	local function FilterDatapoint(dp, sectionMatches)
 		local field = dp.field;
 		local name  = field.name;
 		local excl  = field.excludeSearch;
 
 		-- Cheap tests first; MinEditDistance is the expensive fallback.
-		return not excl and (TestString(name)
+		return not excl and (sectionMatches or TestString(name)
 			or TestString(field.desc)
 			or TestString(field.note)
 			or TestString(field.list)
@@ -231,8 +232,9 @@ function Renderer:OnSearch(text, onCompleted) text = text:lower();
 
 	for main, group in env.table.spairs(interface) do
 		for head, data in env.table.spairs(group) do
+			local sectionMatches = TestString(main) or TestString(head)
 			for _, dp in ipairs(data) do
-				if FilterDatapoint(dp) then
+				if FilterDatapoint(dp, sectionMatches) then
 					AddResult(main, head, dp);
 				end
 			end
@@ -316,10 +318,19 @@ function Renderer:Reindex()
 	self:ReleaseCallbacks()
 
 	local function GetSortIndex(main, head, index)
-		return max(sortIndex[main] and sortIndex[main][head] or 0, index or 0);
+		return max(sortIndex[main] and sortIndex[main][head] or 0, tonumber(index) or 0);
 	end
 
 	local function AddSetting(main, head, data)
+		if type(main) ~= 'string' or type(head) ~= 'string' or type(data) ~= 'table'
+			or type(data.field) ~= 'table' or not data.type then
+			if not self.reportedFailures.invalidSetting and CPAPI.JournalFinding then
+				self.reportedFailures.invalidSetting = true
+				CPAPI.JournalFinding('configuration', 'INVALID_SETTING_ROW', 'Complete settings metadata',
+					'Row skipped', 'confirmed failure', 'Settings.Reindex', 'warning')
+			end
+			return
+		end
 		if not interface[main] then
 			interface[main], sortIndex[main] = {}, {};
 		end
@@ -333,14 +344,30 @@ function Renderer:Reindex()
 		return store;
 	end
 
+	local function runProvider(provider, i)
+		local function invoke() return securecallfunction(provider, AddSetting, GetSortIndex, interface, i) end
+		local ok, events = pcall(function() return {invoke()} end)
+		if ok then return events end
+		if not self.reportedFailures[provider] then
+			self.reportedFailures[provider] = true
+			if CPAPI.JournalFinding then
+				CPAPI.JournalFinding('configuration', 'SETTINGS_INDEX_FAILED', 'Settings provider completed',
+					i, 'confirmed failure', 'Settings.Reindex', 'error')
+			end
+			print('ConsolePort VR settings: ' .. tostring(events))
+		end
+	end
+
 	for i, provider in ipairs(self.providers) do
-		local callbacks = { securecallfunction(provider, AddSetting, GetSortIndex, interface, i) };
-		if next(callbacks) then
+		local callbacks = runProvider(provider, i)
+		if callbacks and next(callbacks) then
 			local callback = GenerateClosure(self.OnIndexChanged, self)
 			for _, event in ipairs(callbacks) do
-				db:RegisterCallback(event, callback, provider);
-				self.callbacks[provider] = self.callbacks[provider] or {};
-				self.callbacks[provider][event] = true;
+				if type(event) == 'string' then
+					db:RegisterCallback(event, callback, provider)
+					self.callbacks[provider] = self.callbacks[provider] or {}
+					self.callbacks[provider][event] = true
+				end
 			end
 		end
 	end
@@ -348,13 +375,15 @@ function Renderer:Reindex()
 	for _, group in pairs(interface) do
 		for _, data in pairs(group) do
 			table.sort(data, function(a, b)
-				return a.sort < b.sort;
+				local aa, bb = tonumber(a.sort) or 0, tonumber(b.sort) or 0
+				if aa ~= bb then return aa < bb end
+				return tostring(a.varID) < tostring(b.varID)
 			end)
 		end
 	end
 
 	for i, mutator in ipairs(self.mutators) do
-		securecallfunction(mutator, AddSetting, GetSortIndex, interface, i)
+		runProvider(mutator, i)
 	end
 
 	return interface;

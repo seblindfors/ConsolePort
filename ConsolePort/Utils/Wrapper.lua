@@ -108,15 +108,15 @@ do
 		);
 	end
 
-	local function TrySetBinding(keyChord, bindingID, saveAfter, context)
+	local function TrySetBinding(keyChord, bindingID, context)
 		context = context or (bindingID and C_KeyBindings.GetBindingContextForAction(bindingID))
 		if SetBinding(keyChord, bindingID, context) then
-			return saveAfter;
+			return true;
 		end
 		ReportBindingError(keyChord, bindingID);
 	end
 
-	local GAMEPAD_CONTEXT = CPAPI.IsCamelotVersion and Enum.BindingContext.GamepadModeInGameCore;
+	local GAMEPAD_CONTEXT = CPAPI.GamepadBindingContext;
 	local DEFAULT_CONTEXT = Enum.BindingContext and Enum.BindingContext.None;
 
 	local function IsSharedContext(context)
@@ -136,21 +136,25 @@ do
 	end
 
 	function CPAPI.SetBinding(keyChord, bindingID, saveAfter)
-		if bindingID and not db('bindingOverlapEnable') then
-			CPAPI.ClearBindingsForID(bindingID, false)
-		end
+		if InCombatLockdown() then return false end
+		local context = bindingID and C_KeyBindings.GetBindingContextForAction(bindingID)
+		local previous = bindingID and not db('bindingOverlapEnable') and db.Gamepad:GetBindingKey(bindingID, true)
+		if not TrySetBinding(keyChord, bindingID, context) then return false end
 		ClearSharedContext(keyChord, bindingID)
-		if TrySetBinding(keyChord, bindingID, saveAfter) then
-			CPAPI.SaveBindings()
-			return true;
+		for _, oldKey in ipairs(previous or {}) do
+			if oldKey ~= keyChord then
+				TrySetBinding(oldKey, nil, context)
+			end
 		end
-		return false;
+		if saveAfter then return CPAPI.SaveBindings() end
+		return true;
 	end
 
 	function CPAPI.ClearBindingsForID(bindingID, saveAfter)
+		if InCombatLockdown() then return false end
 		local context = C_KeyBindings.GetBindingContextForAction(bindingID)
 		for _, binding in ipairs(db.Gamepad:GetBindingKey(bindingID, true)) do
-			TrySetBinding(binding, nil, false, context)
+			TrySetBinding(binding, nil, context)
 		end
 		if saveAfter then
 			CPAPI.SaveBindings()
@@ -284,6 +288,15 @@ CPAPI.OpenStackSplitFrame = OpenStackSplitFrame or function(...)
 	return StackSplitFrame:OpenStackSplitFrame(...)
 end
 
+function CPAPI.HasInventoryUse(itemID, bag, slot)
+	if not itemID then return false end
+	if CPAPI.Scrub(C_Item.IsUsableItem(itemID)) or CPAPI.Scrub(C_Item.GetItemSpell(itemID)) then return true end
+	if bag and slot and C_Container.GetContainerItemInfo then
+		local data=C_Container.GetContainerItemInfo(bag,slot)
+		return data and (CPAPI.Scrub(data.hasLoot) or CPAPI.Scrub(data.isReadable))
+	end
+end
+
 CPAPI.GetScaledCursorPositionForFrame = GetScaledCursorPositionForFrame or function(frame)
 	local uiScale = frame:GetEffectiveScale();
 	local x, y = GetCursorPosition();
@@ -339,6 +352,13 @@ CPAPI.IsSecret                       = issecretvalue      or nop;
 CPAPI.IsXPUserDisabled               = IsXPUserDisabled   or nop;
 CPAPI.PlayerHasToy                   = PlayerHasToy       or nop;
 CPAPI.Scrub                          = scrubsecretvalues  or function(...)return...end;
+-- A restricted top hit is neither a clickable target nor permission to click through.
+function CPAPI.MouseFocusClickable(region)
+	local drawn=CPAPI.Scrub(region:IsVisible())
+	if drawn~=true then return drawn end
+	local accepts=CPAPI.Scrub(region:IsMouseClickEnabled())
+	return accepts
+end
 
 do -- Object accessibility
 	local Widget = GetFrameMetatable().__index;
