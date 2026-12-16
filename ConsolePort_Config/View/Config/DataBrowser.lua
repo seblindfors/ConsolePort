@@ -4,6 +4,7 @@ local Tabular, env = LibStub('Tabular'), CPAPI.GetEnv(...);
 -- Helpers
 ---------------------------------------------------------------
 local BROWSER_HEIGHT        = 500;
+local BROWSER_MARGIN        = 8;
 local BROWSER_CONTENT_WIDTH = 500;
 local BROWSER_FRAME_WIDTH   = 560;
 
@@ -11,20 +12,26 @@ local BROWSER_FRAME_WIDTH   = 560;
 local Container = {};
 ---------------------------------------------------------------
 
+function Container:SetBrowserHeight(height)
+	self:SetHeight(height)
+	self.Browser:SetHeight(height)
+end
+
 function Container:AdjustSize(owner)
-	CPAPI.Next(function(container, browser, popup)
-		local offset = -popup:GetBottom()
-		if offset < 0 then
-			container:SetHeight(BROWSER_HEIGHT)
-			return browser:SetHeight(BROWSER_HEIGHT)
+	CPAPI.Next(function(container, popup)
+		local overflow = BROWSER_MARGIN - popup:GetBottom();
+		if ( overflow <= 0 ) then return end;
+		local height = popup:GetHeight();
+		container:SetBrowserHeight(BROWSER_HEIGHT - overflow)
+		if popup.Resize then
+			return popup:Resize()
 		end
-		container:SetHeight(BROWSER_HEIGHT - offset)
-		browser:SetHeight(BROWSER_HEIGHT - offset)
-		popup:SetHeight(popup:GetHeight() - offset)
-	end, self, self.Browser, owner)
+		popup:SetHeight(height - overflow)
+	end, self, owner)
 end
 
 function Container:Popup(popupName, popupData, binData)
+	self:SetBrowserHeight(BROWSER_HEIGHT)
 	self:Show()
 	return CPAPI.Popup(popupName, popupData, nil, nil, binData, self)
 end
