@@ -916,6 +916,7 @@ function Board:PickCustomCondition(owner)
 end
 
 function Board:PickCondition(jack, owner)
+	GameTooltip:Hide()
 	if not MenuUtil or not MenuUtil.CreateContextMenu then
 		return self:PickCustomCondition(owner)
 	end
