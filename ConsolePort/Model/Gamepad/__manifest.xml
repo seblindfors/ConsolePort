@@ -2,6 +2,7 @@
 	<!-- Interface -->
 	<Script file="Gamepad.lua"/>
 	<Script file="Mapper.lua"/>
+	<Script file="Defaults.lua"/>
 	<!-- Assets -->
 	<Script file="Atlas.lua"/>
 	<!-- Controller presets -->
