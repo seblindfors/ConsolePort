@@ -39,13 +39,13 @@
 			<Layer level="ARTWORK">
 				<FontString parentKey="Title" inherits="GameFontNormalHuge2" justifyH="LEFT">
 					<Anchors>
-						<Anchor point="TOPLEFT" x="48" y="-64"/>
+						<Anchor point="TOPLEFT" x="48" y="-56"/>
 					</Anchors>
 				</FontString>
 				<Texture parentKey="Splash" file="Interface\AddOns\ConsolePort\Assets\Textures\Logo\CP">
 					<Size x="128" y="128"/>
 					<Anchors>
-						<Anchor point="CENTER" relativePoint="RIGHT" x="-300" y="120"/>
+						<Anchor point="CENTER" relativePoint="RIGHT" x="-360" y="110"/>
 					</Anchors>
 				</Texture>
 			</Layer>

@@ -5,11 +5,13 @@ local Guide = env:GetContextPanel();
 -- Helpers
 ---------------------------------------------------------------
 local SWITCH_SPLASH_TIME = 0.5;
-local SPLASH_DEVICE_SIZE  = 380;
+local SPLASH_DEVICE_SIZE  = 440;
 local SPLASH_DEVICE_NONE  = 128;
 local LAYOUT_FRAME_WIDTH  = 420;
 local LAYOUT_COLUMN_WIDTH = 420;
 local DEVICE_ROW_HEIGHT   = 42;
+local TEXT_LINE_SPACING   = 3;
+local TITLE_FONT_SIZE     = 30;
 
 local function GetFirstDeviceStyle()
 	for _, i in ipairs(C_GamePad.GetAllDeviceIDs()) do
@@ -19,6 +21,20 @@ local function GetFirstDeviceStyle()
 		end
 	end
 end
+
+local function IsRecommendedDevice(device)
+	local connectedStyle, connectedName = GetFirstDeviceStyle()
+	if not connectedStyle or device.LabelStyle ~= connectedStyle then return false end;
+	if not device.StyleNameSubStrs then return false end;
+	for _, subStr in ipairs(device.StyleNameSubStrs) do
+		if connectedName:find(subStr) then
+			return true;
+		end
+	end
+	return false;
+end
+
+local defaultDevice;
 
 ---------------------------------------------------------------
 local DeviceProfile = {};
@@ -53,27 +69,16 @@ function DeviceProfile:OnActivate()
 end
 
 function DeviceProfile:Update()
-	self.isRecommended = nil;
 	local device = self:GetDevice()
 	if not device then return end;
-	self:SetText(device.Name)
-	if not device.StyleNameSubStrs then return end;
-
-	local connectedStyle, connectedName = GetFirstDeviceStyle()
-	if not connectedStyle or device.LabelStyle ~= connectedStyle then return end;
-
-	local isRecommended = not device.StyleNameSubStrs;
-	if not isRecommended then
-		for _, subStr in ipairs(device.StyleNameSubStrs) do
-			if connectedName:find(subStr) then
-				isRecommended = true;
-				break
-			end
-		end
+	self.tooltipText   = nil;
+	self.UpdateTooltip = nop;
+	self.isRecommended = IsRecommendedDevice(device) or nil;
+	self:SetAttribute('nodepriority', device == defaultDevice and 1 or nil)
+	if self.isRecommended then
+		return self:SetText(('%s |cFF757575(%s)|r'):format(device.Name, RECOMMENDED))
 	end
-	if not isRecommended then return end;
-	self.isRecommended = true;
-	self:SetText(('%s |cFF757575(%s)|r'):format(device.Name, RECOMMENDED))
+	self:SetText(device.Name)
 end
 
 ---------------------------------------------------------------
@@ -85,6 +90,7 @@ function DeviceInfo:OnLoad()
 	self.Header.layoutIndex = 1;
 
 	self.Body = Guide.CreateText(self, LAYOUT_FRAME_WIDTH)
+	self.Body:SetSpacing(TEXT_LINE_SPACING)
 	self.Body.layoutIndex = 2;
 end
 
@@ -131,6 +137,7 @@ function Icons:SetDevice(device)
 		end
 	end
 	self.Grid:Layout()
+	self.Header:SetWidth(math.max(self.Grid:GetWidth(), 1))
 	self:Layout()
 	self:Show()
 end
@@ -155,8 +162,11 @@ function Graphics:OnLoad()
 	CPAPI.Specialize(self.Icons, Icons)
 	self.Icons.Header.Text:SetText(L'Your buttons will look like this')
 
+	local font, _, flags = self.Title:GetFont()
+	self.Title:SetFont(font, TITLE_FONT_SIZE, flags)
 	self.Title:SetText(L'Pick your gamepad')
 	self.Body = Guide.CreateText(self, LAYOUT_COLUMN_WIDTH)
+	self.Body:SetSpacing(TEXT_LINE_SPACING)
 	self.Body:SetText(L'This sets the button icons on screen. It does not change how your gamepad works.')
 	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
 
@@ -166,47 +176,43 @@ function Graphics:OnLoad()
 end
 
 function Graphics:OnShow()
-	self:OnFocusDevice(nil)
 	Guide:SetStep(1)
 	Guide:SetFooter(L'Select the gamepad that looks like yours to continue.')
 
 	local dataProvider = self.Settings:GetDataProvider()
 	dataProvider:Flush()
 
-	local numAddedDevices = 0;
+	local devices, recommended = {};
 	for name, device in db.Gamepad:EnumerateDevices() do
 		if device.Layout then
-			numAddedDevices = numAddedDevices + 1;
-			dataProvider:Insert(DeviceProfile:New({
-				device = device;
-				varID  = ('Gamepad/Template/Gamepads/%s'):format(name);
-			}));
+			devices[#devices + 1] = { name = name; device = device };
+			recommended = recommended or IsRecommendedDevice(device) and device;
 		end
 	end
+	defaultDevice = db.Gamepad.Active or recommended or devices[1] and devices[1].device;
+
+	local numAddedDevices = #devices;
+	for _, entry in ipairs(devices) do
+		dataProvider:Insert(DeviceProfile:New({
+			device = entry.device;
+			varID  = ('Gamepad/Template/Gamepads/%s'):format(entry.name);
+		}));
+	end
+	self:OnFocusDevice(nil)
 	self.Settings:SetHeight(numAddedDevices * DEVICE_ROW_HEIGHT + 8)
 	CPAPI.Next(self.FocusDefaultDevice, self)
 end
 
 function Graphics:FocusDefaultDevice()
-	local first, recommended, active;
 	self.Settings:ForEachFrame(function(frame)
-		local device = frame.GetDevice and frame:GetDevice()
-		if not device then return end;
-		first       = first or frame;
-		recommended = recommended or frame.isRecommended and frame;
-		active      = active or device.Active and frame;
+		if frame.GetDevice and frame:GetDevice() == defaultDevice then
+			ConsolePort:SetCursorNodeIfActive(frame)
+		end
 	end)
-	local node = active or recommended or first;
-	self.Settings:ForEachFrame(function(frame)
-		frame:SetAttribute('nodepriority', frame == node and 1 or nil)
-	end)
-	if node then
-		ConsolePort:SetCursorNodeIfActive(node)
-	end
 end
 
 function Graphics:OnFocusDevice(device)
-	device = device or db.Gamepad.Active;
+	device = device or db.Gamepad.Active or defaultDevice;
 	if self.currentDevice == device and self.hasDrawnDevice then return end;
 	self.hasDrawnDevice = true;
 
