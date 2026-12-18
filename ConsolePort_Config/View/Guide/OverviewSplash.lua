@@ -1048,6 +1048,7 @@ do -- Add overview to guide content
 			CPAPI.SpecializeOnce(canvas.Overview, Overview)
 		end
 		canvas.Overview:Show()
+		Guide:SetStep(8)
 	end
 
 	local function Reset(canvas)

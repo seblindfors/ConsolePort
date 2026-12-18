@@ -135,6 +135,7 @@ function Features:OnLoad()
 			card.layoutIndex = index;
 			CPAPI.SpecializeOnce(card, Card)
 			card:SetModule(entry)
+			self.firstCard = self.firstCard or card;
 		end
 	end
 	grid:Layout()
@@ -145,6 +146,8 @@ function Features:OnShow()
 	local scrollChild = self.Browser.ScrollChild;
 	scrollChild:SetMinimumWidth(self.Browser:GetWidth())
 	scrollChild:Layout()
+	Guide:SetStep(7)
+	Guide.FocusNode(self.firstCard)
 end
 
 ---------------------------------------------------------------

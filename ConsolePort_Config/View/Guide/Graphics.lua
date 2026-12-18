@@ -5,9 +5,11 @@ local Guide = env:GetContextPanel();
 -- Helpers
 ---------------------------------------------------------------
 local SWITCH_SPLASH_TIME = 0.5;
-local SPLASH_DEVICE_SIZE = 450;
-local SPLASH_DEVICE_NONE = 128;
-local LAYOUT_FRAME_WIDTH = 325;
+local SPLASH_DEVICE_SIZE  = 380;
+local SPLASH_DEVICE_NONE  = 128;
+local LAYOUT_FRAME_WIDTH  = 420;
+local LAYOUT_COLUMN_WIDTH = 420;
+local DEVICE_ROW_HEIGHT   = 42;
 
 local function GetFirstDeviceStyle()
 	for _, i in ipairs(C_GamePad.GetAllDeviceIDs()) do
@@ -43,7 +45,15 @@ function DeviceProfile:OnLeave()
 	env:TriggerEvent('Graphics.FocusDevice', nil)
 end
 
+function DeviceProfile:OnActivate()
+	env.Elements.DeviceProfile.OnActivate(self)
+	if IsModifierKeyDown() or not self:GetDevice() then return end;
+	CPAPI.SetTutorialComplete('GamepadGraphics')
+	Guide:AutoSelectContent()
+end
+
 function DeviceProfile:Update()
+	self.isRecommended = nil;
 	local device = self:GetDevice()
 	if not device then return end;
 	self:SetText(device.Name)
@@ -62,6 +72,7 @@ function DeviceProfile:Update()
 		end
 	end
 	if not isRecommended then return end;
+	self.isRecommended = true;
 	self:SetText(('%s |cFF757575(%s)|r'):format(device.Name, RECOMMENDED))
 end
 
@@ -125,33 +136,6 @@ function Icons:SetDevice(device)
 end
 
 ---------------------------------------------------------------
-local Continue = {};
----------------------------------------------------------------
-
-function Continue:OnShow()
-	db:RegisterCallback('Gamepad/Active', self.OnActiveDeviceChanged, self)
-	self:OnActiveDeviceChanged()
-end
-
-function Continue:OnHide()
-	db:UnregisterCallback('Gamepad/Active', self)
-end
-
-function Continue:OnActiveDeviceChanged()
-	local hasActiveDevice = not not db.Gamepad.Active;
-	self:SetEnabled(hasActiveDevice)
-	if hasActiveDevice then
-		ConsolePort:SetCursorNodeIfActive(self)
-	end
-end
-
-function Continue:OnClick()
-	self:SetChecked(false)
-	CPAPI.SetTutorialComplete('GamepadGraphics')
-	Guide:AutoSelectContent()
-end
-
----------------------------------------------------------------
 local Graphics = CreateFromMixins(env.Mixin.UpdateStateTimer)
 ---------------------------------------------------------------
 
@@ -168,77 +152,26 @@ function Graphics:OnLoad()
 	env:RegisterCallback('Graphics.FocusDevice', self.OnFocusDevice, self)
 
 	CPAPI.SpecializeOnce(self.DeviceInfo, DeviceInfo)
-	CPAPI.SpecializeOnce(self.Continue, Continue)
-	CPAPI.Specialize(self.SmallIcons, Icons)
-	CPAPI.Specialize(self.LargeIcons, Icons)
+	CPAPI.Specialize(self.Icons, Icons)
+	self.Icons.Header.Text:SetText(L'Your buttons will look like this')
 
-	-- Setup animations
-	self.deviceFocusedAnim  = CPAPI.CreateAnimationQueue()
-	self.noDeviceActiveAnim = CPAPI.CreateAnimationQueue()
+	self.Title:SetText(L'Pick your gamepad')
+	self.Body = Guide.CreateText(self, LAYOUT_COLUMN_WIDTH)
+	self.Body:SetText(L'This sets the button icons on screen. It does not change how your gamepad works.')
+	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
 
-	local GeneralInfoSpline = CreateCatmullRomSpline(2)
-	GeneralInfoSpline:AddPoint(20, -50)
-	GeneralInfoSpline:AddPoint(150, -150)
-	GeneralInfoSpline:AddPoint(468, -160)
-
-	local SplashSpline = CreateCatmullRomSpline(2)
-	SplashSpline:AddPoint(0, 150)
-	SplashSpline:AddPoint(0, 250)
-
-	local MoveInfoToLeft = self.deviceFocusedAnim:CreateAnimation(0.5, function(self, fraction)
-		self:SetPoint('TOPLEFT', GeneralInfoSpline:CalculatePointOnGlobalCurve(1 - fraction))
-	end, self.deviceFocusedAnim.Fraction, EasingUtil.OutCubic)
-
-	local MoveSplashDown = self.deviceFocusedAnim:CreateAnimation(1, function(self, fraction)
-		self:SetPoint('CENTER', SplashSpline:CalculatePointOnGlobalCurve(1 - fraction))
-	end, self.deviceFocusedAnim.Fraction, EasingUtil.OutCubic)
-
-	local MoveInfoToCenter = self.noDeviceActiveAnim:CreateAnimation(0.5, function(self, fraction)
-		self:SetPoint('TOPLEFT', GeneralInfoSpline:CalculatePointOnGlobalCurve(fraction))
-	end, self.noDeviceActiveAnim.Fraction, EasingUtil.OutCubic)
-
-	local MoveSplashUp = self.noDeviceActiveAnim:CreateAnimation(1, function(self, fraction)
-		self:SetPoint('CENTER', SplashSpline:CalculatePointOnGlobalCurve(fraction))
-	end, self.noDeviceActiveAnim.Fraction, EasingUtil.OutCubic)
-
-	self.deviceFocusedAnim:AddAnimations(
-		{self.GeneralInfo, MoveInfoToLeft},
-		{self.Splash, MoveSplashDown}
-	);
-	self.noDeviceActiveAnim:AddAnimations(
-		{self.GeneralInfo, MoveInfoToCenter},
-		{self.Splash, MoveSplashUp}
-	);
-
-	-- Setup general info
-	local info = self.GeneralInfo;
-	local texts, layoutIndex = {
-		{
-			text = Guide.CreateInfoMarkup(INFO);
-			element = Guide.CreateHeader(info, LAYOUT_FRAME_WIDTH);
-		};
-		{
-			text = CPAPI.FormatLongText(L.GFX_GENERAL_INFO);
-			element = Guide.CreateText(info, LAYOUT_FRAME_WIDTH);
-		};
-	}, CreateCounter();
-
-	for _, setup in ipairs(texts) do
-		local element = setup.element;
-		local string = element.Text or element;
-		element:Show()
-		element.layoutIndex = layoutIndex();
-		string:SetText(setup.text)
-	end
-	info:Layout()
+	self.Settings:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, -16)
+	self.DeviceInfo:SetPoint('TOPLEFT', self.Settings, 'BOTTOMLEFT', 0, -16)
+	self.Icons:SetPoint('TOP', self.Splash, 'BOTTOM', 0, -8)
 end
 
 function Graphics:OnShow()
 	self:OnFocusDevice(nil)
+	Guide:SetStep(1)
+	Guide:SetFooter(L'Select the gamepad that looks like yours to continue.')
 
 	local dataProvider = self.Settings:GetDataProvider()
 	dataProvider:Flush()
-	dataProvider:Insert(env.Elements.Title:New(GRAPHICS_LABEL))
 
 	local numAddedDevices = 0;
 	for name, device in db.Gamepad:EnumerateDevices() do
@@ -250,30 +183,39 @@ function Graphics:OnShow()
 			}));
 		end
 	end
+	self.Settings:SetHeight(numAddedDevices * DEVICE_ROW_HEIGHT + 8)
+	CPAPI.Next(self.FocusDefaultDevice, self)
 end
 
-function Graphics:SetCurrentAnimation(animToPlay, animToStop)
-	if self.animToPlay == animToPlay then return end;
-	self.animToPlay = animToPlay;
-	animToStop:Cancel()
-	animToPlay:Play()
+function Graphics:FocusDefaultDevice()
+	local first, recommended, active;
+	self.Settings:ForEachFrame(function(frame)
+		local device = frame.GetDevice and frame:GetDevice()
+		if not device then return end;
+		first       = first or frame;
+		recommended = recommended or frame.isRecommended and frame;
+		active      = active or device.Active and frame;
+	end)
+	local node = active or recommended or first;
+	self.Settings:ForEachFrame(function(frame)
+		frame:SetAttribute('nodepriority', frame == node and 1 or nil)
+	end)
+	if node then
+		ConsolePort:SetCursorNodeIfActive(node)
+	end
 end
 
 function Graphics:OnFocusDevice(device)
 	device = device or db.Gamepad.Active;
-	if self.currentDevice == device then return end;
+	if self.currentDevice == device and self.hasDrawnDevice then return end;
+	self.hasDrawnDevice = true;
 
 	db.Alpha.FadeOut(self.Splash, SWITCH_SPLASH_TIME, self.Splash:GetAlpha(), 0)
 	self:SetUpdateStateTimer(function()
 		db.Alpha.FadeIn(self.Splash, SWITCH_SPLASH_TIME, self.Splash:GetAlpha(), 1)
 
 		self.DeviceInfo:SetDevice(device)
-		self.SmallIcons:SetDevice(device)
-		self.LargeIcons:SetDevice(device)
-
-		local animToPlay = device and self.deviceFocusedAnim or self.noDeviceActiveAnim;
-		local animToStop = device and self.noDeviceActiveAnim or self.deviceFocusedAnim;
-		self:SetCurrentAnimation(animToPlay, animToStop)
+		self.Icons:SetDevice(device)
 
 		if not device then
 			self.Splash:SetSize(SPLASH_DEVICE_NONE, SPLASH_DEVICE_NONE)
@@ -283,14 +225,6 @@ function Graphics:OnFocusDevice(device)
 		self.Splash:SetTexture(env:GetSplashTexture(device))
 	end)
 	self.currentDevice = device;
-end
-
-function Graphics:OnActiveDeviceChanged()
-	local hasActiveDevice = not not db.Gamepad.Active;
-	self.Continue:SetEnabled(hasActiveDevice)
-	if hasActiveDevice then
-		ConsolePort:SetCursorNodeIfActive(self.Continue)
-	end
 end
 
 ---------------------------------------------------------------

@@ -847,11 +847,56 @@ local SchemeContent = {}; do
 
 	local cmp = env.table.compare;
 	tinsert(SchemeContent, {
-		-- Row 5: Defaults
-		text = DEFAULTS;
+		-- Row 5: Bindings
+		text = KEY_BINDINGS_MAC;
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
-		{ -- 5.1 Import settings
+		{ -- 5.1 Import bindings
+			text = KEY_BINDINGS_MAC;
+			desc = L.DEFAULTS_BINDINGS_PRESET_DESC;
+			recommend = true;
+			subscribe = { 'Config.Controls.OnBindingsImported' };
+			predicate = function()
+				return cmp(GetCurrentBindings(), GetPresetBindings())
+			end;
+			execute = function()
+				for combination, binding in pairs(GetPresetBindings()) do
+					env:SetBinding(combination, binding)
+				end
+				db:TriggerEvent('Config.Controls.OnBindingsImported')
+			end;
+			init = function(self)
+				local icon = FinalButtonInit(self)
+				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Bindings.png]])
+			end;
+		};
+		{ -- 5.2 Empty bindings
+			text = EMPTY;
+			desc = L.DEFAULTS_BINDINGS_EMPTY_DESC;
+			advanced = true;
+			subscribe = { 'Config.Controls.OnBindingsImported' };
+			predicate = function()
+				return cmp(GetCurrentBindings(), GetBindingsTemplate())
+			end;
+			execute = function(self)
+				for combination, binding in pairs(GetBindingsTemplate()) do
+					env:SetBinding(combination, binding)
+				end
+				db:TriggerEvent('Config.Controls.OnBindingsImported')
+			end;
+			init = function(self)
+				local icon = FinalButtonInit(self)
+				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]])
+			end;
+		}
+	})
+
+	tinsert(SchemeContent, {
+		-- Row 6: Settings
+		text = SETTINGS;
+		desc = L.DEFAULTS_GENERAL_INFO;
+		type = SchemeSelect;
+		{ -- 6.1 Import settings
 			text = SETTINGS;
 			desc = function()
 				local device, hasEnvironment, console, settings = GetGamepadEnvironment();
@@ -918,44 +963,6 @@ local SchemeContent = {}; do
 				icon:SetDesaturated(not hasEnvironment)
 			end;
 		};
-		{ -- 5.2 Import bindings
-			text = KEY_BINDINGS_MAC;
-			desc = L.DEFAULTS_BINDINGS_PRESET_DESC;
-			recommend = true;
-			subscribe = { 'Config.Controls.OnBindingsImported' };
-			predicate = function()
-				return cmp(GetCurrentBindings(), GetPresetBindings())
-			end;
-			execute = function()
-				for combination, binding in pairs(GetPresetBindings()) do
-					env:SetBinding(combination, binding)
-				end
-				db:TriggerEvent('Config.Controls.OnBindingsImported')
-			end;
-			init = function(self)
-				local icon = FinalButtonInit(self)
-				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Bindings.png]])
-			end;
-		};
-		{ -- 5.3 Empty bindings
-			text = EMPTY;
-			desc = L.DEFAULTS_BINDINGS_EMPTY_DESC;
-			advanced = true;
-			subscribe = { 'Config.Controls.OnBindingsImported' };
-			predicate = function()
-				return cmp(GetCurrentBindings(), GetBindingsTemplate())
-			end;
-			execute = function(self)
-				for combination, binding in pairs(GetBindingsTemplate()) do
-					env:SetBinding(combination, binding)
-				end
-				db:TriggerEvent('Config.Controls.OnBindingsImported')
-			end;
-			init = function(self)
-				local icon = FinalButtonInit(self)
-				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]])
-			end;
-		}
 	})
 end -- SchemeContent
 
@@ -965,13 +972,21 @@ local Continue = {};
 
 function Continue:OnClick()
 	self:SetChecked(false)
-	CPAPI.SetTutorialComplete('ControlScheme')
-	Guide:AutoSelectContent()
+	self:GetParent():Advance()
 end
 
 ---------------------------------------------------------------
 local Controls = {};
 ---------------------------------------------------------------
+local TutorialIncomplete = env.TutorialPredicate('ControlScheme');
+local ROW_HEIGHT, ROW_HEIGHT_TALL, ROW_OFFSET = 160, 360, -80;
+local Steps = {
+	{ index = 2; rows = { 3 }       };
+	{ index = 3; rows = { 1, 2 }    };
+	{ index = 4; rows = { 4 }       };
+	{ index = 5; rows = { 5 }; tall = true };
+	{ index = 6; rows = { 6 }; tall = true };
+};
 
 function Controls:OnLoad()
 	local canvas = self:GetCanvas();
@@ -997,11 +1012,9 @@ function Controls:OnLoad()
 
 	-- Set up scheme content
 	self.headers = {};
-	local topOffset = -80;
 	for row, dataRows in ipairs(SchemeContent) do
 		local header = Guide.CreateHeader(scrollChild, CONTENT_WIDTH)
 		header.Text:SetText(dataRows.text)
-		header:SetPoint('TOP', 0, topOffset)
 		self.headers[row] = header;
 
 		local numColumns = #dataRows;
@@ -1018,15 +1031,9 @@ function Controls:OnLoad()
 			end
 			button:SetData(data, row, col)
 			button:SetPoint('TOP', header, 'BOTTOM', CalculateButtonOffset(col, numColumns))
-			button:Show()
 			data.object = button;
 		end
-		topOffset = topOffset - 160;
 	end
-
-	local spacer = CreateFrame('Frame', nil, scrollChild)
-	spacer:SetSize(CONTENT_WIDTH, 100)
-	spacer:SetPoint('TOP', 0, topOffset - 200)
 
 	CPAPI.Next(function()
 		scrollChild:SetMinimumWidth(self.Browser:GetWidth())
@@ -1035,16 +1042,68 @@ function Controls:OnLoad()
 	end)
 end
 
-function Controls:OnShow()
-	env:RegisterCallback('Controls.ShowInformation', self.ShowInformation, self)
-	env:RegisterCallback('Controls.ShowVariables', self.ShowVariables, self)
-	for _, rows in ipairs(SchemeContent) do
-		for _, col in ipairs(rows) do
-			if col.recommend and col.predicate and not col.predicate() then
-				return ConsolePort:SetCursorNodeIfActive(col.object)
+function Controls:SetStep(step)
+	self.step = step;
+	local shown, topOffset = {}, ROW_OFFSET;
+	for _, row in ipairs(Steps[step].rows) do
+		shown[row] = topOffset;
+		topOffset = topOffset - (Steps[step].tall and ROW_HEIGHT_TALL or ROW_HEIGHT);
+	end
+	for row, dataRows in ipairs(SchemeContent) do
+		local header, offset = self.headers[row], shown[row];
+		header:SetShown(offset ~= nil)
+		if offset then
+			header:SetPoint('TOP', 0, offset)
+		end
+		for _, data in ipairs(dataRows) do
+			data.object:SetShown(offset ~= nil)
+		end
+	end
+	self.ColInfo:Hide()
+	self.Browser.ScrollChild:Layout()
+	self:ShowInformation(false, Steps[step].rows[1])
+	Guide:SetStep(Steps[step].index)
+	Guide.FocusNode(self:GetStepFocus())
+end
+
+function Controls:GetStepFocus()
+	for _, row in ipairs(Steps[self.step].rows) do
+		for _, data in ipairs(SchemeContent[row]) do
+			if data.recommend and not (data.predicate and data.predicate()) then
+				return data.object;
 			end
 		end
 	end
+	return self.Continue;
+end
+
+function Controls:ApplyUntouched()
+	if not TutorialIncomplete() then return end;
+	for _, row in ipairs(Steps[self.step].rows) do
+		local touched, recommended;
+		for _, data in ipairs(SchemeContent[row]) do
+			touched = touched or data.predicate and data.predicate();
+			recommended = recommended or data.recommend and data.execute and data;
+		end
+		if recommended and not touched then
+			recommended.execute(recommended.object)
+		end
+	end
+end
+
+function Controls:Advance()
+	self:ApplyUntouched()
+	if Steps[self.step + 1] then
+		return self:SetStep(self.step + 1)
+	end
+	CPAPI.SetTutorialComplete('ControlScheme')
+	Guide:AutoSelectContent()
+end
+
+function Controls:OnShow()
+	env:RegisterCallback('Controls.ShowInformation', self.ShowInformation, self)
+	env:RegisterCallback('Controls.ShowVariables', self.ShowVariables, self)
+	self:SetStep(1)
 end
 
 function Controls:OnHide()
@@ -1069,7 +1128,7 @@ end
 ---------------------------------------------------------------
 do -- Add controls to guide content
 ---------------------------------------------------------------
-	local TutorialIncomplete, HasActiveDevice = env.TutorialPredicate('ControlScheme'), env.HasActiveDevice();
+	local HasActiveDevice = env.HasActiveDevice();
 
 	local function ShowControlsPredicate()
 		return not HasActiveDevice() or TutorialIncomplete();

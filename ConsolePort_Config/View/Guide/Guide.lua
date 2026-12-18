@@ -109,10 +109,73 @@ function Guide:SetContent(content)
 end
 
 function Guide:ClearContent()
+	if self.Footer then
+		self.Footer:Hide()
+	end
 	if self.resetter then
 		self.resetter(self.canvas);
 		self.resetter = nil;
 	end
+end
+
+---------------------------------------------------------------
+-- Steps
+---------------------------------------------------------------
+local STEP_NAMES = {
+	L'Gamepad';
+	L'Test Device';
+	L'Modifiers';
+	L'Movement';
+	L'Bindings';
+	L'Settings';
+	L'Features';
+	L'Overview';
+};
+
+function Guide:SetStep(index)
+	local rail = self.StepRail;
+	if not rail then
+		rail = self.canvas:CreateFontString(nil, 'OVERLAY', 'GameFontNormalMed1')
+		rail:SetPoint('TOPRIGHT', -24, -16)
+		rail:SetJustifyH('RIGHT')
+		self.StepRail = rail;
+	end
+	local steps = {};
+	for i, name in ipairs(STEP_NAMES) do
+		steps[i] =
+			(i == index) and NORMAL_FONT_COLOR:WrapTextInColorCode(('%d  %s'):format(i, name)) or
+			(i <  index) and GREEN_FONT_COLOR:WrapTextInColorCode(i) or
+			GRAY_FONT_COLOR:WrapTextInColorCode(i);
+	end
+	rail:SetText(table.concat(steps, '    '))
+end
+
+function Guide:SetFooter(text)
+	local footer = self.Footer;
+	if not footer then
+		footer = CreateFrame('Frame', nil, self.canvas)
+		footer:SetPoint('BOTTOMLEFT', 0, 0)
+		footer:SetPoint('BOTTOMRIGHT', 0, 0)
+		footer:SetHeight(44)
+		footer:SetFrameLevel(self.canvas:GetFrameLevel() + 20)
+		footer.Background = footer:CreateTexture(nil, 'BACKGROUND')
+		footer.Background:SetAllPoints()
+		footer.Background:SetColorTexture(0, 0, 0, 0.5)
+		footer.Line = footer:CreateTexture(nil, 'BORDER')
+		footer.Line:SetPoint('TOPLEFT')
+		footer.Line:SetPoint('TOPRIGHT')
+		footer.Line:SetHeight(1)
+		footer.Line:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.35)
+		footer.Text = footer:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+		footer.Text:SetPoint('LEFT', 48, 0)
+		self.Footer = footer;
+	end
+	footer:SetShown(text ~= nil)
+	footer.Text:SetText(text)
+end
+
+function Guide.FocusNode(node)
+	CPAPI.Next(ConsolePort.SetCursorNodeIfActive, ConsolePort, node)
 end
 
 function Guide:AddContent(name, predicate, initializer, resetter, canShow, onDefaults)
