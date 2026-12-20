@@ -82,29 +82,6 @@ function DeviceProfile:Update()
 end
 
 ---------------------------------------------------------------
-local DeviceInfo = {};
----------------------------------------------------------------
-
-function DeviceInfo:OnLoad()
-	self.Header = Guide.CreateHeader(self, LAYOUT_FRAME_WIDTH)
-	self.Header.layoutIndex = 1;
-
-	self.Body = Guide.CreateText(self, LAYOUT_FRAME_WIDTH)
-	self.Body:SetSpacing(TEXT_LINE_SPACING)
-	self.Body.layoutIndex = 2;
-end
-
-function DeviceInfo:SetDevice(device)
-	if not device or not device.Description then
-		return self:Hide()
-	end
-	self.Header.Text:SetText(device.Name)
-	self.Body:SetText(CPAPI.FormatLongText(device.Description))
-	self:Show()
-	self:Layout()
-end
-
----------------------------------------------------------------
 local Icons = {};
 ---------------------------------------------------------------
 
@@ -158,7 +135,6 @@ function Graphics:OnLoad()
 
 	env:RegisterCallback('Graphics.FocusDevice', self.OnFocusDevice, self)
 
-	CPAPI.SpecializeOnce(self.DeviceInfo, DeviceInfo)
 	CPAPI.Specialize(self.Icons, Icons)
 	self.Icons.Header.Text:SetText(L'Your buttons will look like this')
 
@@ -171,7 +147,6 @@ function Graphics:OnLoad()
 	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
 
 	self.Settings:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, -16)
-	self.DeviceInfo:SetPoint('TOPLEFT', self.Settings, 'BOTTOMLEFT', 0, -16)
 	self.Icons:SetPoint('TOP', self.Splash, 'BOTTOM', 0, -8)
 end
 
@@ -220,7 +195,6 @@ function Graphics:OnFocusDevice(device)
 	self:SetUpdateStateTimer(function()
 		db.Alpha.FadeIn(self.Splash, SWITCH_SPLASH_TIME, self.Splash:GetAlpha(), 1)
 
-		self.DeviceInfo:SetDevice(device)
 		self.Icons:SetDevice(device)
 
 		if not device then

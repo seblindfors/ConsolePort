@@ -24,9 +24,6 @@
 					<KeyValue key="scrollBarHideIfUnscrollable" value="true" type="boolean"/>
 				</KeyValues>
 			</Frame>
-			<Frame parentKey="DeviceInfo" inherits="CPGuideInfoFrame">
-				<Size x="420"/>
-			</Frame>
 			<Frame parentKey="Icons" inherits="CPGraphicsIconFrame">
 				<KeyValues>
 					<KeyValue key="iconSize" value="34" type="number"/>

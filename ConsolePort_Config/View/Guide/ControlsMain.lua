@@ -117,105 +117,6 @@ function SchemeSelect:GetDevice()
 end
 
 ---------------------------------------------------------------
-local ControlsReport = {
----------------------------------------------------------------
-	State = {
-		Default = 'common-icon-forwardarrow';
-		Failure = 'common-icon-redx';
-		Success = 'common-icon-checkmark';
-		Warning = 'common-icon-checkmark-yellow';
-	};
-};
-
-function ControlsReport:OnLoad()
-	self.BG:SetPoint('LEFT', 50, 0)
-	for i, label in ipairs({
-		L'Sensors';
-		L'Buttons';
-		L'Interference';
-	}) do
-		self.Reports[i].Text:SetText(label)
-	end
-end
-
-function ControlsReport:SetData(reports)
-	if not reports then
-		return self.Status:SetAtlas(self.State.Default);
-	end
-
-	local states, state = self.State;
-	local function GetReportState(report)
-		if not report.success then
-			return states.Failure;
-		elseif report.warning then
-			return states.Warning;
-		end
-		return states.Success;
-	end
-
-	local function UpdateFinalReportState(rstate)
-		if rstate == states.Failure then
-			state = states.Failure;
-		elseif rstate == states.Warning
-		and state ~= states.Failure then
-			state = states.Warning;
-		elseif rstate == states.Success
-		and state ~= states.Failure
-		and state ~= states.Warning then
-			state = states.Success;
-		end
-	end
-
-	CPAPI.Log('Device test concluded.')
-	local validationState = states.Success;
-	for i, report in ipairs(reports) do
-		local reportState = GetReportState(report)
-		UpdateFinalReportState(reportState)
-		self.Reports[i].Status:SetAtlas(reportState)
-		if #report.errors > 0 then
-			validationState = states.Failure;
-		end
-		if report.message then
-			CPAPI.Log(report.message)
-		end
-	end
-
-	self.Validation.Status:SetAtlas(validationState);
-	self.Status:SetAtlas(state);
-end
-
----------------------------------------------------------------
-local ControlsTest = CreateFromMixins(SchemeButton, env.ControlsTest);
----------------------------------------------------------------
-
-function ControlsTest:OnLoad()
-	SchemeButton.OnLoad(self)
-	env.ControlsTest.OnLoad(self)
-	CPAPI.SpecializeOnce(self.Report, ControlsReport)
-	self.InnerContent:SetScale(0.5)
-	-- For the interface cursor, set the anchor to the bottom right
-	-- so it doesn't get in the way of the test feedback.
-	self.customCursorAnchor = { 'CENTER', self, 'BOTTOMRIGHT', -24, 24 };
-	self:ToggleReport(true)
-	self.Text:Hide()
-end
-
-function ControlsTest:OnClick()
-	self:SetChecked(false)
-	self:ToggleReport(false)
-	self:StartOrProgressTest()
-end
-
-function ControlsTest:OnSuiteCompleted(reports)
-	self:ToggleReport(true, reports)
-end
-
-function ControlsTest:ToggleReport(enabled, reports)
-	self.Report:SetShown(enabled)
-	self.Report:SetData(reports)
-end
-
----------------------------------------------------------------
 local TrialButton = CreateFromMixins(SchemeSelect);
 ---------------------------------------------------------------
 
@@ -642,45 +543,6 @@ local SchemeContent = {}; do
 		return '\n\n • ' .. color:WrapTextInColorCode(text);
 	end
 
-	tinsert(SchemeContent, {
-		-- Row 3: Gamepad tester
-		text = L'Test Device';
-		desc = L.CONTROLS_GAMEPAD_TESTER_DESC;
-		type = ControlsTest;
-		acquire = function(self)
-			if not self.GamepadTester then
-				self.GamepadTester = CreateFrame('CheckButton', nil, self.Browser.ScrollChild, 'CPControlsGamepadTester')
-				return self.GamepadTester, true;
-			end
-			return self.GamepadTester, false;
-		end;
-		{
-			text = L'Run Tests';
-			desc = function()
-				local desc = L.CONTROLS_GAMEPAD_TESTER_ACTION;
-				local connected = db.Gamepad:GetConnectedDevices()
-				if not next(connected) then
-					return desc;
-				end
-
-				desc = desc .. '\n\n' .. L'Connected device(s):'
-				local uniques = {};
-				for _, device in ipairs(connected) do
-					uniques[device.name] = (uniques[device.name] or 0) + 1;
-				end
-				for name, count in env.table.spairs(uniques) do
-					local label = name;
-					if count > 1 then
-						label = label .. ORANGE_FONT_COLOR:WrapTextInColorCode((' (%dx)'):format(count))
-					end
-					desc = desc .. MakeBulletPoint(YELLOW_FONT_COLOR, label);
-				end
-				return desc;
-			end;
-			recommend = true;
-		};
-	});
-
 	local function GetMovementVars()
 		return { 'mvmtAnalog', 'mvmtStrafeAngleTravel', 'mvmtStrafeAngleCombat' };
 	end
@@ -718,7 +580,7 @@ local SchemeContent = {}; do
 	local FollowMvmt = { true,   0,   0 };
 
 	tinsert(SchemeContent, {
-		-- Row 4: Movement
+		-- Row 3: Movement
 		text = TUTORIAL_TITLE2 or L'Movement';
 		desc = L.CONTROLS_MOVEMENT_DESC;
 		type = TrialButton;
@@ -847,7 +709,7 @@ local SchemeContent = {}; do
 
 	local cmp = env.table.compare;
 	tinsert(SchemeContent, {
-		-- Row 5: Bindings
+		-- Row 4: Bindings
 		text = KEY_BINDINGS_MAC;
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
@@ -892,7 +754,7 @@ local SchemeContent = {}; do
 	})
 
 	tinsert(SchemeContent, {
-		-- Row 6: Settings
+		-- Row 5: Settings
 		text = SETTINGS;
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
@@ -981,11 +843,11 @@ local Controls = {};
 local TutorialIncomplete = env.TutorialPredicate('ControlScheme');
 local ROW_HEIGHT, ROW_HEIGHT_TALL, ROW_OFFSET = 160, 360, -80;
 local Steps = {
-	{ index = 2; rows = { 3 }       };
+	{ index = 2; rows = {}; test = true };
 	{ index = 3; rows = { 1, 2 }    };
-	{ index = 4; rows = { 4 }       };
-	{ index = 5; rows = { 5 }; tall = true };
-	{ index = 6; rows = { 6 }; tall = true };
+	{ index = 4; rows = { 3 }       };
+	{ index = 5; rows = { 4 }; tall = true };
+	{ index = 6; rows = { 5 }; tall = true };
 };
 
 function Controls:OnLoad()
@@ -1001,6 +863,11 @@ function Controls:OnLoad()
 	CPAPI.Specialize(self.RowInfo,  InfoContainer)
 	CPAPI.Specialize(self.ColInfo,  OptionsContainer)
 	CPAPI.Specialize(self.Continue, Continue)
+
+	self.Test = CreateFrame('Frame', nil, self)
+	self.Test:Hide()
+	CPAPI.Specialize(self.Test, env.ControlsTest)
+	self.Test.OnCompleted = GenerateClosure(self.Advance, self)
 
 	-- Position scheme buttons
 	local function CalculateButtonOffset(col, numColumns)
@@ -1059,10 +926,20 @@ function Controls:SetStep(step)
 			data.object:SetShown(offset ~= nil)
 		end
 	end
+	local isTest = Steps[step].test or false;
+	Guide:SetStep(Steps[step].index)
+	Guide:SetFooter(nil)
+	self.Browser:SetShown(not isTest)
+	self.Test:SetShown(isTest)
+	self.Continue:ClearAllPoints()
+	if isTest then
+		self.Continue:SetPoint('BOTTOMRIGHT', -24, 56)
+		return Guide.FocusNode(self.Continue)
+	end
+	self.Continue:SetPoint('BOTTOM', 0, 10)
 	self.ColInfo:Hide()
 	self.Browser.ScrollChild:Layout()
 	self:ShowInformation(false, Steps[step].rows[1])
-	Guide:SetStep(Steps[step].index)
 	Guide.FocusNode(self:GetStepFocus())
 end
 
