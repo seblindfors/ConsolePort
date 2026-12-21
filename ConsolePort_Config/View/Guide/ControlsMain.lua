@@ -7,6 +7,25 @@ local Guide = env:GetContextPanel();
 local CONTENT_WIDTH = 460;
 local LAYOUT_FRAME_WIDTH = 540;
 local VALUE_ROW_HEIGHT, VALUE_HEAD_WIDTH, CURSOR_OFFSET = 34, 130, 18;
+local SET_SLOT_SIZE, SET_SLOT_SPACING, SET_LABEL_WIDTH, SET_ROW_HEIGHT = 34, 8, 150, 44;
+local SET_BUTTONS = { 'PAD1', 'PAD2', 'PAD3', 'PAD4', 'PADDLEFT', 'PADDUP', 'PADDRIGHT', 'PADDDOWN' };
+local SET_ROWS = {
+	{ color = NORMAL_FONT_COLOR };
+	{ color = BLUE_FONT_COLOR;  'GamePadEmulateShift' };
+	{ color = RED_FONT_COLOR;   'GamePadEmulateCtrl' };
+	{ color = GREEN_FONT_COLOR; 'GamePadEmulateShift', 'GamePadEmulateCtrl' };
+};
+local DIAL_SIZE, DIAL_INNER, DIAL_OUTER, DIAL_SPACING = 170, 30, 80, 40;
+local DIAL_SEGMENTS, DIAL_THICKNESS, DIAL_FOOTER = 60, 10, 96;
+local DIAL_STRAFE, DIAL_TURN = CreateColor(0.25, 0.55, 0.25), CreateColor(0.62, 0.26, 0.22);
+local DIAL_NAMES = { L'Out of combat', L'In combat' };
+local DIAGRAM_SIZE, DIAGRAM_SOURCE_SIZE, DIAGRAM_MARK_SIZE, DIAGRAM_FOOTER = 340, 450, 24, 40;
+local DIAGRAM_MARKS = {
+	{ cvar = 'GamePadEmulateShift';     text = L'Shift';       color = NORMAL_FONT_COLOR };
+	{ cvar = 'GamePadEmulateCtrl';      text = L'Ctrl';        color = NORMAL_FONT_COLOR };
+	{ cvar = 'GamePadCursorLeftClick';  text = L'Left click';  color = BLUE_FONT_COLOR };
+	{ cvar = 'GamePadCursorRightClick'; text = L'Right click'; color = BLUE_FONT_COLOR };
+};
 local Gamepad = db.Gamepad;
 
 local function ModifyListSetting(self)
@@ -278,6 +297,153 @@ function OptionsContainer:AcquireValueRow(index)
 	return row;
 end
 
+function OptionsContainer:CreateSets()
+	local sets = CreateFrame('Frame', nil, self)
+	sets.layoutIndex, sets.topPadding = 110, 12;
+	sets.Text = Guide.CreateText(sets, LAYOUT_FRAME_WIDTH)
+	sets.Text:SetFontObject(GameFontHighlightMed2)
+	sets.Text:SetPoint('TOPLEFT')
+	sets.Text:SetText(L'Spells and items go on the other buttons. Each hold button gives you another set.')
+	sets.rows = {};
+	for i, info in ipairs(SET_ROWS) do
+		local row = CreateFrame('Frame', nil, sets)
+		row:SetSize(LAYOUT_FRAME_WIDTH, SET_ROW_HEIGHT)
+		row:SetPoint('TOPLEFT', sets.Text, 'BOTTOMLEFT', 0, -8 - (i - 1) * SET_ROW_HEIGHT)
+		row.Label = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+		row.Label:SetPoint('LEFT')
+		row.icons = {};
+		for j in ipairs(SET_BUTTONS) do
+			local slot = row:CreateTexture(nil, 'BACKGROUND')
+			slot:SetSize(SET_SLOT_SIZE, SET_SLOT_SIZE)
+			slot:SetPoint('LEFT', SET_LABEL_WIDTH + (j - 1) * (SET_SLOT_SIZE + SET_SLOT_SPACING), 0)
+			slot:SetColorTexture(info.color.r, info.color.g, info.color.b, 0.25)
+			local icon = row:CreateTexture(nil, 'ARTWORK')
+			icon:SetSize(SET_SLOT_SIZE - 8, SET_SLOT_SIZE - 8)
+			icon:SetPoint('CENTER', slot)
+			row.icons[j] = icon;
+		end
+		sets.rows[i] = row;
+	end
+	return sets;
+end
+
+function OptionsContainer:SetSetsShown(shown)
+	local device = Gamepad.Active;
+	if not shown or not device then
+		return self.Sets and self.Sets:Hide()
+	end
+	self.Sets = self.Sets or self:CreateSets()
+	local sets = self.Sets;
+	for i, info in ipairs(SET_ROWS) do
+		local row, held = sets.rows[i], {};
+		for _, cvar in ipairs(info) do
+			held[#held + 1] = db.Hotkeys:GetButtonSlug(device, GetCVar(cvar), '', nil, true)
+		end
+		row.Label:SetText(#held > 0 and L('%s held', table.concat(held, ' ')) or L'Nothing held')
+		for j, button in ipairs(SET_BUTTONS) do
+			Gamepad.SetIconToTexture(row.icons[j], button)
+		end
+	end
+	sets:SetSize(LAYOUT_FRAME_WIDTH, sets.Text:GetStringHeight() + 8 + #SET_ROWS * SET_ROW_HEIGHT)
+	sets:Show()
+end
+
+function OptionsContainer:CreateDials()
+	local dials = CreateFrame('Frame', nil, self)
+	dials.layoutIndex, dials.topPadding = 120, 16;
+	dials:SetSize(LAYOUT_FRAME_WIDTH, DIAL_SIZE + DIAL_FOOTER)
+	for i, name in ipairs(DIAL_NAMES) do
+		local dial = CreateFrame('Frame', nil, dials)
+		dial:SetSize(DIAL_SIZE, DIAL_SIZE)
+		dial:SetPoint('TOPLEFT', (i - 1) * (DIAL_SIZE + DIAL_SPACING), 0)
+		dial.segments = {};
+		for k = 1, DIAL_SEGMENTS do
+			local angle = math.rad((k - 0.5) * 360 / DIAL_SEGMENTS)
+			local x, y = math.sin(angle), math.cos(angle)
+			local line = dial:CreateLine(nil, 'ARTWORK')
+			line:SetThickness(DIAL_THICKNESS)
+			line:SetStartPoint('CENTER', dial, x * DIAL_INNER, y * DIAL_INNER)
+			line:SetEndPoint('CENTER', dial, x * DIAL_OUTER, y * DIAL_OUTER)
+			dial.segments[k] = line;
+		end
+		dial.Center = dial:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightSmall')
+		dial.Center:SetPoint('CENTER')
+		dial.Center:SetText(L'You')
+		dial.Name = dial:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+		dial.Name:SetPoint('TOP', dial, 'BOTTOM', 0, 0)
+		dial.Name:SetText(name)
+		dials[i] = dial;
+	end
+	dials.Legend = Guide.CreateText(dials, LAYOUT_FRAME_WIDTH)
+	dials.Legend:SetFontObject(GameFontHighlightMed2)
+	dials.Legend:SetPoint('TOPLEFT', 0, -DIAL_SIZE - 36)
+	dials.Legend:SetText(('%s\n%s'):format(
+		GREEN_FONT_COLOR:WrapTextInColorCode(L'Stick in green: you keep facing ahead and strafe.'),
+		RED_FONT_COLOR:WrapTextInColorCode(L'Stick in red: you turn and run that way.')))
+	return dials;
+end
+
+function OptionsContainer:SetDials(angles)
+	if not angles then
+		return self.Dials and self.Dials:Hide()
+	end
+	self.Dials = self.Dials or self:CreateDials()
+	for i, dial in ipairs(self.Dials) do
+		for k, line in ipairs(dial.segments) do
+			local angle = (k - 0.5) * 360 / DIAL_SEGMENTS;
+			local color = math.min(angle, 360 - angle) <= angles[i] and DIAL_STRAFE or DIAL_TURN;
+			line:SetColorTexture(color.r, color.g, color.b, 1)
+		end
+	end
+	self.Dials:Show()
+end
+
+function OptionsContainer:CreateDiagram()
+	local diagram = CreateFrame('Frame', nil, self)
+	diagram.layoutIndex, diagram.topPadding = 130, 8;
+	diagram:SetSize(LAYOUT_FRAME_WIDTH, DIAGRAM_SIZE + DIAGRAM_FOOTER)
+	diagram.Splash = diagram:CreateTexture(nil, 'ARTWORK')
+	diagram.Splash:SetSize(DIAGRAM_SIZE, DIAGRAM_SIZE)
+	diagram.Splash:SetPoint('TOP')
+	diagram.marks = {};
+	for i, info in ipairs(DIAGRAM_MARKS) do
+		local mark = diagram:CreateTexture(nil, 'OVERLAY', nil, 1)
+		mark:SetSize(DIAGRAM_MARK_SIZE, DIAGRAM_MARK_SIZE)
+		mark:SetColorTexture(info.color.r, info.color.g, info.color.b, 0.6)
+		mark.Icon = diagram:CreateTexture(nil, 'OVERLAY', nil, 2)
+		mark.Icon:SetSize(DIAGRAM_MARK_SIZE - 6, DIAGRAM_MARK_SIZE - 6)
+		mark.Icon:SetPoint('CENTER', mark)
+		diagram.marks[i] = mark;
+	end
+	diagram.Legend = diagram:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+	diagram.Legend:SetPoint('TOP', diagram.Splash, 'BOTTOM', 0, -8)
+	return diagram;
+end
+
+function OptionsContainer:SetDiagramShown(shown)
+	local device = Gamepad.Active;
+	if not shown or not device or not device.Layout then
+		return self.Diagram and self.Diagram:Hide()
+	end
+	self.Diagram = self.Diagram or self:CreateDiagram()
+	local diagram, scale, entries = self.Diagram, DIAGRAM_SIZE / DIAGRAM_SOURCE_SIZE, {};
+	diagram.Splash:SetTexture(env:GetSplashTexture(device))
+	for i, info in ipairs(DIAGRAM_MARKS) do
+		local mark, button = diagram.marks[i], GetCVar(info.cvar);
+		local position = device.Layout[button];
+		mark:SetShown(position ~= nil)
+		mark.Icon:SetShown(position ~= nil)
+		if position then
+			mark:ClearAllPoints()
+			mark:SetPoint('CENTER', diagram.Splash, 'CENTER', position[1] * position[3] * scale, position[4] * scale)
+			Gamepad.SetIconToTexture(mark.Icon, button)
+			entries[#entries + 1] = ('%s  %s'):format(db.Hotkeys:GetButtonSlug(device, button, '', nil, true), info.text);
+		end
+	end
+	diagram.Legend:SetText(table.concat(entries, '    '))
+	diagram:Show()
+end
+
 function OptionsContainer:SetValues(values, note)
 	local numValues = values and #values or 0;
 	for i = 1, numValues do
@@ -310,10 +476,11 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 	if type(title) == 'function' then
 		title = title(self)
 	end
-	if data.recommend then
-		desc = ('%s\n\n%s'):format(desc, Guide.CreateCheckmarkMarkup(RECOMMENDED))
-	elseif data.advanced then
-		desc = ('%s\n\n%s'):format(desc, Guide.CreateAdvancedMarkup(ADVANCED_LABEL))
+	local mark =
+		(data.recommend and Guide.CreateCheckmarkMarkup(RECOMMENDED)) or
+		(data.advanced and Guide.CreateAdvancedMarkup(ADVANCED_LABEL));
+	if mark then
+		desc = desc and ('%s\n\n%s'):format(desc, mark) or mark;
 	end
 
 	self:ToggleSettings(false)
@@ -324,6 +491,9 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 		values, note = data.values()
 	end
 	self:SetValues(values, note or data.note)
+	self:SetSetsShown(data.sets)
+	self:SetDials(data.angles)
+	self:SetDiagramShown(data.diagram)
 	self:UpdatePosition(ref)
 end
 
@@ -331,6 +501,9 @@ function OptionsContainer:SetVariables(variables, ref)
 	self:Show()
 	self:Reset()
 	self:SetValues(nil)
+	self:SetSetsShown(false)
+	self:SetDials(nil)
+	self:SetDiagramShown(false)
 	self:ToggleSettings(true)
 	self:UpdatePosition(ref)
 
@@ -441,6 +614,7 @@ local SchemeContent = {}; do
 
 	tinsert(SchemeContent, {
 		-- Row 1: Modifiers
+		diagram = true;
 		text = L'Hold buttons';
 		desc = L.CONTROLS_MODIFIERS_DESC;
 		type = SchemeSelect;
@@ -528,6 +702,7 @@ local SchemeContent = {}; do
 
 	tinsert(SchemeContent, {
 		-- Row 2: Mouse buttons
+		diagram = true;
 		text = L'Click buttons';
 		desc = L.CONTROLS_MOUSE_BUTTONS_DESC;
 		type = SchemeSelect;
@@ -644,6 +819,7 @@ local SchemeContent = {}; do
 			desc      = L'In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.';
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
+			angles    = { TankMvmt[2], TankMvmt[3] };
 			predicate = GenerateClosure(HasMovement, TankMvmt);
 			execute   = GenerateClosure(SetMovement, TankMvmt);
 			enable    = GenerateClosure(EnableMovementTrial, TankTrial);
@@ -661,6 +837,7 @@ local SchemeContent = {}; do
 			stick     = 'Movement';
 			recommend = true;
 			subscribe = GetMovementSubs();
+			angles    = { BlncMvmt[2], BlncMvmt[3] };
 			predicate = GenerateClosure(HasMovement, BlncMvmt);
 			execute   = GenerateClosure(SetMovement, BlncMvmt);
 			enable    = GenerateClosure(EnableMovementTrial, BlncMvmt);
@@ -677,6 +854,7 @@ local SchemeContent = {}; do
 			desc      = L'Never strafes or walks backwards. You always run where the stick points.';
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
+			angles    = { FollowMvmt[2], FollowMvmt[3] };
 			predicate = GenerateClosure(HasMovement, FollowMvmt);
 			execute   = GenerateClosure(SetMovement, FollowMvmt);
 			enable    = GenerateClosure(EnableMovementTrial, FollowMvmt);
@@ -782,7 +960,7 @@ local SchemeContent = {}; do
 		db:TriggerEvent('Config.Controls.OnBindingsImported')
 	end
 
-	local MAX_SUMMARY_LINES = 8;
+	local MAX_SUMMARY_LINES = 5;
 	local function GetPresetSummary()
 		local entries = {};
 		for chord, binding in pairs(GetPresetBindings()) do
@@ -812,7 +990,7 @@ local SchemeContent = {}; do
 		{ -- 5.1 Import bindings
 			text  = L'ConsolePort';
 			brief = L'ConsolePort bindings for your gamepad. Every bar pages as a set.';
-			desc  = L'Spells and items go on the other buttons. Each hold button gives you another set.';
+			sets  = true;
 			values = GetPresetSummary;
 			recommend = true;
 			subscribe = { 'Config.Controls.OnBindingsImported' };
@@ -951,12 +1129,6 @@ local Controls = {};
 local TutorialIncomplete = env.TutorialPredicate('ControlScheme');
 local ROW_HEIGHT, ROW_GAP, ROW_GAP_SINGLE, INFO_OFFSET, INFO_GAP = 166, -20, 8, -57, 28;
 local COLUMN_LEFT, PICK_ADVANCE_DELAY = 36, 0.35;
-local LEGEND = {
-	{ cvar = 'GamePadEmulateShift';     text = L'Shift' };
-	{ cvar = 'GamePadEmulateCtrl';      text = L'Ctrl' };
-	{ cvar = 'GamePadCursorLeftClick';  text = L'Left click' };
-	{ cvar = 'GamePadCursorRightClick'; text = L'Right click' };
-};
 local Steps = {
 	{ index = 2; rows = {}; test = true };
 	{ index = 3; rows = { 4 }; layout = true;
@@ -964,7 +1136,7 @@ local Steps = {
 		title  = L'Pick a starting layout';
 		body   = L'This binds your buttons. Every button can be changed later.';
 	};
-	{ index = 4; rows = { 1, 2 }; reapply = true; legend = true;
+	{ index = 4; rows = { 1, 2 }; reapply = true;
 		title = L'Hold and click';
 		body  = L'Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks.';
 	};
@@ -1000,8 +1172,6 @@ function Controls:OnLoad()
 	self.Body = Guide.CreateText(scrollChild, CONTENT_WIDTH)
 	self.Body:SetSpacing(3)
 	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
-	self.Legend = Guide.CreateText(scrollChild, CONTENT_WIDTH)
-	self.Legend:SetFontObject(GameFontHighlightMed2)
 	self.InfoAnchor = CreateFrame('Frame', nil, scrollChild)
 	self.InfoAnchor:SetSize(CONTENT_WIDTH + INFO_GAP, 1)
 	self.InfoAnchor:SetPoint('TOPLEFT', COLUMN_LEFT, INFO_OFFSET)
@@ -1039,6 +1209,7 @@ function Controls:OnLoad()
 				CPAPI.Specialize(button, dataRows.type)
 				button.txPool = self.txPool;
 			end
+			data.diagram = dataRows.diagram;
 			button:SetData(data, row, col)
 			button:SetPoint('TOP', header, 'BOTTOM', CalculateButtonOffset(col, numColumns))
 			data.object = button;
@@ -1083,28 +1254,12 @@ function Controls:SetStep(step)
 
 	self.Title:SetText(info.title)
 	self.Body:SetText(info.body)
-	self.Legend:SetShown(info.legend or false)
-	self.Legend:ClearAllPoints()
-	self.Legend:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, topOffset + ROW_GAP)
-	self:UpdateLegend()
 	Guide:SetHints('PAD1', info.select or L'Select', 'PAD2', L'Back')
 	Guide:SetBack(self.Back, self)
 	Guide:AnchorToFooter(self.Continue)
 	self.ColInfo:Hide()
 	self.Browser.ScrollChild:Layout()
 	Guide.FocusNode(self:GetRowFocus(info.rows[1]))
-end
-
-function Controls:UpdateLegend()
-	if not self.Legend:IsShown() then return end;
-	local device, entries = Gamepad.Active, {};
-	for _, legend in ipairs(LEGEND) do
-		local slug = device and db.Hotkeys:GetButtonSlug(device, GetCVar(legend.cvar), '', nil, true)
-		if slug then
-			entries[#entries + 1] = ('%s  %s'):format(slug, legend.text);
-		end
-	end
-	self.Legend:SetText(table.concat(entries, '    '))
 end
 
 function Controls:GetRowFocus(row)
@@ -1119,7 +1274,7 @@ function Controls:GetRowFocus(row)
 end
 
 function Controls:OnPicked(button)
-	self:UpdateLegend()
+	self.ColInfo:SetData(button, self.InfoAnchor, true)
 	if button.advanced then return end;
 	local rows = Steps[self.step].rows;
 	for i, row in ipairs(rows) do

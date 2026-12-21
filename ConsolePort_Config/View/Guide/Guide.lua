@@ -230,13 +230,13 @@ end
 
 function Guide.FocusNode(node)
 	Guide.focusNode = node;
-	CPAPI.Next(ConsolePort.SetCursorNodeIfActive, ConsolePort, node)
+	CPAPI.Next(ConsolePort.SetCursorNodeIfActive, ConsolePort, node, nil, true)
 end
 
 function Guide:OnCursorShow()
 	local node = self.focusNode;
 	if node and node:IsVisible() then
-		CPAPI.Next(ConsolePort.SetCursorNodeIfActive, ConsolePort, node)
+		CPAPI.Next(ConsolePort.SetCursorNodeIfActive, ConsolePort, node, nil, true)
 	end
 end
 
