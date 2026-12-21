@@ -8,6 +8,7 @@ local env, db, DEFAULT = CPAPI.GetEnv(...)
 ---------------------------------------------------------------
 local After = C_Timer.After;
 local pairs, next, unravel = pairs, next, db.table.unravel;
+local Scrub = CPAPI.Scrub;
 local isLocked, isObstructed;
 ---------------------------------------------------------------
 local Stack = db:Register('Stack', CPAPI.CreateEventHandler({'Frame', '$parentUIStackHandler', ConsolePort}, {
@@ -45,6 +46,13 @@ end
 -- Core state management
 ---------------------------------------------------------------
 do local tracked, visible, buffer, hooks, watchers, obstructors = {}, {}, {}, {}, {}, {};
+	local modal, STRATA_RANK = nil, tInvert({
+		'BACKGROUND', 'LOW', 'MEDIUM', 'HIGH', 'DIALOG', 'FULLSCREEN', 'FULLSCREEN_DIALOG', 'TOOLTIP',
+	});
+
+	local function GetStrataRank(widget)
+		return STRATA_RANK[Scrub(widget:GetFrameStrata())] or math.huge;
+	end
 
 	---------------------------------------------------------------
 	-- Visibility tracking
@@ -240,7 +248,28 @@ do local tracked, visible, buffer, hooks, watchers, obstructors = {}, {}, {}, {}
 	-- Visible frame queries
 	---------------------------------------------------------------
 	function Stack:GetVisibleCursorFrames()
-		return unravel(visible)
+		if not modal or not visible[modal] then
+			return unravel(visible)
+		end
+		local frames, floor = {}, GetStrataRank(modal);
+		for widget in pairs(visible) do
+			if ( GetStrataRank(widget) >= floor ) then
+				frames[widget] = true;
+			end
+		end
+		return unravel(frames)
+	end
+
+	---------------------------------------------------------------
+	-- Modal frame: frames on a lower strata leave the cursor's reach
+	---------------------------------------------------------------
+	function Stack:SetModalFrame(frame, state)
+		local widget = GetFrameWidget(frame)
+		if state then
+			modal = widget;
+		elseif ( modal == widget ) then
+			modal = nil;
+		end
 	end
 
 	---------------------------------------------------------------

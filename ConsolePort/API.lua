@@ -185,6 +185,15 @@ function ConsolePort:SetCursorObstructor(obstructor, state)
 end
 
 ---------------------------------------------------------------
+-- @brief Keep the interface cursor on a frame and the frames above it
+-- @param frame: modal frame (frame)
+-- @param state: modal state (bool)
+function ConsolePort:SetCursorModalFrame(frame, state)
+	if not db.Stack then return end;
+	db.Stack:SetModalFrame(frame, state)
+end
+
+---------------------------------------------------------------
 -- Interface cursor functions
 ---------------------------------------------------------------
 do local map = function(func)
