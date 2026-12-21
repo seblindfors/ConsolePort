@@ -5,7 +5,8 @@ local Guide = env:GetContextPanel();
 -- Helpers
 ---------------------------------------------------------------
 local CONTENT_WIDTH = 460;
-local LAYOUT_FRAME_WIDTH = 330;
+local LAYOUT_FRAME_WIDTH = 540;
+local VALUE_ROW_HEIGHT, VALUE_HEAD_WIDTH, CURSOR_OFFSET = 34, 130, 18;
 local Gamepad = db.Gamepad;
 
 local function ModifyListSetting(self)
@@ -36,6 +37,7 @@ local SchemeButton = {};
 ---------------------------------------------------------------
 
 function SchemeButton:OnLoad()
+	self.customCursorAnchor = { 'CENTER', self, 'CENTER', 0, CURSOR_OFFSET };
 	self.InnerContent.Selected:SwapAtlas('glues-characterselect-card-glow')
 	self.InnerContent.SelectedHighlight:SwapAtlas('glues-characterselect-card-glow')
 end
@@ -216,7 +218,7 @@ end
 
 function InfoContainer:SetTexts(title, label)
 	self.Title:SetText(Guide.CreateInfoMarkup(title))
-	self.Label:SetText(CPAPI.FormatLongText(label))
+	self.Label:SetText(label and CPAPI.FormatLongText(label) or nil)
 end
 
 function InfoContainer:SetData(data, ref)
@@ -236,7 +238,13 @@ local OptionsContainer = CreateFromMixins(InfoContainer);
 
 function OptionsContainer:OnLoad()
 	InfoContainer.OnLoad(self)
+	self.Settings:SetWidth(LAYOUT_FRAME_WIDTH)
 	CPScrollBoxSettingsTree.InitDefault(self.Settings)
+	self.Note = Guide.CreateText(self, LAYOUT_FRAME_WIDTH)
+	self.Note:SetTextColor(GRAY_FONT_COLOR:GetRGBA())
+	self.Note.layoutIndex = 100;
+	self.Note.topPadding  = 8;
+	self.valueRows = {};
 end
 
 function OptionsContainer:ToggleSettings(enabled)
@@ -245,6 +253,45 @@ function OptionsContainer:ToggleSettings(enabled)
 	if not enabled then
 		self.Settings:GetDataProvider():Flush()
 	end
+end
+
+function OptionsContainer:AcquireValueRow(index)
+	local row = self.valueRows[index];
+	if not row then
+		row = CreateFrame('Frame', nil, self)
+		row:SetSize(LAYOUT_FRAME_WIDTH, VALUE_ROW_HEIGHT)
+		row.Head = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+		row.Head:SetPoint('LEFT')
+		row.Head:SetTextColor(GRAY_FONT_COLOR:GetRGBA())
+		row.Name = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+		row.Name:SetPoint('LEFT', VALUE_HEAD_WIDTH, 0)
+		row.Value = row:CreateFontString(nil, 'ARTWORK', 'GameFontNormalMed2')
+		row.Value:SetPoint('RIGHT')
+		row.Line = row:CreateTexture(nil, 'BORDER')
+		row.Line:SetPoint('BOTTOMLEFT')
+		row.Line:SetPoint('BOTTOMRIGHT')
+		row.Line:SetHeight(1)
+		row.Line:SetColorTexture(1, 1, 1, 0.1)
+		row.layoutIndex = 10 + index;
+		self.valueRows[index] = row;
+	end
+	return row;
+end
+
+function OptionsContainer:SetValues(values, note)
+	local numValues = values and #values or 0;
+	for i = 1, numValues do
+		local row, value = self:AcquireValueRow(i), values[i];
+		row.Head:SetText(value.head)
+		row.Name:SetText(value.name)
+		row.Value:SetText(value.value)
+		row:Show()
+	end
+	for i = numValues + 1, #self.valueRows do
+		self.valueRows[i]:Hide()
+	end
+	self.Note:SetShown(numValues > 0 and note ~= nil)
+	self.Note:SetText(note)
 end
 
 function OptionsContainer:SetData(data, ref, shouldShow)
@@ -256,9 +303,12 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 	self:SetShown(not not data)
 	if not self:IsShown() then return end;
 
-	local desc = data.desc;
+	local desc, title = data.desc, data.title;
 	if type(desc) == 'function' then
 		desc = desc(self)
+	end
+	if type(title) == 'function' then
+		title = title(self)
 	end
 	if data.recommend then
 		desc = ('%s\n\n%s'):format(desc, Guide.CreateCheckmarkMarkup(RECOMMENDED))
@@ -267,15 +317,22 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 	end
 
 	self:ToggleSettings(false)
-	self:SetTexts(data.text, desc)
+	self:SetTexts(title or data.text, desc)
+	self.Label:SetShown(desc ~= nil)
+	local values, note;
+	if data.values then
+		values, note = data.values()
+	end
+	self:SetValues(values, note or data.note)
 	self:UpdatePosition(ref)
 end
 
 function OptionsContainer:SetVariables(variables, ref)
 	self:Show()
 	self:Reset()
-	self:UpdatePosition(ref)
+	self:SetValues(nil)
 	self:ToggleSettings(true)
+	self:UpdatePosition(ref)
 
 	self.variableRef = ref;
 	local dataProvider, layoutIndex = self.Settings:GetDataProvider(), 2;
@@ -368,8 +425,8 @@ local SchemeContent = {}; do
 		return texture;
 	end
 
-	local AddLeftIcon  = GenerateClosure(AddIconTexture, -1, 40, 24, 8);
-	local AddRightIcon = GenerateClosure(AddIconTexture,  1, 40, 24, 8);
+	local AddLeftIcon  = GenerateClosure(AddIconTexture, -1, 40, 24, 18);
+	local AddRightIcon = GenerateClosure(AddIconTexture,  1, 40, 24, 18);
 
 	local function GetModifierCVars()
 		return { 'GamePadEmulateShift', 'GamePadEmulateCtrl', 'GamePadEmulateAlt', 'GamePadEmulateTapWindowMs' };
@@ -443,13 +500,13 @@ local SchemeContent = {}; do
 				Gamepad.SetIconToTexture(AddRightIcon(self), 'PADRTRIGGER');
 
 				local LB = self:AcquireTexture();
-				LB:SetPoint('CENTER', 0, 20)
+				LB:SetPoint('CENTER', 0, 30)
 				LB:SetSize(40, 40)
 				LB:SetDrawLayer('ARTWORK', -1)
 				Gamepad.SetIconToTexture(LB, 'PADLSHOULDER');
 
 				local PC = self:AcquireTexture();
-				PC:SetPoint('CENTER', 0, -4)
+				PC:SetPoint('CENTER', 0, 6)
 				PC:SetSize(60, 30)
 				PC:SetDrawLayer('ARTWORK', 2)
 				PC:SetDesaturated(true)
@@ -532,7 +589,7 @@ local SchemeContent = {}; do
 				M2:SetTexture([[Interface\AddOns\ConsolePort_Bar\Assets\Textures\Icons\RMB]])
 
 				local PC = self:AcquireTexture();
-				PC:SetPoint('CENTER', 0, -4)
+				PC:SetPoint('CENTER', 0, 6)
 				PC:SetSize(60, 30)
 				PC:SetDrawLayer('ARTWORK', 2)
 				PC:SetDesaturated(true)
@@ -540,10 +597,6 @@ local SchemeContent = {}; do
 			end;
 		};
 	})
-
-	local function MakeBulletPoint(color, text)
-		return '\n\n • ' .. color:WrapTextInColorCode(text);
-	end
 
 	local function GetMovementVars()
 		return { 'mvmtAnalog', 'mvmtStrafeAngleTravel', 'mvmtStrafeAngleCombat' };
@@ -588,7 +641,7 @@ local SchemeContent = {}; do
 		type = TrialButton;
 		{ -- 4.1 Tank movement
 			text      = TANK or L'Tank';
-			desc      = L.CONTROLS_MOVEMENT_TANK_DESC;
+			desc      = L'In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.';
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
 			predicate = GenerateClosure(HasMovement, TankMvmt);
@@ -597,14 +650,14 @@ local SchemeContent = {}; do
 			disable   = DisableMovementTrial;
 			init      = function(self)
 				local icon = self:AcquireTexture();
-				icon:SetPoint('CENTER', 0, 4)
+				icon:SetPoint('CENTER', 0, 14)
 				icon:SetSize(60, 60)
 				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Movement_Tank.png]])
 			end;
 		};
 		{ -- 4.2 Balanced movement
 			text      = BALANCE or L'Balance';
-			desc      = L.CONTROLS_MOVEMENT_BALANCED_DESC;
+			desc      = L'Strafes up to 115 degrees to each side, then turns to run where the stick points.';
 			stick     = 'Movement';
 			recommend = true;
 			subscribe = GetMovementSubs();
@@ -614,14 +667,14 @@ local SchemeContent = {}; do
 			disable   = DisableMovementTrial;
 			init      = function(self)
 				local icon = self:AcquireTexture();
-				icon:SetPoint('CENTER', 0, 4)
+				icon:SetPoint('CENTER', 0, 14)
 				icon:SetSize(60, 60)
 				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Movement_Balanced.png]])
 			end;
 		};
 		{ -- 4.3 Follow stick
 			text      = FOLLOW or L'Follow';
-			desc      = L.CONTROLS_MOVEMENT_FOLLOW_DESC;
+			desc      = L'Never strafes or walks backwards. You always run where the stick points.';
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
 			predicate = GenerateClosure(HasMovement, FollowMvmt);
@@ -630,16 +683,12 @@ local SchemeContent = {}; do
 			disable   = DisableMovementTrial;
 			init      = function(self)
 				local icon = self:AcquireTexture();
-				icon:SetPoint('CENTER', 0, 4)
+				icon:SetPoint('CENTER', 0, 14)
 				icon:SetSize(60, 60)
 				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Movement_Follow.png]])
 			end;
 		};
 	})
-
-	local function MakeValuePoint(color, head, text, value)
-		return MakeBulletPoint(color, head .. ' | ' .. text) .. ' > ' .. tostring(value);
-	end
 
 	local function AddSplash(self)
 		local splash = self:AcquireTexture();
@@ -680,16 +729,32 @@ local SchemeContent = {}; do
 		splash:SetAlpha(0.05)
 	end
 
-	local function FinalButtonInit(self)
-		self:SetHeight(300)
+	local CARD_WIDTH, CARD_HEIGHT, CARD_PADDING, CARD_ICON_SIZE = 224, 150, 16, 28;
+	local function InitWideCard(self)
+		self:SetSize(CARD_WIDTH, CARD_HEIGHT)
 		AddSplash(self)
+		self:SetNormalFontObject(GameFontNormalLarge)
+		self:SetHighlightFontObject(GameFontNormalLarge)
+		self.Text:ClearAllPoints()
+		self.Text:SetPoint('TOPLEFT', CARD_PADDING, -CARD_PADDING)
+		if not self.Brief then
+			self.Brief = self:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+			self.Brief:SetJustifyH('LEFT')
+			self.Brief:SetJustifyV('TOP')
+			self.Brief:SetSpacing(2)
+			self.Brief:SetWidth(CARD_WIDTH - CARD_PADDING * 2)
+			self.Brief:SetPoint('TOPLEFT', self.Text, 'BOTTOMLEFT', 0, -10)
+		end
+		self.Brief:SetText(self.brief)
+		self.customCursorAnchor = { 'CENTER', self, 'BOTTOMRIGHT', -CARD_PADDING * 3, CARD_PADDING * 2 };
 		local icon = self:AcquireTexture();
-		icon:SetPoint('CENTER')
-		icon:SetSize(64, 64)
+		icon:SetPoint('TOPRIGHT', -CARD_PADDING / 2, -CARD_PADDING / 2)
+		icon:SetSize(CARD_ICON_SIZE, CARD_ICON_SIZE)
 		icon:SetDrawLayer('ARTWORK', 3)
 		return icon;
 	end
 
+	local PADDLE_EMULATION = '^emulatePADPADDLE(%d)$';
 	local function GetGamepadEnvironment()
 		local device = Gamepad.Active;
 		local environment = device and device.Environment;
@@ -717,27 +782,24 @@ local SchemeContent = {}; do
 		db:TriggerEvent('Config.Controls.OnBindingsImported')
 	end
 
-	local MAX_SUMMARY_LINES = 10;
+	local MAX_SUMMARY_LINES = 8;
 	local function GetPresetSummary()
 		local entries = {};
 		for chord, binding in pairs(GetPresetBindings()) do
 			local isActionSlot = binding:find('BUTTON%d') or binding:find('Slot%d')
 			local name = not isActionSlot and GetBindingName(binding)
-			local slug = name and name ~= binding and db.Hotkeys:GetButtonSlugForChord(chord)
+			local slug = name and name ~= binding and db.Hotkeys:GetButtonSlugForChord(chord, nil, true)
 			if slug then
 				local _, numModifiers = chord:gsub('%-', '');
-				entries[#entries + 1] = { order = numModifiers .. chord; text = ('%s  %s'):format(slug, name) };
+				entries[#entries + 1] = { order = numModifiers .. chord; head = slug; name = name };
 			end
 		end
 		table.sort(entries, function(a, b) return a.order < b.order end)
-		local lines = { L'ConsolePort bindings for your gamepad. Spells and items go on the other buttons, with more on each hold button.' };
-		for i = 1, math.min(#entries, MAX_SUMMARY_LINES) do
-			lines[#lines + 1] = entries[i].text;
+		local numHidden = #entries - MAX_SUMMARY_LINES;
+		for i = #entries, MAX_SUMMARY_LINES + 1, -1 do
+			entries[i] = nil;
 		end
-		if ( #entries > MAX_SUMMARY_LINES ) then
-			lines[#lines + 1] = GRAY_FONT_COLOR:WrapTextInColorCode(L('and %d more', #entries - MAX_SUMMARY_LINES));
-		end
-		return table.concat(lines, '\n\n');
+		return entries, numHidden > 0 and L('and %d more', numHidden) or nil;
 	end
 
 	local cmp = env.table.compare;
@@ -746,9 +808,12 @@ local SchemeContent = {}; do
 		text = L'Layout';
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
+		columns = 2;
 		{ -- 5.1 Import bindings
-			text = L'ConsolePort';
-			desc = GetPresetSummary;
+			text  = L'ConsolePort';
+			brief = L'ConsolePort bindings for your gamepad. Every bar pages as a set.';
+			desc  = L'Spells and items go on the other buttons. Each hold button gives you another set.';
+			values = GetPresetSummary;
 			recommend = true;
 			subscribe = { 'Config.Controls.OnBindingsImported' };
 			predicate = function()
@@ -758,13 +823,14 @@ local SchemeContent = {}; do
 				ApplyBindings(GetPresetBindings())
 			end;
 			init = function(self)
-				local icon = FinalButtonInit(self)
+				local icon = InitWideCard(self)
 				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Bindings.png]])
 			end;
 		};
 		{ -- 5.2 Empty bindings
-			text = L'Blank';
-			desc = L.DEFAULTS_BINDINGS_EMPTY_DESC;
+			text  = L'Blank';
+			brief = L'No buttons bound. Build your own from scratch.';
+			desc  = L'Clears all gamepad bindings, including the game defaults. Keyboard bindings stay as they are.';
 			advanced = true;
 			subscribe = { 'Config.Controls.OnBindingsImported' };
 			predicate = function()
@@ -774,7 +840,7 @@ local SchemeContent = {}; do
 				ApplyBindings(GetBindingsTemplate())
 			end;
 			init = function(self)
-				local icon = FinalButtonInit(self)
+				local icon = InitWideCard(self)
 				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]])
 			end;
 		}
@@ -785,33 +851,48 @@ local SchemeContent = {}; do
 		text = SETTINGS;
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
+		columns = 2;
 		{ -- 6.1 Import settings
-			text = L'Apply all';
+			text  = L'Apply all';
+			brief = L'Sets every line on the right at once.';
+			note  = L'Each of these stays in Settings, where it can be changed one at a time.';
+			title = function()
+				local device = GetGamepadEnvironment();
+				return device and L('For your %s', device.Name);
+			end;
 			desc = function()
-				local device, hasEnvironment, console, settings = GetGamepadEnvironment();
-				if not hasEnvironment then
-					return L.DEFAULTS_SETTINGS_NOTWEAK:format(device.Name);
-				end
-				local desc = L.DEFAULTS_SETTINGS_DESC:format(device.Name):trim();
-				if console then
-					for varID, value in env.table.spairs(console) do
-						local metadata, head = db.Console:GetMetadata(varID);
-						if metadata then
-							desc = desc .. MakeValuePoint(YELLOW_FONT_COLOR,
-								L[head], L[metadata.name], value == 0 and OFF or value == 1 and ENABLE or value);
-						end
+				local device, hasEnvironment = GetGamepadEnvironment();
+				return not hasEnvironment and L.DEFAULTS_SETTINGS_NOTWEAK:format(device.Name) or nil;
+			end;
+			values = function()
+				local _, hasEnvironment, console, settings = GetGamepadEnvironment();
+				if not hasEnvironment then return end;
+				local values, paddles = {}, {};
+				for varID, value in env.table.spairs(console or {}) do
+					local metadata, head = db.Console:GetMetadata(varID);
+					if metadata then
+						values[#values + 1] = { head = L[head]; name = L[metadata.name];
+							value = value == 0 and OFF or value == 1 and ENABLE or value };
 					end
 				end
-				if settings then
-					for varID, value in env.table.spairs(settings) do
-						local metadata = db.Variables[varID];
-						if metadata then
-							desc = desc .. MakeValuePoint(YELLOW_FONT_COLOR,
-								L[metadata.head], L[metadata.name], value);
-						end
+				for varID, value in env.table.spairs(settings or {}) do
+					local metadata = db.Variables[varID];
+					local paddle = tonumber(varID:match(PADDLE_EMULATION))
+					if paddle and metadata then
+						paddles[#paddles + 1] = { index = paddle; value = value; head = L[metadata.head] };
+					elseif metadata then
+						values[#values + 1] = { head = L[metadata.head]; name = L[metadata.name]; value = value };
 					end
 				end
-				return desc;
+				local first, last = paddles[1], paddles[#paddles];
+				if first then
+					tinsert(values, {
+						head  = first.head;
+						name  = L('Paddles %d to %d as keys', first.index, last.index);
+						value = L('%s to %s', first.value, last.value);
+					})
+				end
+				return values;
 			end;
 			predicate = function()
 				local _, hasEnvironment, console, settings = GetGamepadEnvironment();
@@ -846,7 +927,7 @@ local SchemeContent = {}; do
 				self:Update()
 			end;
 			init = function(self)
-				local icon = FinalButtonInit(self)
+				local icon = InitWideCard(self)
 				local _, hasEnvironment = GetGamepadEnvironment()
 				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Settings.png]])
 				icon:SetDesaturated(not hasEnvironment)
@@ -868,24 +949,31 @@ end
 local Controls = {};
 ---------------------------------------------------------------
 local TutorialIncomplete = env.TutorialPredicate('ControlScheme');
-local ROW_HEIGHT, ROW_HEIGHT_TALL, ROW_OFFSET, ROW_OFFSET_SINGLE = 150, 360, -136, -106;
+local ROW_HEIGHT, ROW_GAP, ROW_GAP_SINGLE, INFO_OFFSET, INFO_GAP = 166, -20, 8, -57, 28;
 local COLUMN_LEFT, PICK_ADVANCE_DELAY = 36, 0.35;
+local LEGEND = {
+	{ cvar = 'GamePadEmulateShift';     text = L'Shift' };
+	{ cvar = 'GamePadEmulateCtrl';      text = L'Ctrl' };
+	{ cvar = 'GamePadCursorLeftClick';  text = L'Left click' };
+	{ cvar = 'GamePadCursorRightClick'; text = L'Right click' };
+};
 local Steps = {
 	{ index = 2; rows = {}; test = true };
-	{ index = 3; rows = { 4 }; tall = true; layout = true;
+	{ index = 3; rows = { 4 }; layout = true;
 		select = L'Use this layout';
 		title  = L'Pick a starting layout';
 		body   = L'This binds your buttons. Every button can be changed later.';
 	};
-	{ index = 4; rows = { 1, 2 }; reapply = true;
+	{ index = 4; rows = { 1, 2 }; reapply = true; legend = true;
 		title = L'Hold and click';
 		body  = L'Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks.';
 	};
 	{ index = 5; rows = { 3 };
-		title = L'Movement';
-		body  = L'Highlight a style and move the left stick to try it.';
+		select = L'Use this style';
+		title  = L'Movement';
+		body   = L'Highlight a style and move the left stick to try it. The window fades while you move.';
 	};
-	{ index = 6; rows = { 5 }; tall = true;
+	{ index = 6; rows = { 5 };
 		select = L'Apply';
 		title  = L'Recommended settings';
 		body   = L'Settings that suit your gamepad. Continue without applying to keep your own.';
@@ -912,6 +1000,11 @@ function Controls:OnLoad()
 	self.Body = Guide.CreateText(scrollChild, CONTENT_WIDTH)
 	self.Body:SetSpacing(3)
 	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
+	self.Legend = Guide.CreateText(scrollChild, CONTENT_WIDTH)
+	self.Legend:SetFontObject(GameFontHighlightMed2)
+	self.InfoAnchor = CreateFrame('Frame', nil, scrollChild)
+	self.InfoAnchor:SetSize(CONTENT_WIDTH + INFO_GAP, 1)
+	self.InfoAnchor:SetPoint('TOPLEFT', COLUMN_LEFT, INFO_OFFSET)
 
 	self.Test = CreateFrame('Frame', nil, self)
 	self.Test:Hide()
@@ -934,7 +1027,7 @@ function Controls:OnLoad()
 		header.Text:SetText(dataRows.text)
 		self.headers[row] = header;
 
-		local numColumns = #dataRows;
+		local numColumns = dataRows.columns or #dataRows;
 		for col, data in ipairs(dataRows) do
 			local button, newObj;
 			if dataRows.acquire then
@@ -964,10 +1057,10 @@ function Controls:SetStep(step)
 	self.advanceTimer = self.advanceTimer and self.advanceTimer:Cancel();
 	local info = Steps[step];
 	local isSingleRow = ( #info.rows == 1 );
-	local shown, topOffset = {}, isSingleRow and ROW_OFFSET_SINGLE or ROW_OFFSET;
+	local shown, topOffset = {}, isSingleRow and ROW_GAP_SINGLE or ROW_GAP;
 	for _, row in ipairs(info.rows) do
 		shown[row] = topOffset;
-		topOffset = topOffset - (info.tall and ROW_HEIGHT_TALL or ROW_HEIGHT);
+		topOffset = topOffset - ROW_HEIGHT;
 	end
 	for row, dataRows in ipairs(SchemeContent) do
 		local header, offset = self.headers[row], shown[row];
@@ -975,7 +1068,7 @@ function Controls:SetStep(step)
 		header:SetAlpha(isSingleRow and 0 or 1)
 		if offset then
 			header:ClearAllPoints()
-			header:SetPoint('TOPLEFT', COLUMN_LEFT, offset)
+			header:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, offset)
 		end
 		for _, data in ipairs(dataRows) do
 			data.object:SetShown(offset ~= nil)
@@ -990,12 +1083,28 @@ function Controls:SetStep(step)
 
 	self.Title:SetText(info.title)
 	self.Body:SetText(info.body)
+	self.Legend:SetShown(info.legend or false)
+	self.Legend:ClearAllPoints()
+	self.Legend:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, topOffset + ROW_GAP)
+	self:UpdateLegend()
 	Guide:SetHints('PAD1', info.select or L'Select', 'PAD2', L'Back')
 	Guide:SetBack(self.Back, self)
 	Guide:AnchorToFooter(self.Continue)
 	self.ColInfo:Hide()
 	self.Browser.ScrollChild:Layout()
 	Guide.FocusNode(self:GetRowFocus(info.rows[1]))
+end
+
+function Controls:UpdateLegend()
+	if not self.Legend:IsShown() then return end;
+	local device, entries = Gamepad.Active, {};
+	for _, legend in ipairs(LEGEND) do
+		local slug = device and db.Hotkeys:GetButtonSlug(device, GetCVar(legend.cvar), '', nil, true)
+		if slug then
+			entries[#entries + 1] = ('%s  %s'):format(slug, legend.text);
+		end
+	end
+	self.Legend:SetText(table.concat(entries, '    '))
 end
 
 function Controls:GetRowFocus(row)
@@ -1010,6 +1119,7 @@ function Controls:GetRowFocus(row)
 end
 
 function Controls:OnPicked(button)
+	self:UpdateLegend()
 	if button.advanced then return end;
 	local rows = Steps[self.step].rows;
 	for i, row in ipairs(rows) do
@@ -1090,11 +1200,11 @@ end
 function Controls:ShowInformation(shouldShow, row, col)
 	local rowInfo = SchemeContent[row];
 	local colInfo = rowInfo and rowInfo[col];
-	self.ColInfo:SetData(colInfo, self.headers[row or 1], shouldShow)
+	self.ColInfo:SetData(colInfo, self.InfoAnchor, shouldShow)
 end
 
 function Controls:ShowVariables(variables, row)
-	self.ColInfo:SetVariables(variables, self.headers[row])
+	self.ColInfo:SetVariables(variables, self.InfoAnchor)
 end
 
 ---------------------------------------------------------------

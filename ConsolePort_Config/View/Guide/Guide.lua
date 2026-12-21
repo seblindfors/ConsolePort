@@ -148,7 +148,7 @@ local STEP_NAMES = {
 function Guide:SetStep(index)
 	local rail = self.StepRail;
 	if not rail then
-		rail = self.canvas:CreateFontString(nil, 'OVERLAY', 'GameFontNormalMed1')
+		rail = self.canvas:CreateFontString(nil, 'OVERLAY', 'GameFontNormalMed2')
 		rail:SetPoint('TOPRIGHT', -24, -16)
 		rail:SetJustifyH('RIGHT')
 		self.StepRail = rail;
@@ -271,9 +271,9 @@ function Guide.CreateTitle(parent, text)
 end
 
 function Guide.CreateText(parent, width)
-	local text = parent:CreateFontString(nil, 'ARTWORK', 'GameFontNormalMed1')
+	local text = parent:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightLarge')
 	text:SetJustifyH('LEFT')
-	text:SetTextColor(WHITE_FONT_COLOR:GetRGBA())
+	text:SetSpacing(3)
 	text:SetWidth(width)
 	return text;
 end

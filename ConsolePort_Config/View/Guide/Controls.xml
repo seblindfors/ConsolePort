@@ -1,9 +1,9 @@
 <Ui>
 	<CheckButton name="CPControlSchemeButton" virtual="true" inherits="CPCardSmallTemplate">
-		<Size x="140" y="100"/>
-		<ButtonText parentKey="Text" inherits="CPWhiteFont" justifyH="CENTER">
+		<Size x="140" y="116"/>
+		<ButtonText parentKey="Text" inherits="GameFontHighlightMed2" justifyH="CENTER">
 			<Anchors>
-				<Anchor point="BOTTOM" y="12"/>
+				<Anchor point="BOTTOM" y="10"/>
 			</Anchors>
 		</ButtonText>
 	</CheckButton>
@@ -35,7 +35,7 @@
 								</KeyValues>
 								<Frames>
 									<Frame parentKey="Settings" inherits="CPConfigScrollBox">
-										<Size x="325" y="325"/>
+										<Size x="540" y="360"/>
 										<KeyValues>
 											<KeyValue key="layoutIndex" value="3" type="number"/>
 											<KeyValue key="paddingLeft" value="0" type="number"/>
