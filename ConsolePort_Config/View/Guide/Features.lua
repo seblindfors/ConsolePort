@@ -2,6 +2,8 @@ local env, db, _, L = CPAPI.GetEnv(...);
 local Guide, Modules = env:GetContextPanel(), db.Modules;
 local TUTORIAL_ID = 'ModuleSelection';
 local PRESET_BUTTON_HEIGHT = 26;
+local SELECTED_FILL_ALPHA  = 0.3;
+local COLUMN_LEFT, TEXT_WIDTH, GRID_OFFSET = 36, 700, -122;
 
 ---------------------------------------------------------------
 local Card = {};
@@ -9,6 +11,9 @@ local Card = {};
 
 function Card:OnLoad()
 	CPCardBaseMixin.OnLoad(self)
+	self.InnerContent.Selected:SetAlpha(SELECTED_FILL_ALPHA)
+	self.InnerContent.SelectedHighlight:SetAlpha(SELECTED_FILL_ALPHA)
+	self.Toggle:SetAttribute('nodeignore', true)
 	self.Toggle:SetScript('OnClick', GenerateClosure(self.OnToggleClicked, self))
 	self:SetScript('OnShow', self.OnShow)
 	self:SetScript('OnHide', self.OnHide)
@@ -127,13 +132,22 @@ function Features:OnLoad()
 	self:SetAllPoints(self:GetCanvas())
 	CPAPI.SpecializeOnce(self.Continue, Continue)
 
-	local grid, index = self.Browser.ScrollChild.Grid, 0;
+	local scrollChild = self.Browser.ScrollChild;
+	self.Title = Guide.CreateTitle(scrollChild, L'Choose your features')
+	self.Title:SetPoint('TOPLEFT', COLUMN_LEFT, -53)
+	self.Body = Guide.CreateText(scrollChild, TEXT_WIDTH)
+	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
+	self.Body:SetText(L'Everything you can use is on. Turn off what you do not want. Each one can be changed later in Settings.')
+
+	local grid, index = scrollChild.Grid, 0;
+	grid:ClearAllPoints()
+	grid:SetPoint('TOPLEFT', COLUMN_LEFT, GRID_OFFSET)
 	for _, entry in Modules:Enumerate() do
 		if not entry.hide then
 			index = index + 1;
 			local card = CreateFrame('CheckButton', nil, grid, 'CPFeatureCardTemplate')
 			card.layoutIndex = index;
-			CPAPI.SpecializeOnce(card, Card)
+			CPAPI.Specialize(card, Card)
 			card:SetModule(entry)
 			self.firstCard = self.firstCard or card;
 		end
@@ -147,7 +161,16 @@ function Features:OnShow()
 	scrollChild:SetMinimumWidth(self.Browser:GetWidth())
 	scrollChild:Layout()
 	Guide:SetStep(7)
+	Guide:SetHints('PAD1', L'Turn on or off', 'PAD2', L'Back')
+	Guide:SetBack(self.Back, self)
+	Guide:AnchorToFooter(self.Continue)
 	Guide.FocusNode(self.firstCard)
+end
+
+function Features:Back()
+	Guide.resumeLastStep = true;
+	CPAPI.SetTutorialComplete('ControlScheme', false)
+	Guide:AutoSelectContent()
 end
 
 ---------------------------------------------------------------

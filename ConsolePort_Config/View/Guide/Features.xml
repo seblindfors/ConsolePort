@@ -30,7 +30,7 @@
 			<ScrollFrame parentKey="Browser" inherits="CPSmoothScrollTemplate, CPScrollFrameSettingsTemplate">
 				<Anchors>
 					<Anchor point="TOPLEFT" x="12" y="-3"/>
-					<Anchor point="BOTTOMRIGHT" x="-12" y="70"/>
+					<Anchor point="BOTTOMRIGHT" x="-12" y="56"/>
 				</Anchors>
 				<ScrollChild>
 					<Frame parentKey="ScrollChild" inherits="ResizeLayoutFrame">
@@ -54,9 +54,6 @@
 				</ScrollChild>
 			</ScrollFrame>
 			<CheckButton parentKey="Continue" inherits="CPGuideContinueButton" frameLevel="10">
-				<Attributes>
-					<Attribute name="nodepriority" type="number" value="1"/>
-				</Attributes>
 				<Anchors>
 					<Anchor point="BOTTOM" y="10"/>
 				</Anchors>

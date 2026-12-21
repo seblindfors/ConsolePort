@@ -6,7 +6,6 @@ local Guide = env:GetContextPanel();
 ---------------------------------------------------------------
 local COLUMN_LEFT      = 48;
 local COLUMN_WIDTH     = 420;
-local TITLE_FONT_SIZE  = 30;
 local TEXT_SPACING     = 3;
 local SECTION_SPACING  = 22;
 local WELL_SIZE        = 84;
@@ -15,7 +14,7 @@ local ICON_PADDING     = 6;
 local ICON_STRIDE      = 11;
 local SPLASH_SIZE      = 230;
 local HOLD_DURATION    = 1;
-local HOLD_BUTTON      = 'PAD1';
+local HOLD_BUTTONS     = { PAD1 = 'OnCompleted'; PAD2 = 'OnBack' };
 local STICK_THRESHOLD  = 0.5;
 local MAX_KEYS_LISTED  = 12;
 local CIRCLE_MASK      = [[Interface\Masks\CircleMask]];
@@ -113,11 +112,8 @@ function Test:OnLoad()
 	self:EnableGamePadStick(true)
 	self:EnableKeyboard(true)
 
-	self.Title = self:CreateFontString(nil, 'ARTWORK', 'GameFontNormalHuge2')
+	self.Title = Guide.CreateTitle(self, L'Test your gamepad')
 	self.Title:SetPoint('TOPLEFT', COLUMN_LEFT, -56)
-	local font, _, flags = self.Title:GetFont()
-	self.Title:SetFont(font, TITLE_FONT_SIZE, flags)
-	self.Title:SetText(L'Test your gamepad')
 
 	self.Body = Guide.CreateText(self, COLUMN_WIDTH)
 	self.Body:SetSpacing(TEXT_SPACING)
@@ -189,13 +185,15 @@ function Test:OnShow()
 	self:UpdateKeys()
 	self:SetHold(nil)
 
-	local slug = device and db.Hotkeys:GetButtonSlug(device, HOLD_BUTTON, '') or '';
-	Guide:SetFooter(L('Hold %s to continue.', slug))
+	Guide:SetBack(nil)
+	Guide:SetHints('PAD1', L'Hold to continue', 'PAD2', L'Hold to go back')
 	self.HoldBar:SetPoint('BOTTOMLEFT', Guide.Footer, 'TOPLEFT', 0, 0)
+	ConsolePort:SetCursorObstructor(self, true)
 end
 
 function Test:OnHide()
 	self:SetHold(nil)
+	ConsolePort:SetCursorObstructor(self, false)
 end
 
 function Test:SetDevice(device)
@@ -312,13 +310,13 @@ end
 
 function Test:OnGamePadButtonDown(button)
 	self:AddButton(button)
-	if ( button == HOLD_BUTTON ) then
-		self:SetHold(GetTime())
+	if HOLD_BUTTONS[button] then
+		self:SetHold(GetTime(), button)
 	end
 end
 
 function Test:OnGamePadButtonUp(button)
-	if ( button == HOLD_BUTTON ) then
+	if ( button == self.holdButton ) then
 		self:SetHold(nil)
 	end
 end
@@ -339,8 +337,8 @@ end
 ---------------------------------------------------------------
 -- Hold to continue
 ---------------------------------------------------------------
-function Test:SetHold(startTime)
-	self.holdStart = startTime;
+function Test:SetHold(startTime, button)
+	self.holdStart, self.holdButton = startTime, button;
 	self.HoldBar:SetShown(startTime ~= nil)
 	self:SetScript('OnUpdate', startTime and self.OnUpdate or nil)
 end
@@ -348,8 +346,9 @@ end
 function Test:OnUpdate()
 	local fraction = (GetTime() - self.holdStart) / HOLD_DURATION;
 	if ( fraction >= 1 ) then
+		local callback = HOLD_BUTTONS[self.holdButton];
 		self:SetHold(nil)
-		return self:OnCompleted()
+		return self[callback](self)
 	end
 	self.HoldBar:SetWidth(math.max(Guide.Footer:GetWidth() * fraction, 1))
 end

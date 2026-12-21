@@ -64,12 +64,14 @@ function Guide:OnLoad()
 end
 
 function Guide:OnShow()
+	db:RegisterCallback('OnCursorShow', self.OnCursorShow, self)
 	self:Render()
 	self.MenuFlyout:Populate(self.content)
 	self.MenuFlyout:Show()
 end
 
 function Guide:OnHide()
+	db:UnregisterCallback('OnCursorShow', self)
 	self:ClearContent()
 end
 
@@ -112,6 +114,13 @@ function Guide:ClearContent()
 	if self.Footer then
 		self.Footer:Hide()
 	end
+	if self.StepRail then
+		self.StepRail:SetText(nil)
+	end
+	self.focusNode = nil;
+	self:SetBack(nil)
+	self:SetHintDevice(nil)
+	ConsolePort:SetCursorModalFrame(env.Frame, false)
 	if self.resetter then
 		self.resetter(self.canvas);
 		self.resetter = nil;
@@ -121,12 +130,16 @@ end
 ---------------------------------------------------------------
 -- Steps
 ---------------------------------------------------------------
+local FOOTER_HEIGHT   = 52;
+local TITLE_FONT_SIZE = 30;
+local BACK_BUTTON     = 'PAD2';
+local HINT_SPACING    = '        ';
 local STEP_NAMES = {
 	L'Gamepad';
-	L'Test Device';
-	L'Modifiers';
+	L'Test';
+	L'Layout';
+	L'Buttons';
 	L'Movement';
-	L'Bindings';
 	L'Settings';
 	L'Features';
 	L'Overview';
@@ -148,15 +161,16 @@ function Guide:SetStep(index)
 			GRAY_FONT_COLOR:WrapTextInColorCode(i);
 	end
 	rail:SetText(table.concat(steps, '    '))
+	ConsolePort:SetCursorModalFrame(env.Frame, true)
 end
 
-function Guide:SetFooter(text)
+function Guide:GetFooter()
 	local footer = self.Footer;
 	if not footer then
 		footer = CreateFrame('Frame', nil, self.canvas)
 		footer:SetPoint('BOTTOMLEFT', 0, 0)
 		footer:SetPoint('BOTTOMRIGHT', 0, 0)
-		footer:SetHeight(44)
+		footer:SetHeight(FOOTER_HEIGHT)
 		footer:SetFrameLevel(self.canvas:GetFrameLevel() + 20)
 		footer.Background = footer:CreateTexture(nil, 'BACKGROUND')
 		footer.Background:SetAllPoints()
@@ -170,12 +184,60 @@ function Guide:SetFooter(text)
 		footer.Text:SetPoint('LEFT', 48, 0)
 		self.Footer = footer;
 	end
+	return footer;
+end
+
+function Guide:SetFooter(text)
+	local footer = self:GetFooter()
 	footer:SetShown(text ~= nil)
 	footer.Text:SetText(text)
 end
 
+---------------------------------------------------------------
+-- @param ... : pairs of button ID and hint text
+function Guide:SetHints(...)
+	local device, hints = self.hintDevice or db.Gamepad.Active, {};
+	for i = 1, select('#', ...), 2 do
+		local button, text = select(i, ...)
+		local slug = device and db.Hotkeys:GetButtonSlug(device, button, '', nil, true)
+		hints[#hints + 1] = slug and ('%s  %s'):format(slug, text) or text;
+	end
+	self:SetFooter(table.concat(hints, HINT_SPACING))
+end
+
+function Guide:SetHintDevice(device)
+	self.hintDevice = device;
+end
+
+function Guide:AnchorToFooter(button)
+	local footer = self:GetFooter()
+	button:ClearAllPoints()
+	button:SetPoint('RIGHT', footer, 'RIGHT', -24, 0)
+	button:SetSize(220, FOOTER_HEIGHT - 12)
+	button:SetFrameLevel(footer:GetFrameLevel() + 1)
+end
+
+function Guide:SetBack(callback, owner)
+	local config = env.Frame;
+	if self.backClosure then
+		config:FreeButton(BACK_BUTTON, self.backClosure)
+		self.backClosure = nil;
+	end
+	if callback then
+		self.backClosure = config:CatchButton(BACK_BUTTON, callback, owner)
+	end
+end
+
 function Guide.FocusNode(node)
+	Guide.focusNode = node;
 	CPAPI.Next(ConsolePort.SetCursorNodeIfActive, ConsolePort, node)
+end
+
+function Guide:OnCursorShow()
+	local node = self.focusNode;
+	if node and node:IsVisible() then
+		CPAPI.Next(ConsolePort.SetCursorNodeIfActive, ConsolePort, node)
+	end
 end
 
 function Guide:AddContent(name, predicate, initializer, resetter, canShow, onDefaults)
@@ -198,6 +260,14 @@ function Guide.CreateHeader(parent, width)
 	header.SetText = function(self, text) return self.Text:SetText(text) end;
 	header:SetWidth(width)
 	return header;
+end
+
+function Guide.CreateTitle(parent, text)
+	local title = parent:CreateFontString(nil, 'ARTWORK', 'GameFontNormalHuge2')
+	local font, _, flags = title:GetFont()
+	title:SetFont(font, TITLE_FONT_SIZE, flags)
+	title:SetText(text)
+	return title;
 end
 
 function Guide.CreateText(parent, width)

@@ -91,6 +91,8 @@ end
 
 function SchemeSelect:OnClick()
 	self:execute()
+	self:Update()
+	env:TriggerEvent('Controls.OnPicked', self)
 end
 
 function SchemeSelect:Update()
@@ -382,7 +384,7 @@ local SchemeContent = {}; do
 
 	tinsert(SchemeContent, {
 		-- Row 1: Modifiers
-		text = L'Modifiers';
+		text = L'Hold buttons';
 		desc = L.CONTROLS_MODIFIERS_DESC;
 		type = SchemeSelect;
 		{ -- 1.1 Left handed modifiers
@@ -469,7 +471,7 @@ local SchemeContent = {}; do
 
 	tinsert(SchemeContent, {
 		-- Row 2: Mouse buttons
-		text = MOUSE_LABEL;
+		text = L'Click buttons';
 		desc = L.CONTROLS_MOUSE_BUTTONS_DESC;
 		type = SchemeSelect;
 		{ -- 2.1 Inverted mouse setup
@@ -707,25 +709,53 @@ local SchemeContent = {}; do
 		return Gamepad.Active:GetPresetBindings() -- already flattened
 	end
 
+	local function ApplyBindings(bindings)
+		for combination, binding in pairs(bindings) do
+			CPAPI.SetBinding(combination, binding)
+		end
+		CPAPI.SaveBindings()
+		db:TriggerEvent('Config.Controls.OnBindingsImported')
+	end
+
+	local MAX_SUMMARY_LINES = 10;
+	local function GetPresetSummary()
+		local entries = {};
+		for chord, binding in pairs(GetPresetBindings()) do
+			local isActionSlot = binding:find('BUTTON%d') or binding:find('Slot%d')
+			local name = not isActionSlot and GetBindingName(binding)
+			local slug = name and name ~= binding and db.Hotkeys:GetButtonSlugForChord(chord)
+			if slug then
+				local _, numModifiers = chord:gsub('%-', '');
+				entries[#entries + 1] = { order = numModifiers .. chord; text = ('%s  %s'):format(slug, name) };
+			end
+		end
+		table.sort(entries, function(a, b) return a.order < b.order end)
+		local lines = { L'ConsolePort bindings for your gamepad. Spells and items go on the other buttons, with more on each hold button.' };
+		for i = 1, math.min(#entries, MAX_SUMMARY_LINES) do
+			lines[#lines + 1] = entries[i].text;
+		end
+		if ( #entries > MAX_SUMMARY_LINES ) then
+			lines[#lines + 1] = GRAY_FONT_COLOR:WrapTextInColorCode(L('and %d more', #entries - MAX_SUMMARY_LINES));
+		end
+		return table.concat(lines, '\n\n');
+	end
+
 	local cmp = env.table.compare;
 	tinsert(SchemeContent, {
-		-- Row 4: Bindings
-		text = KEY_BINDINGS_MAC;
+		-- Row 4: Layout
+		text = L'Layout';
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
 		{ -- 5.1 Import bindings
-			text = KEY_BINDINGS_MAC;
-			desc = L.DEFAULTS_BINDINGS_PRESET_DESC;
+			text = L'ConsolePort';
+			desc = GetPresetSummary;
 			recommend = true;
 			subscribe = { 'Config.Controls.OnBindingsImported' };
 			predicate = function()
 				return cmp(GetCurrentBindings(), GetPresetBindings())
 			end;
 			execute = function()
-				for combination, binding in pairs(GetPresetBindings()) do
-					env:SetBinding(combination, binding)
-				end
-				db:TriggerEvent('Config.Controls.OnBindingsImported')
+				ApplyBindings(GetPresetBindings())
 			end;
 			init = function(self)
 				local icon = FinalButtonInit(self)
@@ -733,18 +763,15 @@ local SchemeContent = {}; do
 			end;
 		};
 		{ -- 5.2 Empty bindings
-			text = EMPTY;
+			text = L'Blank';
 			desc = L.DEFAULTS_BINDINGS_EMPTY_DESC;
 			advanced = true;
 			subscribe = { 'Config.Controls.OnBindingsImported' };
 			predicate = function()
 				return cmp(GetCurrentBindings(), GetBindingsTemplate())
 			end;
-			execute = function(self)
-				for combination, binding in pairs(GetBindingsTemplate()) do
-					env:SetBinding(combination, binding)
-				end
-				db:TriggerEvent('Config.Controls.OnBindingsImported')
+			execute = function()
+				ApplyBindings(GetBindingsTemplate())
 			end;
 			init = function(self)
 				local icon = FinalButtonInit(self)
@@ -759,7 +786,7 @@ local SchemeContent = {}; do
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
 		{ -- 6.1 Import settings
-			text = SETTINGS;
+			text = L'Apply all';
 			desc = function()
 				local device, hasEnvironment, console, settings = GetGamepadEnvironment();
 				if not hasEnvironment then
@@ -841,13 +868,28 @@ end
 local Controls = {};
 ---------------------------------------------------------------
 local TutorialIncomplete = env.TutorialPredicate('ControlScheme');
-local ROW_HEIGHT, ROW_HEIGHT_TALL, ROW_OFFSET = 160, 360, -80;
+local ROW_HEIGHT, ROW_HEIGHT_TALL, ROW_OFFSET, ROW_OFFSET_SINGLE = 150, 360, -136, -106;
+local COLUMN_LEFT, PICK_ADVANCE_DELAY = 36, 0.35;
 local Steps = {
 	{ index = 2; rows = {}; test = true };
-	{ index = 3; rows = { 1, 2 }    };
-	{ index = 4; rows = { 3 }       };
-	{ index = 5; rows = { 4 }; tall = true };
-	{ index = 6; rows = { 5 }; tall = true };
+	{ index = 3; rows = { 4 }; tall = true; layout = true;
+		select = L'Use this layout';
+		title  = L'Pick a starting layout';
+		body   = L'This binds your buttons. Every button can be changed later.';
+	};
+	{ index = 4; rows = { 1, 2 }; reapply = true;
+		title = L'Hold and click';
+		body  = L'Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks.';
+	};
+	{ index = 5; rows = { 3 };
+		title = L'Movement';
+		body  = L'Highlight a style and move the left stick to try it.';
+	};
+	{ index = 6; rows = { 5 }; tall = true;
+		select = L'Apply';
+		title  = L'Recommended settings';
+		body   = L'Settings that suit your gamepad. Continue without applying to keep your own.';
+	};
 };
 
 function Controls:OnLoad()
@@ -863,11 +905,19 @@ function Controls:OnLoad()
 	CPAPI.Specialize(self.RowInfo,  InfoContainer)
 	CPAPI.Specialize(self.ColInfo,  OptionsContainer)
 	CPAPI.Specialize(self.Continue, Continue)
+	self.RowInfo:Hide()
+
+	self.Title = Guide.CreateTitle(scrollChild)
+	self.Title:SetPoint('TOPLEFT', COLUMN_LEFT, -53)
+	self.Body = Guide.CreateText(scrollChild, CONTENT_WIDTH)
+	self.Body:SetSpacing(3)
+	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
 
 	self.Test = CreateFrame('Frame', nil, self)
 	self.Test:Hide()
 	CPAPI.Specialize(self.Test, env.ControlsTest)
 	self.Test.OnCompleted = GenerateClosure(self.Advance, self)
+	self.Test.OnBack      = GenerateClosure(self.Back, self)
 
 	-- Position scheme buttons
 	local function CalculateButtonOffset(col, numColumns)
@@ -904,54 +954,84 @@ function Controls:OnLoad()
 
 	CPAPI.Next(function()
 		scrollChild:SetMinimumWidth(self.Browser:GetWidth())
-		scrollChild:SetHeightPadding(100)
+		scrollChild:SetHeightPadding(16)
 		scrollChild:Layout()
 	end)
 end
 
 function Controls:SetStep(step)
 	self.step = step;
-	local shown, topOffset = {}, ROW_OFFSET;
-	for _, row in ipairs(Steps[step].rows) do
+	self.advanceTimer = self.advanceTimer and self.advanceTimer:Cancel();
+	local info = Steps[step];
+	local isSingleRow = ( #info.rows == 1 );
+	local shown, topOffset = {}, isSingleRow and ROW_OFFSET_SINGLE or ROW_OFFSET;
+	for _, row in ipairs(info.rows) do
 		shown[row] = topOffset;
-		topOffset = topOffset - (Steps[step].tall and ROW_HEIGHT_TALL or ROW_HEIGHT);
+		topOffset = topOffset - (info.tall and ROW_HEIGHT_TALL or ROW_HEIGHT);
 	end
 	for row, dataRows in ipairs(SchemeContent) do
 		local header, offset = self.headers[row], shown[row];
 		header:SetShown(offset ~= nil)
+		header:SetAlpha(isSingleRow and 0 or 1)
 		if offset then
-			header:SetPoint('TOP', 0, offset)
+			header:ClearAllPoints()
+			header:SetPoint('TOPLEFT', COLUMN_LEFT, offset)
 		end
 		for _, data in ipairs(dataRows) do
 			data.object:SetShown(offset ~= nil)
 		end
 	end
-	local isTest = Steps[step].test or false;
-	Guide:SetStep(Steps[step].index)
-	Guide:SetFooter(nil)
+	local isTest = info.test or false;
+	Guide:SetStep(info.index)
 	self.Browser:SetShown(not isTest)
 	self.Test:SetShown(isTest)
-	self.Continue:ClearAllPoints()
-	if isTest then
-		self.Continue:SetPoint('BOTTOMRIGHT', -24, 56)
-		return Guide.FocusNode(self.Continue)
-	end
-	self.Continue:SetPoint('BOTTOM', 0, 10)
+	self.Continue:SetShown(not isTest)
+	if isTest then return end;
+
+	self.Title:SetText(info.title)
+	self.Body:SetText(info.body)
+	Guide:SetHints('PAD1', info.select or L'Select', 'PAD2', L'Back')
+	Guide:SetBack(self.Back, self)
+	Guide:AnchorToFooter(self.Continue)
 	self.ColInfo:Hide()
 	self.Browser.ScrollChild:Layout()
-	self:ShowInformation(false, Steps[step].rows[1])
-	Guide.FocusNode(self:GetStepFocus())
+	Guide.FocusNode(self:GetRowFocus(info.rows[1]))
 end
 
-function Controls:GetStepFocus()
-	for _, row in ipairs(Steps[self.step].rows) do
-		for _, data in ipairs(SchemeContent[row]) do
-			if data.recommend and not (data.predicate and data.predicate()) then
-				return data.object;
+function Controls:GetRowFocus(row)
+	local recommended;
+	for _, data in ipairs(SchemeContent[row]) do
+		if data.predicate and data.predicate() then
+			return data.object;
+		end
+		recommended = recommended or data.recommend and data.object;
+	end
+	return recommended or SchemeContent[row][1].object;
+end
+
+function Controls:OnPicked(button)
+	if button.advanced then return end;
+	local rows = Steps[self.step].rows;
+	for i, row in ipairs(rows) do
+		if ( row == button.row ) then
+			if rows[i + 1] then
+				return Guide.FocusNode(self:GetRowFocus(rows[i + 1]))
 			end
+			if ( #rows > 1 ) then
+				return Guide.FocusNode(self.Continue)
+			end
+			self.advanceTimer = C_Timer.NewTimer(PICK_ADVANCE_DELAY, GenerateClosure(self.Advance, self))
+			return;
 		end
 	end
-	return self.Continue;
+end
+
+function Controls:Back()
+	if ( self.step > 1 ) then
+		return self:SetStep(self.step - 1)
+	end
+	CPAPI.SetTutorialComplete('GamepadGraphics', false)
+	Guide:AutoSelectContent()
 end
 
 function Controls:ApplyUntouched()
@@ -968,8 +1048,23 @@ function Controls:ApplyUntouched()
 	end
 end
 
+function Controls:TrackLayout()
+	local info = Steps[self.step];
+	if info.layout then
+		self.layout = nil;
+		for _, data in ipairs(SchemeContent[info.rows[1]]) do
+			if data.predicate() then
+				self.layout = data;
+			end
+		end
+	elseif info.reapply and self.layout and not self.layout.predicate() then
+		self.layout.execute(self.layout.object)
+	end
+end
+
 function Controls:Advance()
 	self:ApplyUntouched()
+	self:TrackLayout()
 	if Steps[self.step + 1] then
 		return self:SetStep(self.step + 1)
 	end
@@ -980,22 +1075,22 @@ end
 function Controls:OnShow()
 	env:RegisterCallback('Controls.ShowInformation', self.ShowInformation, self)
 	env:RegisterCallback('Controls.ShowVariables', self.ShowVariables, self)
-	self:SetStep(1)
+	env:RegisterCallback('Controls.OnPicked', self.OnPicked, self)
+	self:SetStep(Guide.resumeLastStep and #Steps or 1)
+	Guide.resumeLastStep = nil;
 end
 
 function Controls:OnHide()
 	env:UnregisterCallback('Controls.ShowInformation', self)
 	env:UnregisterCallback('Controls.ShowVariables', self)
+	env:UnregisterCallback('Controls.OnPicked', self)
+	self.advanceTimer = self.advanceTimer and self.advanceTimer:Cancel();
 end
 
 function Controls:ShowInformation(shouldShow, row, col)
 	local rowInfo = SchemeContent[row];
 	local colInfo = rowInfo and rowInfo[col];
-	row = row or 1;
-
-	local ref = self.headers[row];
-	self.RowInfo:SetData(rowInfo, ref, shouldShow)
-	self.ColInfo:SetData(colInfo, ref, shouldShow)
+	self.ColInfo:SetData(colInfo, self.headers[row or 1], shouldShow)
 end
 
 function Controls:ShowVariables(variables, row)

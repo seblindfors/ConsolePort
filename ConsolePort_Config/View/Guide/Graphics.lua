@@ -76,7 +76,7 @@ function DeviceProfile:Update()
 	self.isRecommended = IsRecommendedDevice(device) or nil;
 	self:SetAttribute('nodepriority', device == defaultDevice and 1 or nil)
 	if self.isRecommended then
-		return self:SetText(('%s |cFF757575(%s)|r'):format(device.Name, RECOMMENDED))
+		return self:SetText(('%s  %s'):format(device.Name, GREEN_FONT_COLOR:WrapTextInColorCode(L'Detected')))
 	end
 	self:SetText(device.Name)
 end
@@ -152,7 +152,7 @@ end
 
 function Graphics:OnShow()
 	Guide:SetStep(1)
-	Guide:SetFooter(L'Select the gamepad that looks like yours to continue.')
+	Guide:SetBack(nil)
 
 	local dataProvider = self.Settings:GetDataProvider()
 	dataProvider:Flush()
@@ -179,15 +179,18 @@ function Graphics:OnShow()
 end
 
 function Graphics:FocusDefaultDevice()
-	self.Settings:ForEachFrame(function(frame)
+	self.Settings:GetScrollView():ForEachFrame(function(frame)
 		if frame.GetDevice and frame:GetDevice() == defaultDevice then
-			ConsolePort:SetCursorNodeIfActive(frame)
+			Guide.FocusNode(frame)
 		end
 	end)
 end
 
 function Graphics:OnFocusDevice(device)
+	if not self:IsVisible() then return end;
 	device = device or db.Gamepad.Active or defaultDevice;
+	Guide:SetHintDevice(device)
+	Guide:SetHints('PAD1', L'Use this gamepad')
 	if self.currentDevice == device and self.hasDrawnDevice then return end;
 	self.hasDrawnDevice = true;
 
