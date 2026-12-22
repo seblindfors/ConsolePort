@@ -7,6 +7,7 @@ local Guide = env:GetContextPanel();
 local CONTENT_WIDTH = 460;
 local LAYOUT_FRAME_WIDTH = 679;
 local VALUE_ROW_HEIGHT, VALUE_HEAD_WIDTH, CURSOR_OFFSET = 40, 130, 18;
+local VALUE_WAS_OFFSET = -170;
 local SET_SLOT_SIZE, SET_SLOT_SPACING, SET_LABEL_WIDTH, SET_ROW_HEIGHT = 34, 8, 150, 44;
 local SET_BUTTONS = { 'PAD1', 'PAD2', 'PAD3', 'PAD4', 'PADDLEFT', 'PADDUP', 'PADDRIGHT', 'PADDDOWN' };
 local SET_ROWS = {
@@ -296,6 +297,9 @@ function OptionsContainer:AcquireValueRow(index)
 		row.Name:SetPoint('LEFT', VALUE_HEAD_WIDTH, 0)
 		row.Value = row:CreateFontString(nil, 'ARTWORK', 'GameFontNormalMed2')
 		row.Value:SetPoint('RIGHT')
+		row.Was = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+		row.Was:SetPoint('RIGHT', VALUE_WAS_OFFSET, 0)
+		row.Was:SetTextColor(GRAY_FONT_COLOR:GetRGBA())
 		row.Line = row:CreateTexture(nil, 'BORDER')
 		row.Line:SetPoint('BOTTOMLEFT')
 		row.Line:SetPoint('BOTTOMRIGHT')
@@ -337,7 +341,7 @@ function OptionsContainer:CreateSets()
 	return sets;
 end
 
-function OptionsContainer:SetSetsShown(shown)
+function OptionsContainer:SetSetsShown(shown, modifiers)
 	local device = Gamepad.Active;
 	if not shown or not device then
 		return self.Sets and self.Sets:Hide()
@@ -347,7 +351,7 @@ function OptionsContainer:SetSetsShown(shown)
 	for i, info in ipairs(SET_ROWS) do
 		local row, held = sets.rows[i], {};
 		for _, cvar in ipairs(info) do
-			held[#held + 1] = db.Hotkeys:GetButtonSlug(device, GetCVar(cvar), '', nil, true)
+			held[#held + 1] = db.Hotkeys:GetButtonSlug(device, modifiers and modifiers[cvar] or GetCVar(cvar), '', nil, true)
 		end
 		row.Label:SetText(#held > 0 and L('%s held', table.concat(held, ' ')) or L'Nothing held')
 		for j, button in ipairs(SET_BUTTONS) do
@@ -560,6 +564,8 @@ function OptionsContainer:SetValues(values, note)
 		row.Head:SetText(value.head)
 		row.Name:SetText(value.name)
 		row.Value:SetText(value.value)
+		row.Value:SetTextColor((value.caption and GRAY_FONT_COLOR or NORMAL_FONT_COLOR):GetRGBA())
+		row.Was:SetText(value.was)
 		row:Show()
 	end
 	for i = numValues + 1, #self.valueRows do
@@ -600,7 +606,7 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 		values, note = data.values()
 	end
 	self:SetValues(values, note or data.note)
-	self:SetSetsShown(data.sets)
+	self:SetSetsShown(data.sets, data.modifiers)
 	self:SetDialsShown(data.dials)
 	self:SetDiagramShown(data.diagram)
 	self:SetControls(data.controls, ref)
@@ -1050,33 +1056,41 @@ local SchemeContent = {}; do
 		return device, true, environment.Console, environment.Settings;
 	end
 
-	local function GetBindingsTemplate()
-		return Gamepad:FlattenBindings(Gamepad:GetBindingsTemplate())
+	local function GetLayoutModifiers(layout)
+		local modifiers = layout.modifiers;
+		return modifiers and { GamePadEmulateShift = modifiers[1]; GamePadEmulateCtrl = modifiers[2] };
 	end
 
-	local function GetCurrentBindings()
-		return Gamepad:FlattenBindings(Gamepad:GetBindings(true))
-	end
-
-	local function GetPresetBindings()
-		return Gamepad.Active:GetPresetBindings() -- already flattened
-	end
-
-	local function ApplyBindings(bindings)
-		for combination, binding in pairs(bindings) do
-			CPAPI.SetBinding(combination, binding)
+	local CHORD_MODIFIERS = {
+		{ prefix = 'SHIFT-'; cvar = 'GamePadEmulateShift' };
+		{ prefix = 'CTRL-';  cvar = 'GamePadEmulateCtrl' };
+	};
+	local function GetChordSlug(chord, modifiers)
+		if not modifiers then
+			return db.Hotkeys:GetButtonSlugForChord(chord, nil, true)
 		end
-		CPAPI.SaveBindings()
-		db:TriggerEvent('Config.Controls.OnBindingsImported')
+		local device, slugs = Gamepad.Active, {};
+		for _, modifier in ipairs(CHORD_MODIFIERS) do
+			if chord:find(modifier.prefix, 1, true) then
+				slugs[#slugs + 1] = db.Hotkeys:GetButtonSlug(device, modifiers[modifier.cvar], '', nil, true)
+			end
+		end
+		slugs[#slugs + 1] = db.Hotkeys:GetButtonSlug(device, chord:match('[^-]+$'), '', nil, true)
+		return table.concat(slugs)
+	end
+
+	local function GetLayoutBindingName(binding)
+		local info = db.Bindings:GetCustomBindingInfo(binding)
+		return info and info.name or GetBindingName(binding)
 	end
 
 	local MAX_SUMMARY_LINES = 5;
-	local function GetPresetSummary()
-		local entries = {};
-		for chord, binding in pairs(GetPresetBindings()) do
+	local function GetLayoutSummary(layout)
+		local entries, modifiers = {}, GetLayoutModifiers(layout);
+		for chord, binding in pairs(Gamepad.Active:GetPresetBindings(layout)) do
 			local isActionSlot = binding:find('BUTTON%d') or binding:find('Slot%d')
-			local name = not isActionSlot and GetBindingName(binding)
-			local slug = name and name ~= binding and db.Hotkeys:GetButtonSlugForChord(chord, nil, true)
+			local name = not isActionSlot and GetLayoutBindingName(binding)
+			local slug = name and name ~= binding and GetChordSlug(chord, modifiers)
 			if slug then
 				local _, numModifiers = chord:gsub('%-', '');
 				entries[#entries + 1] = { order = numModifiers .. chord; head = slug; name = name };
@@ -1090,49 +1104,98 @@ local SchemeContent = {}; do
 		return entries, numHidden > 0 and L('and %d more', numHidden) or nil;
 	end
 
-	local cmp = env.table.compare;
-	tinsert(SchemeContent, {
+	local function ApplyLayout(layout, keepModifiers)
+		Gamepad.Active:ApplyLayout(layout, nil, keepModifiers)
+		db:TriggerEvent('Config.Controls.OnBindingsImported')
+	end
+
+	local BOUND_ICON = [[Interface\AddOns\ConsolePort_Config\Assets\Controls_Bindings.png]];
+	local BLANK_ICON = [[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]];
+	local LAYOUT_CARDS = {
+		Native = {
+			icon  = BOUND_ICON;
+			brief = L"Same buttons as the game's own gamepad mode. LT and RT hold your spell bars.";
+			desc  = L'LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar, and LB and RB target friends and enemies.';
+		};
+		Sets = {
+			icon  = BOUND_ICON;
+			brief = L'ConsolePort bindings for your gamepad. Every bar pages as a set.';
+			desc  = L'Your bars come in three sets. Changing the bar page swaps every button to the next set.';
+		};
+		Legacy = {
+			icon  = BOUND_ICON;
+			brief = L'ConsolePort bindings for your gamepad. Only the main bar pages.';
+			desc  = L'One set of bars. Only the main bar changes, for stances, vehicles and possession.';
+		};
+		Blank = {
+			icon  = BLANK_ICON;
+			brief = L'No buttons bound. Build your own from scratch.';
+			desc  = L'Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.';
+			advanced = true;
+		};
+	};
+
+	local layoutRow = {
 		-- Row 4: Layout
 		text = L'Layout';
 		desc = L.DEFAULTS_GENERAL_INFO;
 		type = SchemeSelect;
 		columns = 2;
-		{ -- 5.1 Import bindings
-			text  = L'ConsolePort';
-			brief = L'ConsolePort bindings for your gamepad. Every bar pages as a set.';
-			sets  = true;
-			values = GetPresetSummary;
-			recommend = true;
-			subscribe = { 'Config.Controls.OnBindingsImported' };
+	};
+	for _, layout in ipairs(Gamepad:GetLayouts()) do
+		local card = LAYOUT_CARDS[layout.id];
+		tinsert(layoutRow, {
+			text      = layout.name;
+			brief     = card.brief;
+			desc      = card.desc;
+			advanced  = card.advanced;
+			recommend = layout.recommend;
+			sets      = not card.advanced;
+			modifiers = GetLayoutModifiers(layout);
+			values    = GenerateClosure(GetLayoutSummary, layout);
+			subscribe = { 'Config.Controls.OnBindingsImported', 'OnBarWiringChanged' };
 			predicate = function()
-				return cmp(GetCurrentBindings(), GetPresetBindings())
+				return Gamepad.Active:IsLayoutActive(layout)
 			end;
-			execute = function()
-				ApplyBindings(GetPresetBindings())
-			end;
+			execute = GenerateClosure(ApplyLayout, layout, false);
+			reapply = GenerateClosure(ApplyLayout, layout, true);
 			init = function(self)
-				local icon = InitWideCard(self)
-				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Bindings.png]])
+				InitWideCard(self):SetTexture(card.icon)
 			end;
-		};
-		{ -- 5.2 Empty bindings
-			text  = L'Blank';
-			brief = L'No buttons bound. Build your own from scratch.';
-			desc  = L'Clears all gamepad bindings, including the game defaults. Keyboard bindings stay as they are.';
-			advanced = true;
-			subscribe = { 'Config.Controls.OnBindingsImported' };
-			predicate = function()
-				return cmp(GetCurrentBindings(), GetBindingsTemplate())
-			end;
-			execute = function()
-				ApplyBindings(GetBindingsTemplate())
-			end;
-			init = function(self)
-				local icon = InitWideCard(self)
-				icon:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]])
-			end;
-		}
-	})
+		})
+	end
+	tinsert(SchemeContent, layoutRow)
+
+	local function GetSettingsCount()
+		local count = 0;
+		for _, field in pairs(db.Variables) do
+			if ( type(field) == 'table' and field.name and not field.hide ) then
+				count = count + 1;
+			end
+		end
+		for _, cvars in pairs(db.Console) do
+			for _, data in ipairs(cvars) do
+				if ( data.cvar and GetCVar(data.cvar) ~= nil ) then
+					count = count + 1;
+				end
+			end
+		end
+		return count;
+	end
+
+	local function FormatSettingValue(value)
+		if ( value == nil or value == '' or value == 'none' ) then
+			return NONE;
+		elseif ( type(value) == 'boolean' ) then
+			return value and VIDEO_OPTIONS_ENABLED or VIDEO_OPTIONS_DISABLED;
+		end
+		return value;
+	end
+
+	local function FormatConsoleValue(value)
+		value = tonumber(value) or value;
+		return value == 0 and VIDEO_OPTIONS_DISABLED or value == 1 and VIDEO_OPTIONS_ENABLED or value;
+	end
 
 	tinsert(SchemeContent, {
 		-- Row 5: Settings
@@ -1143,33 +1206,44 @@ local SchemeContent = {}; do
 		{ -- 6.1 Import settings
 			text  = L'Apply all';
 			brief = L'Sets every line on the right at once.';
-			note  = L'Each of these stays in Settings, where it can be changed one at a time.';
+			note  = L'The rest stay on their defaults. Every setting is in the Settings tab, where it can be changed at any time.';
+			available = function()
+				return select(2, GetGamepadEnvironment())
+			end;
 			title = function()
 				local device = GetGamepadEnvironment();
 				return device and L('For your %s', device.Name);
 			end;
 			desc = function()
-				local device, hasEnvironment = GetGamepadEnvironment();
-				return not hasEnvironment and L.DEFAULTS_SETTINGS_NOTWEAK:format(device.Name) or nil;
+				local _, hasEnvironment = GetGamepadEnvironment();
+				local count = GetSettingsCount();
+				return hasEnvironment
+					and L('ConsolePort has %d settings. Only these differ from the defaults on your gamepad.', count)
+					or  L('ConsolePort has %d settings. Your gamepad uses the default for every one of them, so there is nothing to apply here.', count);
 			end;
 			values = function()
 				local _, hasEnvironment, console, settings = GetGamepadEnvironment();
 				if not hasEnvironment then return end;
 				local values, paddles = {}, {};
+				values[1] = { was = DEFAULT; value = RECOMMENDED; caption = true };
 				for varID, value in env.table.spairs(console or {}) do
 					local metadata, head = db.Console:GetMetadata(varID);
 					if metadata then
 						values[#values + 1] = { head = L[head]; name = L[metadata.name];
-							value = value == 0 and OFF or value == 1 and ENABLE or value };
+							was   = FormatConsoleValue(GetCVarDefault(varID));
+							value = FormatConsoleValue(value) };
 					end
 				end
 				for varID, value in env.table.spairs(settings or {}) do
 					local metadata = db.Variables[varID];
 					local paddle = tonumber(varID:match(PADDLE_EMULATION))
 					if paddle and metadata then
-						paddles[#paddles + 1] = { index = paddle; value = value; head = L[metadata.head] };
+						paddles[#paddles + 1] = { index = paddle; value = value; head = L[metadata.head];
+							was = FormatSettingValue(metadata[DP]:Get()) };
 					elseif metadata then
-						values[#values + 1] = { head = L[metadata.head]; name = L[metadata.name]; value = value };
+						values[#values + 1] = { head = L[metadata.head]; name = L[metadata.name];
+							was   = FormatSettingValue(metadata[DP]:Get());
+							value = FormatSettingValue(value) };
 					end
 				end
 				local first, last = paddles[1], paddles[#paddles];
@@ -1177,6 +1251,7 @@ local SchemeContent = {}; do
 					tinsert(values, {
 						head  = first.head;
 						name  = L('Paddles %d to %d as keys', first.index, last.index);
+						was   = first.was;
 						value = L('%s to %s', first.value, last.value);
 					})
 				end
@@ -1238,7 +1313,11 @@ local Controls = {};
 ---------------------------------------------------------------
 local TutorialIncomplete = env.TutorialPredicate('ControlScheme');
 local ROW_HEIGHT, ROW_GAP, ROW_GAP_SINGLE, INFO_OFFSET, INFO_GAP = 166, -20, 8, -57, 28;
-local COLUMN_LEFT, PICK_ADVANCE_DELAY = 36, 0.35;
+local COLUMN_LEFT, PICK_ADVANCE_DELAY, CARD_ROW_ADVANCE = 36, 0.35, 158;
+local function isAvailable(data)
+	return not data.available or data.available()
+end
+
 local Steps = {
 	{ index = 2; rows = {}; test = true };
 	{ index = 3; rows = { 4 }; layout = true;
@@ -1258,7 +1337,7 @@ local Steps = {
 	{ index = 6; rows = { 5 };
 		select = L'Apply';
 		title  = L'Recommended settings';
-		body   = L'Settings that suit your gamepad. Continue without applying to keep your own.';
+		body   = L'Most gamepads play well on the default settings. Some work better with a few of them changed. Continue without applying to keep your own.';
 	};
 };
 
@@ -1293,11 +1372,12 @@ function Controls:OnLoad()
 	self.Test.OnBack      = GenerateClosure(self.Back, self)
 
 	-- Position scheme buttons
-	local function CalculateButtonOffset(col, numColumns)
-		return (col - 1) * (CONTENT_WIDTH / numColumns)
+	local function CalculateButtonOffset(index, numColumns)
+		local col, line = (index - 1) % numColumns, math.floor((index - 1) / numColumns);
+		return col * (CONTENT_WIDTH / numColumns)
 			- (CONTENT_WIDTH / 2)
 			+ (CONTENT_WIDTH / (2 * numColumns))
-			, -10;
+			, -10 - line * CARD_ROW_ADVANCE;
 	end
 
 	-- Set up scheme content
@@ -1352,7 +1432,7 @@ function Controls:SetStep(step)
 			header:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, offset)
 		end
 		for _, data in ipairs(dataRows) do
-			data.object:SetShown(offset ~= nil)
+			data.object:SetShown(offset ~= nil and isAvailable(data))
 		end
 	end
 	local isTest = info.test or false;
@@ -1370,17 +1450,25 @@ function Controls:SetStep(step)
 	self.ColInfo:Hide()
 	self.Browser.ScrollChild:Layout()
 	Guide.FocusNode(self:GetRowFocus(info.rows[1]))
+	for _, data in ipairs(SchemeContent[info.rows[1]]) do
+		if not isAvailable(data) then
+			self.ColInfo:SetData(data, self.InfoAnchor, true)
+		end
+	end
 end
 
 function Controls:GetRowFocus(row)
-	local recommended;
+	local recommended, first;
 	for _, data in ipairs(SchemeContent[row]) do
-		if data.predicate and data.predicate() then
-			return data.object;
+		if isAvailable(data) then
+			if data.predicate and data.predicate() then
+				return data.object;
+			end
+			recommended = recommended or data.recommend and data.object;
+			first = first or data.object;
 		end
-		recommended = recommended or data.recommend and data.object;
 	end
-	return recommended or SchemeContent[row][1].object;
+	return recommended or first or self.Continue;
 end
 
 function Controls:OnPicked(button)
@@ -1415,7 +1503,7 @@ function Controls:ApplyUntouched()
 		local touched, recommended;
 		for _, data in ipairs(SchemeContent[row]) do
 			touched = touched or data.predicate and data.predicate();
-			recommended = recommended or data.recommend and data.execute and data;
+			recommended = recommended or data.recommend and data.execute and isAvailable(data) and data;
 		end
 		if recommended and not touched then
 			recommended.execute(recommended.object)
@@ -1433,7 +1521,7 @@ function Controls:TrackLayout()
 			end
 		end
 	elseif info.reapply and self.layout and not self.layout.predicate() then
-		self.layout.execute(self.layout.object)
+		(self.layout.reapply or self.layout.execute)(self.layout.object)
 	end
 end
 
@@ -1463,6 +1551,7 @@ function Controls:OnHide()
 end
 
 function Controls:ShowInformation(shouldShow, row, col)
+	if not tContains(Steps[self.step].rows, row) then return end;
 	local rowInfo = SchemeContent[row];
 	local colInfo = rowInfo and rowInfo[col];
 	self.ColInfo:SetData(colInfo, self.InfoAnchor, shouldShow)
