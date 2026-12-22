@@ -61,6 +61,12 @@ db:Register('Variables', CPAPI.Callable({
 		name = 'Run / Walk Threshold';
 		desc = 'Controls when your character starts running. Expressed as a fraction of your total movement stick radius.';
 	};
+	mvmtBackpedalThreshold = _{Range(db:GetCVar('GamePadBackPedalThreshold', 0.6), 0.05, 0, 1);
+		name = 'Backpedal Threshold';
+		desc = 'Controls when pulling the movement stick back turns your character around. Expressed as a fraction of your total movement stick radius.';
+		note = 'Below this value, your character walks backwards and keeps facing ahead.\nWhen set to zero, always turn around.';
+		hide = not GetCVar('GamePadBackPedalThreshold') or nil;
+	};
 	mvmtTurnWithCamera = _{Map(db:GetCVar('GamePadTurnWithCamera', 2), {[0] = NEVER, [1] = 'In Combat', [2] = ALWAYS, [3] = 'Out of Combat'});
 		name = 'Turn Character With Camera';
 		desc = 'Turn your character facing when you turn your camera angle.';

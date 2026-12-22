@@ -19,6 +19,7 @@ local Movement = db:Register('Movement', CPAPI.CreateEventHandler({'Frame', '$pa
 		StrafeAngleTravel = db.Data.Cvar('GamePadFaceMovementMaxAngle');
 		StrafeAngleCombat = db.Data.Cvar('GamePadFaceMovementMaxAngleCombat');
 		RunWalkThreshold  = db.Data.Cvar('GamePadRunThreshold');
+		BackpedalLimit    = db.Data.Cvar('GamePadBackPedalThreshold');
 		TurnWithCamera    = db.Data.Cvar('GamePadTurnWithCamera');
 	};
 	Attributes = {
@@ -36,6 +37,7 @@ function Movement:OnDataLoaded()
 	self:UpdateStrafeAngleCombat()
 	self:UpdateStrafeAngleJump()
 	self:UpdateRunWalkThreshold()
+	self:UpdateBackpedalThreshold()
 	self:UpdateTurnWithCamera()
 	self:UpdateConditionals()
 	self:UnregisterAllEvents()
@@ -62,6 +64,14 @@ end
 
 function Movement:UpdateRunWalkThreshold(value)
 	self.Proxy.RunWalkThreshold:Set(value or db('mvmtRunThreshold'))
+end
+
+function Movement:UpdateBackpedalThreshold(value)
+	self.Proxy.BackpedalLimit:Set(value or db('mvmtBackpedalThreshold'))
+end
+
+if not GetCVar('GamePadBackPedalThreshold') then
+	Movement.UpdateBackpedalThreshold = nop;
 end
 
 -- Out of combat is not a cvar value; it resolves to always or never
@@ -93,6 +103,7 @@ db:RegisterCallback('Settings/mvmtAnalog',            Movement.UpdateAnalogMovem
 db:RegisterCallback('Settings/mvmtStrafeAngleTravel', Movement.UpdateStrafeAngleTravel, Movement)
 db:RegisterCallback('Settings/mvmtStrafeAngleCombat', Movement.UpdateStrafeAngleCombat, Movement)
 db:RegisterCallback('Settings/mvmtRunThreshold',      Movement.UpdateRunWalkThreshold,  Movement)
+db:RegisterCallback('Settings/mvmtBackpedalThreshold', Movement.UpdateBackpedalThreshold, Movement)
 db:RegisterCallback('Settings/mvmtTurnWithCamera',    Movement.UpdateTurnWithCamera,    Movement)
 
 ---------------------------------------------------------------
