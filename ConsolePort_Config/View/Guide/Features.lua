@@ -5,6 +5,16 @@ local PRESET_BUTTON_HEIGHT = 30;
 local ROW_WIDTH, ROW_HEIGHT, ROW_SPACING = 320, 50, 8;
 local COLUMN_LEFT, TEXT_WIDTH, LIST_OFFSET = 36, 700, -24;
 local DETAIL_GAP, DETAIL_WIDTH, DETAIL_SPACING = 48, 620, 14;
+local ENTRY_HEAD_WIDTH, ENTRY_IMAGE_SIZE, ENTRY_SPACING = 130, 96, 14;
+local Custom = db.Bindings.Custom;
+local ENTRIES = {
+	Bar    = { Custom.Toolbar };
+	Menu   = { 'TOGGLEGAMEMENU', Custom.MenuRing };
+	Rings  = { Custom.UtilityRing, Custom.PetRing };
+	Target = { Custom.EasyMotion, Custom.RaidCursorToggle, Custom.TargetRing };
+	Cursor = { Custom.UICursorToggle };
+	World  = { Custom.QuickMenu };
+};
 
 ---------------------------------------------------------------
 local Row = {};
@@ -57,10 +67,69 @@ function Detail:OnLoad()
 	self.State:SetPoint('LEFT', self.Name, 'RIGHT', 16, 0)
 	self.Desc = Guide.CreateText(self, DETAIL_WIDTH)
 	self.Desc:SetPoint('TOPLEFT', self.Name, 'BOTTOMLEFT', 0, -DETAIL_SPACING)
+	self.EntryLabel = self:CreateFontString(nil, 'ARTWORK', 'GameFontNormalLarge')
+	self.EntryLabel:SetPoint('TOPLEFT', self.Desc, 'BOTTOMLEFT', 0, -DETAIL_SPACING * 2)
+	self.EntryLabel:SetText(L'Bound to')
 	self.PresetLabel = self:CreateFontString(nil, 'ARTWORK', 'GameFontNormalLarge')
-	self.PresetLabel:SetPoint('TOPLEFT', self.Desc, 'BOTTOMLEFT', 0, -DETAIL_SPACING * 2)
 	self.PresetLabel:SetText(L'Look')
-	self.presets = {};
+	self.presets, self.entries = {}, {};
+end
+
+local function getFirstParagraph(text)
+	if not text then return '' end;
+	text = strtrim(CPAPI.FormatLongText(text))
+	return text:match('^(.-)\n\n') or text;
+end
+
+function Detail:AcquireEntry(index)
+	local entry = self.entries[index];
+	if not entry then
+		entry = CreateFrame('Frame', nil, self)
+		entry.Head = entry:CreateFontString(nil, 'ARTWORK', 'GameFontDisableMed2')
+		entry.Head:SetPoint('TOPLEFT')
+		entry.Head:SetWidth(ENTRY_HEAD_WIDTH)
+		entry.Head:SetJustifyH('LEFT')
+		entry.Name = entry:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightLarge')
+		entry.Name:SetPoint('TOPLEFT', ENTRY_HEAD_WIDTH, 0)
+		entry.Text = Guide.CreateText(entry, 1)
+		entry.Text:SetFontObject(GameFontHighlightMed2)
+		entry.Text:SetTextColor(LIGHTGRAY_FONT_COLOR:GetRGB())
+		entry.Text:SetPoint('TOPLEFT', entry.Name, 'BOTTOMLEFT', 0, -6)
+		entry.Image = entry:CreateTexture(nil, 'ARTWORK')
+		entry.Image:SetSize(ENTRY_IMAGE_SIZE, ENTRY_IMAGE_SIZE)
+		entry.Image:SetPoint('TOPRIGHT')
+		self.entries[index] = entry;
+	end
+	return entry;
+end
+
+function Detail:SetEntries(bindings)
+	local anchor, offset = self.EntryLabel, -10;
+	for i, binding in ipairs(bindings) do
+		local entry = self:AcquireEntry(i)
+		local info  = db.Bindings:GetCustomBindingInfo(binding) or {};
+		local slug  = db.Hotkeys:GetButtonSlugForBinding(binding, false, true)
+		local image = info.image;
+		local width = DETAIL_WIDTH - ENTRY_HEAD_WIDTH - (image and ENTRY_IMAGE_SIZE + ENTRY_SPACING or 0);
+		entry.Head:SetText(slug and slug ~= '' and slug or L'Not bound')
+		entry.Name:SetText(env:GetBindingName(binding))
+		entry.Text:SetWidth(width)
+		entry.Text:SetText(getFirstParagraph(info.desc))
+		entry.Image:SetShown(image ~= nil)
+		entry.Image:SetTexture(image and image.file)
+		entry:SetSize(DETAIL_WIDTH, math.max(
+			entry.Name:GetStringHeight() + 6 + entry.Text:GetStringHeight(),
+			image and ENTRY_IMAGE_SIZE or 0))
+		entry:ClearAllPoints()
+		entry:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, offset)
+		entry:Show()
+		anchor, offset = entry, -ENTRY_SPACING;
+	end
+	for i = #bindings + 1, #self.entries do
+		self.entries[i]:Hide()
+	end
+	self.EntryLabel:SetShown(#bindings > 0)
+	return #bindings > 0 and anchor or self.Desc;
 end
 
 function Detail:SetRow(row)
@@ -75,6 +144,10 @@ function Detail:SetRow(row)
 		(not installed and GRAY_FONT_COLOR:WrapTextInColorCode(L'Not installed')) or
 		(enabled and GREEN_FONT_COLOR:WrapTextInColorCode(L'On')) or
 		GRAY_FONT_COLOR:WrapTextInColorCode(L'Off'))
+
+	local anchor = self:SetEntries(installed and ENTRIES[entry.id] or {})
+	self.PresetLabel:ClearAllPoints()
+	self.PresetLabel:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, -DETAIL_SPACING * 2)
 
 	local presets = entry.presets or {};
 	local current = entry.presets and self:GetCurrentPresetName()
