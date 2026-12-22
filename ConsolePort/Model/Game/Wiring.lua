@@ -104,7 +104,8 @@ end
 ---------------------------------------------------------------
 -- Defaults
 ---------------------------------------------------------------
-function Wiring:GetDefaults()
+-- @param sets : every gamepad bar and the quick bar page with the set
+function Wiring:GetDefaults(sets)
 	local gp, rules = ActionBarAPI.Gamepad, {};
 	local function Stances(first)
 		local list = self:GetSpecialPages()
@@ -116,8 +117,10 @@ function Wiring:GetDefaults()
 	rules[KEYBOARD_MAIN] = Stances(NUM_ACTIONBAR_PAGES + 1)
 	tinsert(rules[KEYBOARD_MAIN], { condition = 'bar:2'; bar = 2 })
 	if gp then
-		local quick = gp.BarOffset + gp.Quick.Bar;
 		rules[gp.BarOffset + 1] = Stances(gp.BarOffset + gp.Stance.Bar)
+	end
+	if gp and sets then
+		local quick  = gp.BarOffset + gp.Quick.Bar;
 		local perSet = ( gp.Stance.Bar - 1 ) / gp.Sets.Count;
 		for index = 1, perSet do
 			local owner = gp.BarOffset + index;
@@ -135,6 +138,14 @@ function Wiring:GetDefaults()
 		};
 	end
 	return rules;
+end
+
+function Wiring:IsDefault(sets)
+	return self:Serialize(self:GetLoaded().Rules) == self:Serialize(self:GetDefaults(sets))
+end
+
+function Wiring:ApplyDefaults(sets)
+	db('Settings/'..SETTING, self:Serialize(self:GetDefaults(sets)))
 end
 
 ---------------------------------------------------------------
@@ -204,7 +215,7 @@ end
 
 function Wiring:Load()
 	local saved = db(SETTING)
-	self:SetRules(saved and self:Deserialize(saved) or self:GetDefaults())
+	self:SetRules(saved and self:Deserialize(saved) or self:GetDefaults(true))
 end
 
 function Wiring:Save()
