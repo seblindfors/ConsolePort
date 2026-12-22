@@ -3,6 +3,7 @@
 	<CheckButton name="CPBindingPresetAdd" inherits="CPIconSetting" virtual="true"/>
 	<Frame name="CPBarWiringBoard" virtual="true"/>
 	<Frame name="CPBarWiringHelp" virtual="true"/>
+	<CheckButton name="CPShortcut" inherits="CPIconSetting" virtual="true" registerForClicks="LeftButtonUp, RightButtonUp"/>
 
 	<Script file="Elements.lua"/>
 	<Script file="Settings.lua"/>
@@ -10,4 +11,5 @@
 	<Script file="Renderer.lua"/>
 	<Script file="DataProvider.lua"/>
 	<Script file="BarWiring.lua"/>
+	<Script file="Shortcuts.lua"/>
 </Ui>

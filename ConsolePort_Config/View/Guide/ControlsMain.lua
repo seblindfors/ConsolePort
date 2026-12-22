@@ -1115,7 +1115,7 @@ local SchemeContent = {}; do
 		Native = {
 			icon  = BOUND_ICON;
 			brief = L"Same buttons as the game's own gamepad mode. LT and RT hold your spell bars.";
-			desc  = L'LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar, and LB and RB target friends and enemies.';
+			desc  = L'LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar. LB and RB target friends and enemies, and held together they open the shortcuts.';
 		};
 		Sets = {
 			icon  = BOUND_ICON;

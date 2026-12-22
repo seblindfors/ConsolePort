@@ -12,7 +12,7 @@ do local function click(id, btn) return ('CLICK %s%s:%s'):format(_, id, btn or '
 		Page4             = click('Pager', 4);
 		Page5             = click('Pager', 5);
 		Page6             = click('Pager', 6);
-		PageSwap          = click 'PageSwap';
+		Shortcuts         = click 'Shortcuts';
 		PagePrevious      = click('PageTurn', 'Previous');
 		PageNext          = click('PageTurn', 'Next');
 		PetRing           = click 'PetRing';
@@ -125,10 +125,9 @@ do local function hold(binding) return L.FORMAT_HOLD_BINDING:format(binding) end
 			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE6);
 		};
-		{	binding = Bindings.Custom.PageSwap;
-			paging  = true;
-			name    = L.NAME_PAGE_SWAP;
-			desc    = L.DESC_PAGE_SWAP;
+		{	binding = Bindings.Custom.Shortcuts;
+			name    = L.NAME_SHORTCUTS;
+			desc    = L.DESC_SHORTCUTS;
 		};
 		{	binding = Bindings.Custom.PagePrevious;
 			paging  = true;
@@ -301,8 +300,8 @@ if CPAPI.IsCamelotVersion then
 
 	Bindings.Custom.Interact       = reserved(1);
 	Bindings.Custom.Inspect        = reserved(2);
-	Bindings.Custom.TargetFriendly = 'GAMEPADLEFTTARGETMODIFIER';
-	Bindings.Custom.TargetHostile  = 'GAMEPADRIGHTTARGETMODIFIER';
+	Bindings.Custom.TargetFriendly = ('CLICK %sTargetFriendly:LeftButton'):format(_);
+	Bindings.Custom.TargetHostile  = ('CLICK %sTargetHostile:LeftButton'):format(_);
 	Bindings.Custom.TargetAny      = ('CLICK %sTargetAny:LeftButton'):format(_);
 	Bindings.Macroable.Interact    = true;
 	Bindings.Macroable.Inspect     = true;

@@ -148,6 +148,11 @@ db:Register('Variables', CPAPI.Callable({
 		desc = 'Pressing Target Any (Hold) first selects the nearest enemy or friend. The reticle then adjusts the pick while held.';
 		hide = not C_GamepadTargeting or nil;
 	};
+	trgtHoldTap = _{Bool(true);
+		name = 'Tap Target Hold to Cycle';
+		desc = 'A short press of Target Friendly (Hold) or Target Hostile (Hold) selects the nearest friend or enemy. A longer hold only aims.';
+		hide = not C_GamepadTargeting or nil;
+	};
 	--------------------------------------------------------------------------------------------------------
 	_(UNIT_FRAME_DROPDOWN_SUBSECTION_TITLE_INTERACT, BINDING_HEADER_TARGETING);
 	--------------------------------------------------------------------------------------------------------
@@ -512,30 +517,39 @@ db:Register('Variables', CPAPI.Callable({
 		hide = CPAPI.IsClassicEraVersion;
 		advd = true;
 	};
-	pageSwapPrevious = _{Button('PADDLEFT');
-		name = 'Previous Page Button';
-		desc = 'Button that shows the previous action bar page while the page swap binding is held.';
-		list = 'Page Swap';
+	--------------------------------------------------------------------------------------------------------
+	_( 'Shortcuts', SETTING_GROUP_GAMEPLAY );
+	--------------------------------------------------------------------------------------------------------
+	shortcuts = _{String(nil);
+		name = 'Shortcuts';
+		desc = 'Bindings the buttons carry while the shortcuts binding is held.';
+		hide = true;
 	};
-	pageSwapNext = _{Button('PADDRIGHT');
-		name = 'Next Page Button';
-		desc = 'Button that shows the next action bar page while the page swap binding is held.';
-		list = 'Page Swap';
+	shortcutsToggle = _{Bool(false);
+		name = 'Toggle Shortcuts';
+		desc = 'Press the shortcuts binding once to turn shortcuts on and again to turn them off, in place of holding it.';
+	};
+	shortcutsChord = _{Bool(true);
+		name = 'Both Target Holds Open Shortcuts';
+		desc = 'Holding Target Friendly and Target Hostile at the same time counts as holding the shortcuts binding.';
+		hide = not C_GamepadTargeting or nil;
+	};
+	shortcutsZoomStick = _{Select('Camera', OFF, 'Movement', 'Camera');
+		name = 'Zoom Stick';
+		desc = 'Stick that zooms the camera in and out while shortcuts are held.';
+	};
+	shortcutsZoomSpeed = _{Range(20, 5, 5, 100);
+		name = 'Zoom Speed';
+		desc = 'How fast the stick zooms the camera, in yards per second at full tilt.';
+		deps = { shortcutsZoomStick = function(value) return value ~= OFF end };
 	};
 	pageSwapCount = _{Range(CPAPI.IsCamelotVersion and 3 or 2, 1, 2, 6);
 		name = 'Pages';
-		desc = 'Number of action bar pages to step through, starting from the first.';
-		list = 'Page Swap';
+		desc = 'Number of action bar pages the previous and next page bindings step through, starting from the first.';
 	};
 	pageSwapWrap = _{Bool(true);
-		name = 'Wrap Around';
+		name = 'Wrap Around Pages';
 		desc = 'Step from the last page to the first, and from the first page to the last.';
-		list = 'Page Swap';
-	};
-	pageSwapToggle = _{Bool(false);
-		name = 'Toggle Page Swap';
-		desc = 'Press the page swap binding once to turn paging on and again to turn it off, in place of holding it.';
-		list = 'Page Swap';
 	};
 	--------------------------------------------------------------------------------------------------------
 	_( BINDINGS_OPT, SETTING_GROUP_GAMEPLAY ); -- Bindings
