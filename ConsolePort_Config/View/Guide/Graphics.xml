@@ -17,7 +17,7 @@
 	<Frame name="CPGraphicsPanel" enableMouse="true" virtual="true" hidden="true">
 		<Frames>
 			<Frame parentKey="Settings" inherits="CPConfigScrollBox, CPScrollFrameArtTemplate">
-				<Size x="420" y="220"/>
+				<Size x="442" y="220"/>
 				<KeyValues>
 					<KeyValue key="paddingLeft" value="0" type="number"/>
 					<KeyValue key="paddingBottom" value="0" type="number"/>
@@ -28,7 +28,7 @@
 				<KeyValues>
 					<KeyValue key="iconSize" value="34" type="number"/>
 					<KeyValue key="iconStyle" value="64" type="number"/>
-					<KeyValue key="stride" value="13" type="number"/>
+					<KeyValue key="stride" value="10" type="number"/>
 				</KeyValues>
 			</Frame>
 		</Frames>

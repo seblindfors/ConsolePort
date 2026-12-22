@@ -5,14 +5,16 @@ local Guide = env:GetContextPanel();
 -- Helpers
 ---------------------------------------------------------------
 local COLUMN_LEFT      = 48;
-local COLUMN_WIDTH     = 420;
+local COLUMN_WIDTH     = 455;
+local COLUMN_GAP       = 52;
+local NOTES_WIDTH      = 540;
 local TEXT_SPACING     = 3;
 local SECTION_SPACING  = 22;
 local WELL_SIZE        = 84;
 local ICON_SIZE        = 32;
 local ICON_PADDING     = 6;
 local ICON_STRIDE      = 11;
-local SPLASH_SIZE      = 230;
+local SPLASH_SIZE      = 260;
 local HOLD_DURATION    = 1;
 local HOLD_BUTTONS     = { PAD1 = 'OnCompleted'; PAD2 = 'OnBack' };
 local STICK_THRESHOLD  = 0.5;
@@ -149,14 +151,14 @@ function Test:OnLoad()
 	-- Device notes
 	self.Splash = self:CreateTexture(nil, 'ARTWORK')
 	self.Splash:SetSize(SPLASH_SIZE, SPLASH_SIZE)
-	self.Splash:SetPoint('TOP', self, 'TOPRIGHT', -(COLUMN_LEFT + COLUMN_WIDTH / 2), -28)
+	self.Splash:SetPoint('TOP', self, 'TOPLEFT', COLUMN_LEFT + COLUMN_WIDTH + COLUMN_GAP + NOTES_WIDTH / 2, -28)
 
 	self.Notes = CreateFrame('Frame', nil, self, 'CPGuideInfoFrame')
-	self.Notes:SetWidth(COLUMN_WIDTH)
+	self.Notes:SetWidth(NOTES_WIDTH)
 	self.Notes:SetPoint('TOP', self.Splash, 'BOTTOM', 0, 0)
-	self.Notes.Header = Guide.CreateHeader(self.Notes, COLUMN_WIDTH)
+	self.Notes.Header = Guide.CreateHeader(self.Notes, NOTES_WIDTH)
 	self.Notes.Header.layoutIndex = 1;
-	self.Notes.Text = Guide.CreateText(self.Notes, COLUMN_WIDTH)
+	self.Notes.Text = Guide.CreateText(self.Notes, NOTES_WIDTH)
 	self.Notes.Text:SetSpacing(TEXT_SPACING)
 	self.Notes.Text.layoutIndex = 2;
 
