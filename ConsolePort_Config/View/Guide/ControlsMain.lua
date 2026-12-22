@@ -15,10 +15,14 @@ local SET_ROWS = {
 	{ color = RED_FONT_COLOR;   'GamePadEmulateCtrl' };
 	{ color = GREEN_FONT_COLOR; 'GamePadEmulateShift', 'GamePadEmulateCtrl' };
 };
-local DIAL_SIZE, DIAL_INNER, DIAL_OUTER, DIAL_SPACING = 170, 30, 80, 40;
-local DIAL_SEGMENTS, DIAL_THICKNESS, DIAL_FOOTER = 60, 10, 96;
+local DIAL_RADIUS, DIAL_HOLE, DIAL_SEGMENTS, DIAL_OVERLAP = 105, 0.42, 360, 2.4;
+local DIAL_TILT, DIAL_CAMERA, DIAL_FAR_DIM = 0.42, 2.5, 0.4;
+local DIAL_WIDTH, DIAL_HEADROOM, DIAL_DROP, DIAL_LABEL, DIAL_LEGEND = 260, 128, 84, 26, 52;
+local DIAL_MODEL_WIDTH, DIAL_MODEL_HEIGHT, DIAL_MODEL_OFFSET = 160, 150, -14;
 local DIAL_STRAFE, DIAL_TURN = CreateColor(0.25, 0.55, 0.25), CreateColor(0.62, 0.26, 0.22);
-local DIAL_NAMES = { L'Out of combat', L'In combat' };
+local DIAL_VARS  = { 'mvmtStrafeAngleTravel', 'mvmtStrafeAngleCombat' };
+local DIAL_NAMES = { L'Travel', L'Combat' };
+local SETTINGS_HEIGHT, CONTROL_HEIGHT = 360, 52;
 local DIAGRAM_SIZE, DIAGRAM_SOURCE_SIZE, DIAGRAM_MARK_SIZE, DIAGRAM_FOOTER = 340, 450, 24, 40;
 local DIAGRAM_MARKS = {
 	{ cvar = 'GamePadEmulateShift';     text = L'Shift';       color = NORMAL_FONT_COLOR };
@@ -29,6 +33,7 @@ local DIAGRAM_MARKS = {
 local Gamepad = db.Gamepad;
 
 local function ModifyListSetting(self)
+	self.tooltipAnchor = 'ANCHOR_BOTTOMLEFT';
 	self:SetWidth(self:GetParent():GetWidth())
 	self.Text:SetPoint('LEFT', 8, 0)
 	if self.Input then
@@ -348,54 +353,103 @@ function OptionsContainer:SetSetsShown(shown)
 	sets:Show()
 end
 
+local function projectDial(gx, gy)
+	local depth  = DIAL_CAMERA / (DIAL_CAMERA + gy * math.sqrt(1 - DIAL_TILT ^ 2));
+	local radius = DIAL_RADIUS * depth;
+	return gx * radius, gy * DIAL_TILT * radius, depth;
+end
+
+local function createDialSegment(dial, index)
+	local step  = math.pi * 2 / DIAL_SEGMENTS;
+	local angle = (index - 0.5) * step;
+	local sin, cos, mid = math.sin(angle), math.cos(angle), (1 + DIAL_HOLE) / 2;
+	local x1, y1, d1 = projectDial(sin * DIAL_HOLE, cos * DIAL_HOLE)
+	local x2, y2, d2 = projectDial(sin, cos)
+	local ax, ay = projectDial(math.sin(angle - step / 2) * mid, math.cos(angle - step / 2) * mid)
+	local bx, by = projectDial(math.sin(angle + step / 2) * mid, math.cos(angle + step / 2) * mid)
+	local length = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+	local dx, dy, cx, cy = (x2 - x1) / length, (y2 - y1) / length, bx - ax, by - ay;
+	local along  = cx * dx + cy * dy;
+	local line   = dial:CreateLine(nil, 'ARTWORK')
+	line:SetThickness(math.sqrt((cx - along * dx) ^ 2 + (cy - along * dy) ^ 2) * DIAL_OVERLAP)
+	line:SetStartPoint('CENTER', dial.Origin, x1, y1)
+	line:SetEndPoint('CENTER', dial.Origin, x2, y2)
+	line.angle = math.deg(math.min(angle, math.pi * 2 - angle))
+	line.shade = 1 - DIAL_FAR_DIM * (1 - (d1 + d2) / 2);
+	return line;
+end
+
+local function setDialModel(model)
+	model:SetUnit('player')
+	model:SetFacing(math.pi)
+end
+
 function OptionsContainer:CreateDials()
 	local dials = CreateFrame('Frame', nil, self)
-	dials.layoutIndex, dials.topPadding = 120, 16;
-	dials:SetSize(LAYOUT_FRAME_WIDTH, DIAL_SIZE + DIAL_FOOTER)
+	dials.layoutIndex, dials.topPadding = 2.5, 8;
+	dials:SetSize(LAYOUT_FRAME_WIDTH, DIAL_HEADROOM + DIAL_DROP + DIAL_LABEL + DIAL_LEGEND)
 	for i, name in ipairs(DIAL_NAMES) do
 		local dial = CreateFrame('Frame', nil, dials)
-		dial:SetSize(DIAL_SIZE, DIAL_SIZE)
-		dial:SetPoint('TOPLEFT', (i - 1) * (DIAL_SIZE + DIAL_SPACING), 0)
+		dial:SetSize(DIAL_WIDTH, DIAL_HEADROOM + DIAL_DROP)
+		dial:SetPoint('TOPLEFT', (i - 1) * (LAYOUT_FRAME_WIDTH - DIAL_WIDTH), 0)
+		dial.Origin = CreateFrame('Frame', nil, dial)
+		dial.Origin:SetSize(1, 1)
+		dial.Origin:SetPoint('CENTER', dial, 'TOP', 0, -DIAL_HEADROOM)
 		dial.segments = {};
 		for k = 1, DIAL_SEGMENTS do
-			local angle = math.rad((k - 0.5) * 360 / DIAL_SEGMENTS)
-			local x, y = math.sin(angle), math.cos(angle)
-			local line = dial:CreateLine(nil, 'ARTWORK')
-			line:SetThickness(DIAL_THICKNESS)
-			line:SetStartPoint('CENTER', dial, x * DIAL_INNER, y * DIAL_INNER)
-			line:SetEndPoint('CENTER', dial, x * DIAL_OUTER, y * DIAL_OUTER)
-			dial.segments[k] = line;
+			dial.segments[k] = createDialSegment(dial, k)
 		end
-		dial.Center = dial:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightSmall')
-		dial.Center:SetPoint('CENTER')
-		dial.Center:SetText(L'You')
+		dial.Model = CreateFrame('PlayerModel', nil, dial)
+		dial.Model:SetSize(DIAL_MODEL_WIDTH, DIAL_MODEL_HEIGHT)
+		dial.Model:SetPoint('BOTTOM', dial.Origin, 'CENTER', 0, DIAL_MODEL_OFFSET)
+		dial.Model:SetScript('OnShow', setDialModel)
+		setDialModel(dial.Model)
 		dial.Name = dial:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
-		dial.Name:SetPoint('TOP', dial, 'BOTTOM', 0, 0)
-		dial.Name:SetText(name)
+		dial.Name:SetPoint('TOP', dial, 'BOTTOM', 0, -4)
+		dial.name = name;
 		dials[i] = dial;
+		db:RegisterCallback('Settings/'..DIAL_VARS[i], self.UpdateDials, self)
 	end
 	dials.Legend = Guide.CreateText(dials, LAYOUT_FRAME_WIDTH)
 	dials.Legend:SetFontObject(GameFontHighlightMed2)
-	dials.Legend:SetPoint('TOPLEFT', 0, -DIAL_SIZE - 36)
+	dials.Legend:SetPoint('BOTTOMLEFT')
 	dials.Legend:SetText(('%s\n%s'):format(
 		GREEN_FONT_COLOR:WrapTextInColorCode(L'Stick in green: you keep facing ahead and strafe.'),
 		RED_FONT_COLOR:WrapTextInColorCode(L'Stick in red: you turn and run that way.')))
 	return dials;
 end
 
-function OptionsContainer:SetDials(angles)
-	if not angles then
+function OptionsContainer:UpdateDials()
+	local dials = self.Dials;
+	if not dials or not dials:IsShown() then return end;
+	for i, dial in ipairs(dials) do
+		local value = db(DIAL_VARS[i])
+		for _, line in ipairs(dial.segments) do
+			local color = line.angle <= value and DIAL_STRAFE or DIAL_TURN;
+			line:SetColorTexture(color.r * line.shade, color.g * line.shade, color.b * line.shade, 1)
+		end
+		dial.Name:SetText(('%s  %s'):format(dial.name, NORMAL_FONT_COLOR:WrapTextInColorCode(L('%d degrees', value))))
+	end
+end
+
+function OptionsContainer:SetDialsShown(shown)
+	if not shown then
 		return self.Dials and self.Dials:Hide()
 	end
 	self.Dials = self.Dials or self:CreateDials()
-	for i, dial in ipairs(self.Dials) do
-		for k, line in ipairs(dial.segments) do
-			local angle = (k - 0.5) * 360 / DIAL_SEGMENTS;
-			local color = math.min(angle, 360 - angle) <= angles[i] and DIAL_STRAFE or DIAL_TURN;
-			line:SetColorTexture(color.r, color.g, color.b, 1)
-		end
-	end
 	self.Dials:Show()
+	self:UpdateDials()
+end
+
+function OptionsContainer:SetControls(controls, ref)
+	if not controls then return end;
+	local dataProvider = self.Settings:GetDataProvider()
+	self.Settings:SetHeight(#controls * CONTROL_HEIGHT)
+	self.Settings:Show()
+	self.variableRef = ref;
+	for i, varID in ipairs(controls) do
+		self:InsertSetting(dataProvider, { db.Variables[varID], varID }, i)
+	end
 end
 
 function OptionsContainer:CreateDiagram()
@@ -492,8 +546,9 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 	end
 	self:SetValues(values, note or data.note)
 	self:SetSetsShown(data.sets)
-	self:SetDials(data.angles)
+	self:SetDialsShown(data.dials)
 	self:SetDiagramShown(data.diagram)
+	self:SetControls(data.controls, ref)
 	self:UpdatePosition(ref)
 end
 
@@ -502,8 +557,9 @@ function OptionsContainer:SetVariables(variables, ref)
 	self:Reset()
 	self:SetValues(nil)
 	self:SetSetsShown(false)
-	self:SetDials(nil)
+	self:SetDialsShown(false)
 	self:SetDiagramShown(false)
+	self.Settings:SetHeight(SETTINGS_HEIGHT)
 	self:ToggleSettings(true)
 	self:UpdatePosition(ref)
 
@@ -811,6 +867,8 @@ local SchemeContent = {}; do
 
 	tinsert(SchemeContent, {
 		-- Row 3: Movement
+		dials    = true;
+		controls = DIAL_VARS;
 		text = TUTORIAL_TITLE2 or L'Movement';
 		desc = L.CONTROLS_MOVEMENT_DESC;
 		type = TrialButton;
@@ -819,7 +877,6 @@ local SchemeContent = {}; do
 			desc      = L'In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.';
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
-			angles    = { TankMvmt[2], TankMvmt[3] };
 			predicate = GenerateClosure(HasMovement, TankMvmt);
 			execute   = GenerateClosure(SetMovement, TankMvmt);
 			enable    = GenerateClosure(EnableMovementTrial, TankTrial);
@@ -837,7 +894,6 @@ local SchemeContent = {}; do
 			stick     = 'Movement';
 			recommend = true;
 			subscribe = GetMovementSubs();
-			angles    = { BlncMvmt[2], BlncMvmt[3] };
 			predicate = GenerateClosure(HasMovement, BlncMvmt);
 			execute   = GenerateClosure(SetMovement, BlncMvmt);
 			enable    = GenerateClosure(EnableMovementTrial, BlncMvmt);
@@ -854,7 +910,6 @@ local SchemeContent = {}; do
 			desc      = L'Never strafes or walks backwards. You always run where the stick points.';
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
-			angles    = { FollowMvmt[2], FollowMvmt[3] };
 			predicate = GenerateClosure(HasMovement, FollowMvmt);
 			execute   = GenerateClosure(SetMovement, FollowMvmt);
 			enable    = GenerateClosure(EnableMovementTrial, FollowMvmt);
@@ -1143,7 +1198,7 @@ local Steps = {
 	{ index = 5; rows = { 3 };
 		select = L'Use this style';
 		title  = L'Movement';
-		body   = L'Highlight a style and move the left stick to try it. The window fades while you move.';
+		body   = L'Pick a style or set the two angles yourself. Highlight a style and move the left stick to try it.';
 	};
 	{ index = 6; rows = { 5 };
 		select = L'Apply';
@@ -1209,7 +1264,7 @@ function Controls:OnLoad()
 				CPAPI.Specialize(button, dataRows.type)
 				button.txPool = self.txPool;
 			end
-			data.diagram = dataRows.diagram;
+			data.diagram, data.dials, data.controls = dataRows.diagram, dataRows.dials, dataRows.controls;
 			button:SetData(data, row, col)
 			button:SetPoint('TOP', header, 'BOTTOM', CalculateButtonOffset(col, numColumns))
 			data.object = button;
