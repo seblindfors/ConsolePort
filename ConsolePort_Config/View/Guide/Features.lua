@@ -5,7 +5,7 @@ local PRESET_BUTTON_HEIGHT = 30;
 local ROW_WIDTH, ROW_HEIGHT, ROW_SPACING = 320, 50, 8;
 local COLUMN_LEFT, TEXT_WIDTH, LIST_OFFSET = 36, 700, -24;
 local DETAIL_GAP, DETAIL_WIDTH, DETAIL_SPACING = 48, 620, 14;
-local ENTRY_HEAD_WIDTH, ENTRY_IMAGE_SIZE, ENTRY_SPACING = 130, 96, 14;
+local ENTRY_HEAD_WIDTH, ENTRY_IMAGE_SIZE, ENTRY_SPACING, ENTRY_PADDING, ENTRY_GUTTER = 130, 96, 6, 8, 48;
 local Custom = db.Bindings.Custom;
 local ENTRIES = {
 	Bar    = { Custom.Toolbar };
@@ -46,6 +46,7 @@ end
 
 function Row:OnEnter()
 	CPCardSmallMixin.OnEnter(self)
+	Guide:SetHints('PAD1', L'Turn on or off', 'PAD2', L'Back')
 	env:TriggerEvent('Features.OnFocus', self)
 end
 
@@ -81,47 +82,78 @@ local function getFirstParagraph(text)
 	return text:match('^(.-)\n\n') or text;
 end
 
+---------------------------------------------------------------
+local Entry = {};
+---------------------------------------------------------------
+
+function Entry:OnLoad()
+	self.Hilite = self:CreateTexture(nil, 'BACKGROUND')
+	self.Hilite:SetAllPoints()
+	self.Hilite:SetColorTexture(1, 1, 1, 0.06)
+	self.Hilite:Hide()
+	self.Head = self:CreateFontString(nil, 'ARTWORK', 'GameFontDisableMed2')
+	self.Head:SetPoint('TOPLEFT', ENTRY_PADDING, -ENTRY_PADDING)
+	self.Head:SetWidth(ENTRY_HEAD_WIDTH)
+	self.Head:SetJustifyH('LEFT')
+	self.Name = self:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightLarge')
+	self.Name:SetPoint('TOPLEFT', ENTRY_PADDING + ENTRY_HEAD_WIDTH, -ENTRY_PADDING)
+	self.Text = Guide.CreateText(self, 1)
+	self.Text:SetFontObject(GameFontHighlightMed2)
+	self.Text:SetTextColor(LIGHTGRAY_FONT_COLOR:GetRGB())
+	self.Text:SetPoint('TOPLEFT', self.Name, 'BOTTOMLEFT', 0, -6)
+	self.Image = self:CreateTexture(nil, 'ARTWORK')
+	self.Image:SetSize(ENTRY_IMAGE_SIZE, ENTRY_IMAGE_SIZE)
+	self.Image:SetPoint('TOPRIGHT', -ENTRY_PADDING, -ENTRY_PADDING)
+	self.customCursorAnchor = { 'CENTER', self, 'TOPRIGHT', -ENTRY_GUTTER / 2, -ENTRY_PADDING * 3 };
+end
+
+function Entry:SetBinding(binding)
+	local info  = db.Bindings:GetCustomBindingInfo(binding) or {};
+	local slug  = db.Hotkeys:GetButtonSlugForBinding(binding, false, true)
+	local image = info.image;
+	self.binding = binding;
+	self.Head:SetText(slug and slug ~= '' and slug or L'Not bound')
+	self.Name:SetText(env:GetBindingName(binding))
+	self.Text:SetWidth(DETAIL_WIDTH - ENTRY_HEAD_WIDTH - ENTRY_PADDING * 2
+		- (image and ENTRY_IMAGE_SIZE + ENTRY_PADDING or ENTRY_GUTTER))
+	self.Text:SetText(getFirstParagraph(info.desc))
+	self.Image:SetShown(image ~= nil)
+	self.Image:SetTexture(image and image.file)
+	self:SetSize(DETAIL_WIDTH, ENTRY_PADDING * 2 + math.max(
+		self.Name:GetStringHeight() + 6 + self.Text:GetStringHeight(),
+		image and ENTRY_IMAGE_SIZE or 0))
+end
+
+function Entry:OnEnter()
+	self.Hilite:Show()
+	Guide:SetHints('PAD1', L'Set button', 'PAD2', L'Back')
+end
+
+function Entry:OnLeave()
+	self.Hilite:Hide()
+end
+
+function Entry:OnClick()
+	env:TriggerEvent('OnBindingClicked', self.binding, false, false, self)
+end
+
 function Detail:AcquireEntry(index)
 	local entry = self.entries[index];
 	if not entry then
-		entry = CreateFrame('Frame', nil, self)
-		entry.Head = entry:CreateFontString(nil, 'ARTWORK', 'GameFontDisableMed2')
-		entry.Head:SetPoint('TOPLEFT')
-		entry.Head:SetWidth(ENTRY_HEAD_WIDTH)
-		entry.Head:SetJustifyH('LEFT')
-		entry.Name = entry:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightLarge')
-		entry.Name:SetPoint('TOPLEFT', ENTRY_HEAD_WIDTH, 0)
-		entry.Text = Guide.CreateText(entry, 1)
-		entry.Text:SetFontObject(GameFontHighlightMed2)
-		entry.Text:SetTextColor(LIGHTGRAY_FONT_COLOR:GetRGB())
-		entry.Text:SetPoint('TOPLEFT', entry.Name, 'BOTTOMLEFT', 0, -6)
-		entry.Image = entry:CreateTexture(nil, 'ARTWORK')
-		entry.Image:SetSize(ENTRY_IMAGE_SIZE, ENTRY_IMAGE_SIZE)
-		entry.Image:SetPoint('TOPRIGHT')
+		entry = CreateFrame('Button', nil, self)
+		CPAPI.Specialize(entry, Entry)
 		self.entries[index] = entry;
 	end
 	return entry;
 end
 
 function Detail:SetEntries(bindings)
-	local anchor, offset = self.EntryLabel, -10;
+	local anchor, offset = self.EntryLabel, -4;
 	for i, binding in ipairs(bindings) do
 		local entry = self:AcquireEntry(i)
-		local info  = db.Bindings:GetCustomBindingInfo(binding) or {};
-		local slug  = db.Hotkeys:GetButtonSlugForBinding(binding, false, true)
-		local image = info.image;
-		local width = DETAIL_WIDTH - ENTRY_HEAD_WIDTH - (image and ENTRY_IMAGE_SIZE + ENTRY_SPACING or 0);
-		entry.Head:SetText(slug and slug ~= '' and slug or L'Not bound')
-		entry.Name:SetText(env:GetBindingName(binding))
-		entry.Text:SetWidth(width)
-		entry.Text:SetText(getFirstParagraph(info.desc))
-		entry.Image:SetShown(image ~= nil)
-		entry.Image:SetTexture(image and image.file)
-		entry:SetSize(DETAIL_WIDTH, math.max(
-			entry.Name:GetStringHeight() + 6 + entry.Text:GetStringHeight(),
-			image and ENTRY_IMAGE_SIZE or 0))
+		entry:SetBinding(binding)
 		entry:ClearAllPoints()
-		entry:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, offset)
+		entry:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', i == 1 and -ENTRY_PADDING or 0, offset)
 		entry:Show()
 		anchor, offset = entry, -ENTRY_SPACING;
 	end
@@ -147,7 +179,7 @@ function Detail:SetRow(row)
 
 	local anchor = self:SetEntries(installed and ENTRIES[entry.id] or {})
 	self.PresetLabel:ClearAllPoints()
-	self.PresetLabel:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, -DETAIL_SPACING * 2)
+	self.PresetLabel:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', anchor == self.Desc and 0 or ENTRY_PADDING, -DETAIL_SPACING * 2)
 
 	local presets = entry.presets or {};
 	local current = entry.presets and self:GetCurrentPresetName()
@@ -273,6 +305,7 @@ function Features:OnShow()
 	scrollChild:SetMinimumWidth(self.Browser:GetWidth())
 	scrollChild:Layout()
 	env:RegisterCallback('Features.OnFocus', self.Detail.SetRow, self.Detail)
+	env:RegisterCallback('OnBindingChanged', self.Detail.Refresh, self.Detail)
 	self.Detail:SetRow(self.firstRow)
 	Guide:SetStep(7)
 	Guide:SetHints('PAD1', L'Turn on or off', 'PAD2', L'Back')
@@ -283,6 +316,7 @@ end
 
 function Features:OnHide()
 	env:UnregisterCallback('Features.OnFocus', self.Detail)
+	env:UnregisterCallback('OnBindingChanged', self.Detail)
 end
 
 function Features:Back()
