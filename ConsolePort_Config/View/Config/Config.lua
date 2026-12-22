@@ -396,6 +396,8 @@ end
 
 function Config:OnMouseEmulationChanged(key, value)
 	if db.Gamepad:IsMirroringMouse() or not value or value == 'none' then return end;
+	local panel = self:GetCurrentPanel()
+	if panel and panel.silentMouseEmulation then return end;
 	local slug = db.Hotkeys:GetButtonSlugForChord(value, false, true)
 	local name = BLUE_FONT_COLOR:WrapTextInColorCode(env:GetBindingName(db.Gamepad.Mouse.Binding[key]))
 	ShowMousePrompt(L(L.PROMPT_MOUSE_EMULATION, slug, MOUSE_CLICK_NAMES[key], name))

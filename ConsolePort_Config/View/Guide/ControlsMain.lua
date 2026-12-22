@@ -11,11 +11,16 @@ local VALUE_WAS_OFFSET = -170;
 local SET_SLOT_SIZE, SET_SLOT_SPACING, SET_LABEL_WIDTH, SET_ROW_HEIGHT = 34, 8, 150, 44;
 local SET_BUTTONS = { 'PAD1', 'PAD2', 'PAD3', 'PAD4', 'PADDLEFT', 'PADDUP', 'PADDRIGHT', 'PADDDOWN' };
 local SET_ROWS = {
-	{ color = NORMAL_FONT_COLOR };
-	{ color = BLUE_FONT_COLOR;  'GamePadEmulateShift' };
-	{ color = RED_FONT_COLOR;   'GamePadEmulateCtrl' };
-	{ color = GREEN_FONT_COLOR; 'GamePadEmulateShift', 'GamePadEmulateCtrl' };
+	{ color = NORMAL_FONT_COLOR; prefix = '' };
+	{ color = BLUE_FONT_COLOR;   prefix = 'SHIFT-';      'GamePadEmulateShift' };
+	{ color = RED_FONT_COLOR;    prefix = 'CTRL-';       'GamePadEmulateCtrl' };
+	{ color = GREEN_FONT_COLOR;  prefix = 'CTRL-SHIFT-'; 'GamePadEmulateShift', 'GamePadEmulateCtrl' };
 };
+local SET_SLOT_ALPHA, SET_FREE_ALPHA = 0.25, 0.08;
+
+local function isActionSlot(binding)
+	return binding and ( binding:find('BUTTON%d') or binding:find('Slot%d') ) and true or false;
+end
 local DIAL_RADIUS, DIAL_HOLE, DIAL_SEGMENTS, DIAL_OVERLAP = 105, 0.42, 360, 2.4;
 local DIAL_TILT, DIAL_CAMERA, DIAL_FAR_DIM = 0.42, 2.5, 0.4;
 local DIAL_WIDTH, DIAL_HEADROOM, DIAL_DROP, DIAL_LABEL, DIAL_LEGEND = 260, 128, 84, 26, 70;
@@ -325,23 +330,24 @@ function OptionsContainer:CreateSets()
 		row:SetPoint('TOPLEFT', sets.Text, 'BOTTOMLEFT', 0, -8 - (i - 1) * SET_ROW_HEIGHT)
 		row.Label = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
 		row.Label:SetPoint('LEFT')
-		row.icons = {};
+		row.icons, row.slots = {}, {};
 		for j in ipairs(SET_BUTTONS) do
 			local slot = row:CreateTexture(nil, 'BACKGROUND')
 			slot:SetSize(SET_SLOT_SIZE, SET_SLOT_SIZE)
 			slot:SetPoint('LEFT', SET_LABEL_WIDTH + (j - 1) * (SET_SLOT_SIZE + SET_SLOT_SPACING), 0)
-			slot:SetColorTexture(info.color.r, info.color.g, info.color.b, 0.25)
+			slot:SetColorTexture(info.color.r, info.color.g, info.color.b)
 			local icon = row:CreateTexture(nil, 'ARTWORK')
 			icon:SetSize(SET_SLOT_SIZE - 8, SET_SLOT_SIZE - 8)
 			icon:SetPoint('CENTER', slot)
-			row.icons[j] = icon;
+			row.icons[j], row.slots[j] = icon, slot;
 		end
 		sets.rows[i] = row;
 	end
 	return sets;
 end
 
-function OptionsContainer:SetSetsShown(shown, modifiers)
+-- @param bindings : chord to binding of the layout, slots it leaves out are dimmed
+function OptionsContainer:SetSetsShown(shown, modifiers, bindings)
 	local device = Gamepad.Active;
 	if not shown or not device then
 		return self.Sets and self.Sets:Hide()
@@ -355,7 +361,11 @@ function OptionsContainer:SetSetsShown(shown, modifiers)
 		end
 		row.Label:SetText(#held > 0 and L('%s held', table.concat(held, ' ')) or L'Nothing held')
 		for j, button in ipairs(SET_BUTTONS) do
+			local isSlot = not bindings or isActionSlot(bindings[info.prefix .. button]);
 			Gamepad.SetIconToTexture(row.icons[j], button)
+			row.icons[j]:SetDesaturated(not isSlot)
+			row.icons[j]:SetAlpha(isSlot and 1 or SET_SLOT_ALPHA)
+			row.slots[j]:SetAlpha(isSlot and SET_SLOT_ALPHA or SET_FREE_ALPHA)
 		end
 	end
 	sets:SetSize(LAYOUT_FRAME_WIDTH, sets.Text:GetStringHeight() + 8 + #SET_ROWS * SET_ROW_HEIGHT)
@@ -606,7 +616,7 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 		values, note = data.values()
 	end
 	self:SetValues(values, note or data.note)
-	self:SetSetsShown(data.sets, data.modifiers)
+	self:SetSetsShown(data.sets, data.modifiers, data.bindings and data.bindings())
 	self:SetDialsShown(data.dials)
 	self:SetDiagramShown(data.diagram)
 	self:SetControls(data.controls, ref)
@@ -765,6 +775,7 @@ local SchemeContent = {}; do
 			text      = CUSTOM;
 			desc      = L.CONTROLS_MODIFIERS_CUSTOM;
 			advanced  = true;
+			editor    = true;
 			subscribe = GetModifierCVars();
 			predicate = function()
 				return  not HasModifiers(LeftHandModifiers)
@@ -816,6 +827,7 @@ local SchemeContent = {}; do
 	local RegularMouseSetup  = { 'PADLSTICK',   'PADRSTICK' };
 	local InvertedMouseSetup = { 'PADRSTICK',   'PADLSTICK' };
 	local NewUserMouseSetup  = { 'PADRTRIGGER', 'PADRSHOULDER' };
+	local UnsetMouseSetup    = { 'none',        'none' };
 
 	tinsert(SchemeContent, {
 		-- Row 2: Mouse buttons
@@ -850,11 +862,13 @@ local SchemeContent = {}; do
 			text      = CUSTOM;
 			desc      = L.CONTROLS_MOUSE_CUSTOM;
 			advanced  = true;
+			editor    = true;
 			subscribe = GetMouseButtonCVars();
 			predicate = function()
 				return  not HasMouseButtons(RegularMouseSetup)
 					and not HasMouseButtons(InvertedMouseSetup)
-					and not HasMouseButtons(NewUserMouseSetup);
+					and not HasMouseButtons(NewUserMouseSetup)
+					and not HasMouseButtons(UnsetMouseSetup);
 			end;
 			execute = function(self)
 				self:SetChecked(self.predicate())
@@ -1088,8 +1102,7 @@ local SchemeContent = {}; do
 	local function GetLayoutSummary(layout)
 		local entries, modifiers = {}, GetLayoutModifiers(layout);
 		for chord, binding in pairs(Gamepad.Active:GetPresetBindings(layout)) do
-			local isActionSlot = binding:find('BUTTON%d') or binding:find('Slot%d')
-			local name = not isActionSlot and GetLayoutBindingName(binding)
+			local name = not isActionSlot(binding) and GetLayoutBindingName(binding)
 			local slug = name and name ~= binding and GetChordSlug(chord, modifiers)
 			if slug then
 				local _, numModifiers = chord:gsub('%-', '');
@@ -1153,6 +1166,7 @@ local SchemeContent = {}; do
 			sets      = not card.advanced;
 			modifiers = GetLayoutModifiers(layout);
 			values    = GenerateClosure(GetLayoutSummary, layout);
+			bindings  = function() return Gamepad.Active:GetPresetBindings(layout) end;
 			subscribe = { 'Config.Controls.OnBindingsImported', 'OnBarWiringChanged' };
 			predicate = function()
 				return Gamepad.Active:IsLayoutActive(layout)
@@ -1473,7 +1487,7 @@ end
 
 function Controls:OnPicked(button)
 	self.ColInfo:SetData(button, self.InfoAnchor, true)
-	if button.advanced then return end;
+	if button.editor then return end;
 	local rows = Steps[self.step].rows;
 	for i, row in ipairs(rows) do
 		if ( row == button.row ) then

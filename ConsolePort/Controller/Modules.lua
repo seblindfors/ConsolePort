@@ -190,6 +190,7 @@ function Modules:RestoreSavedSelection()
 	local restored = {};
 	if ( (ConsolePortSettings.moduleStateVersion or 0) >= 1 ) then return restored end;
 
+	local hasSavedSelection;
 	for id, deprecated in pairs(self.Deprecated) do
 		local varID, default = deprecated[1], deprecated[2];
 		local saved;
@@ -197,6 +198,7 @@ function Modules:RestoreSavedSelection()
 			if ( source and source[varID] ~= nil ) then
 				saved = source[varID];
 				source[varID] = nil;
+				hasSavedSelection = true;
 			end
 		end
 		local entry = self:GetEntry(id);
@@ -215,7 +217,9 @@ function Modules:RestoreSavedSelection()
 	end
 
 	ConsolePortSettings.moduleStateVersion = 1;
-	CPAPI.Log('Module selection now lives in the AddOns list; your modules were restored there.')
+	if hasSavedSelection then
+		CPAPI.Log('Module selection now lives in the AddOns list; your modules were restored there.')
+	end
 	return restored;
 end
 

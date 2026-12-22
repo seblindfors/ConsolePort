@@ -54,6 +54,7 @@ end
 local Guide = env:CreatePanel({
 	name    = L'Guide';
 	content = {};
+	silentMouseEmulation = true;
 })
 
 function Guide:OnLoad()
