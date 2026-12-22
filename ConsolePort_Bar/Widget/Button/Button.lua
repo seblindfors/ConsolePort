@@ -326,8 +326,11 @@ end
 
 function ProxyButton:RefreshBinding(state, binding)
 	local actionID = binding and db('Actionbar/Binding/'..binding)
+	local isPage = actionID and db.Wiring:IsPage(( db.Actionbar:GetFormattedIDs(actionID) ))
 	local stateType, stateAction;
-	if actionID then
+	if isPage then
+		stateType, stateAction = self:SetEligbleForRebind(state)
+	elseif actionID then
 		stateType, stateAction = self:SetActionBinding(state, actionID)
 	elseif binding and binding:len() > 0 then
 		stateType, stateAction = self:SetXMLBinding(binding)

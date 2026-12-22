@@ -215,7 +215,7 @@ end
 
 function Wiring:Load()
 	local saved = db(SETTING)
-	self:SetRules(saved and self:Deserialize(saved) or self:GetDefaults(true))
+	self:SetRules(saved and self:Deserialize(saved) or self:GetDefaults())
 end
 
 function Wiring:Save()
