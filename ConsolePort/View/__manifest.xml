@@ -6,4 +6,5 @@
 	<Include file="PowerLevel\PowerLevel.xml"/>
 	<!-- Single file views -->
 	<Script file="Hotkey.lua"/>
+	<Script file="ShortcutsLegend.lua"/>
 </Ui>
