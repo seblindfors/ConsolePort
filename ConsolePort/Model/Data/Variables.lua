@@ -512,6 +512,31 @@ db:Register('Variables', CPAPI.Callable({
 		hide = CPAPI.IsClassicEraVersion;
 		advd = true;
 	};
+	pageSwapPrevious = _{Button('PADDLEFT');
+		name = 'Previous Page Button';
+		desc = 'Button that shows the previous action bar page while the page swap binding is held.';
+		list = 'Page Swap';
+	};
+	pageSwapNext = _{Button('PADDRIGHT');
+		name = 'Next Page Button';
+		desc = 'Button that shows the next action bar page while the page swap binding is held.';
+		list = 'Page Swap';
+	};
+	pageSwapCount = _{Range(CPAPI.IsCamelotVersion and 3 or 2, 1, 2, 6);
+		name = 'Pages';
+		desc = 'Number of action bar pages to step through, starting from the first.';
+		list = 'Page Swap';
+	};
+	pageSwapWrap = _{Bool(true);
+		name = 'Wrap Around';
+		desc = 'Step from the last page to the first, and from the first page to the last.';
+		list = 'Page Swap';
+	};
+	pageSwapToggle = _{Bool(false);
+		name = 'Toggle Page Swap';
+		desc = 'Press the page swap binding once to turn paging on and again to turn it off, in place of holding it.';
+		list = 'Page Swap';
+	};
 	--------------------------------------------------------------------------------------------------------
 	_( BINDINGS_OPT, SETTING_GROUP_GAMEPLAY ); -- Bindings
 	--------------------------------------------------------------------------------------------------------

@@ -12,6 +12,9 @@ do local function click(id, btn) return ('CLICK %s%s:%s'):format(_, id, btn or '
 		Page4             = click('Pager', 4);
 		Page5             = click('Pager', 5);
 		Page6             = click('Pager', 6);
+		PageSwap          = click 'PageSwap';
+		PagePrevious      = click('PageTurn', 'Previous');
+		PageNext          = click('PageTurn', 'Next');
 		PetRing           = click 'PetRing';
 		RaidCursorFocus   = click 'RaidCursorFocus';
 		RaidCursorTarget  = click 'RaidCursorTarget';
@@ -121,6 +124,19 @@ do local function hold(binding) return L.FORMAT_HOLD_BINDING:format(binding) end
 		{	binding = Bindings.Custom.Page6;
 			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE6);
+		};
+		{	binding = Bindings.Custom.PageSwap;
+			paging  = true;
+			name    = L.NAME_PAGE_SWAP;
+			desc    = L.DESC_PAGE_SWAP;
+		};
+		{	binding = Bindings.Custom.PagePrevious;
+			paging  = true;
+			name    = L.NAME_PAGE_PREVIOUS;
+		};
+		{	binding = Bindings.Custom.PageNext;
+			paging  = true;
+			name    = L.NAME_PAGE_NEXT;
 		};
 	};
 end

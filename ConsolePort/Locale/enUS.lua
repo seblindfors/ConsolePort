@@ -27,6 +27,9 @@ L.NAME_INSPECT                = 'Inspect';
 L.NAME_TARGET_FRIENDLY        = 'Target Friendly (Hold)';
 L.NAME_TARGET_HOSTILE         = 'Target Hostile (Hold)';
 L.NAME_TARGET_ANY             = 'Target Any (Hold)';
+L.NAME_PAGE_SWAP              = 'Page Swap (Hold)';
+L.NAME_PAGE_PREVIOUS          = 'Previous Page';
+L.NAME_PAGE_NEXT              = 'Next Page';
 ---------------------------------------------------------------
 -- Formats
 ---------------------------------------------------------------
@@ -209,6 +212,10 @@ L.DESC_RING_MENU = [[
 
 	The ring can also be accessed from the game menu without a
 	separate binding, by switching page.
+]];
+L.DESC_PAGE_SWAP = [[
+	While held, two buttons step to the previous and the next
+	action bar page. The buttons are chosen in the settings.
 ]];
 L.DESC_TOOLBAR = [[
 	Opens the action bar toolbar, which holds the micro menu,

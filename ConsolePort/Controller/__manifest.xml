@@ -4,6 +4,7 @@
 	<Script file="Input.lua"/>
 	<Script file="Pager.lua"/>
 	<Script file="Layers.lua"/>
+	<Script file="PageSwap.lua"/>
 	<Script file="Radial.lua"/>
 	<Script file="Mouse.lua"/>
 	<Script file="Movement.lua"/>
