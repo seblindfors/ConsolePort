@@ -87,13 +87,29 @@ function Modules:IsLoaded(entry)
 	return C_AddOns.IsAddOnLoaded(entry.addon)
 end
 
-function Modules:SetEnabled(entry, enabled)
+-- @param deferReload : leave the reload prompt to the caller
+function Modules:SetEnabled(entry, enabled, deferReload)
 	if enabled then
 		C_AddOns.EnableAddOn(entry.addon, self:GetCharacter())
 	else
 		C_AddOns.DisableAddOn(entry.addon, self:GetCharacter())
 	end
-	self:OnEnableChanged(entry, not not enabled)
+	self:OnEnableChanged(entry, not not enabled, deferReload)
+end
+
+function Modules:IsPendingReload(entry)
+	return self:IsLoaded(entry) and not self:IsEnabled(entry);
+end
+
+-- @return names : display names of the modules a reload switches off
+function Modules:GetPendingReload()
+	local names = {};
+	for _, entry in self:Enumerate() do
+		if self:IsPendingReload(entry) then
+			names[#names + 1] = (self:GetInfo(entry));
+		end
+	end
+	return names;
 end
 
 function Modules:Load(entry)
@@ -106,9 +122,9 @@ function Modules:Load(entry)
 	return loaded;
 end
 
-function Modules:PromptReload(entry)
+function Modules:PromptReload(names)
 	CPAPI.Popup('ConsolePort_Module_Reload', {
-		text      = L('%s will be disabled the next time the interface is reloaded.', (self:GetInfo(entry)));
+		text      = L('%s will be disabled the next time the interface is reloaded.', table.concat(names, ', '));
 		button1   = RELOADUI;
 		button2   = CANCEL;
 		timeout   = 0;
@@ -117,11 +133,11 @@ function Modules:PromptReload(entry)
 	})
 end
 
-function Modules:OnEnableChanged(entry, enabled)
+function Modules:OnEnableChanged(entry, enabled, deferReload)
 	if enabled then
 		db:RunSafe(self.Load, self, entry)
-	elseif self:IsLoaded(entry) then
-		self:PromptReload(entry)
+	elseif self:IsLoaded(entry) and not deferReload then
+		self:PromptReload({ (self:GetInfo(entry)) })
 	end
 end
 

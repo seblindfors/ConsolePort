@@ -20,6 +20,14 @@ local ENTRIES = {
 local Row = {};
 ---------------------------------------------------------------
 
+local function getStateText(entry, installed, enabled)
+	return
+		(not installed and GRAY_FONT_COLOR:WrapTextInColorCode(L'Not installed')) or
+		(enabled and GREEN_FONT_COLOR:WrapTextInColorCode(L'On')) or
+		(Modules:IsPendingReload(entry) and ORANGE_FONT_COLOR:WrapTextInColorCode(L'Off after reload')) or
+		GRAY_FONT_COLOR:WrapTextInColorCode(L'Off');
+end
+
 function Row:OnLoad()
 	self.InnerContent.Selected:SwapAtlas('glues-characterselect-card-glow')
 	self.InnerContent.SelectedHighlight:SwapAtlas('glues-characterselect-card-glow')
@@ -38,10 +46,7 @@ function Row:Update()
 	self:SetEnabled(installed)
 	self:SetChecked(enabled)
 	self:OnButtonStateChanged()
-	self.State:SetText(
-		(not installed and GRAY_FONT_COLOR:WrapTextInColorCode(L'Not installed')) or
-		(enabled and GREEN_FONT_COLOR:WrapTextInColorCode(L'On')) or
-		GRAY_FONT_COLOR:WrapTextInColorCode(L'Off'))
+	self.State:SetText(getStateText(self.entry, installed, enabled))
 end
 
 function Row:OnEnter()
@@ -51,7 +56,7 @@ function Row:OnEnter()
 end
 
 function Row:OnClick()
-	Modules:SetEnabled(self.entry, self:GetChecked())
+	Modules:SetEnabled(self.entry, self:GetChecked(), true)
 	self:Update()
 	env:TriggerEvent('Features.OnFocus', self)
 end
@@ -172,10 +177,7 @@ function Detail:SetRow(row)
 	local enabled    = installed and Modules:IsEnabled(entry);
 	self.Name:SetText(name)
 	self.Desc:SetText(desc)
-	self.State:SetText(
-		(not installed and GRAY_FONT_COLOR:WrapTextInColorCode(L'Not installed')) or
-		(enabled and GREEN_FONT_COLOR:WrapTextInColorCode(L'On')) or
-		GRAY_FONT_COLOR:WrapTextInColorCode(L'Off'))
+	self.State:SetText(getStateText(entry, installed, enabled))
 
 	local anchor = self:SetEntries(installed and ENTRIES[entry.id] or {})
 	self.PresetLabel:ClearAllPoints()
@@ -264,6 +266,10 @@ function Continue:OnClick()
 	self:SetChecked(false)
 	CPAPI.SetTutorialComplete(TUTORIAL_ID)
 	Guide:AutoSelectContent()
+	local pending = Modules:GetPendingReload()
+	if ( #pending > 0 ) then
+		Modules:PromptReload(pending)
+	end
 end
 
 ---------------------------------------------------------------
