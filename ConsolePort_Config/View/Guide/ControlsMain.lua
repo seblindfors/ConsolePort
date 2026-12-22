@@ -17,11 +17,14 @@ local SET_ROWS = {
 };
 local DIAL_RADIUS, DIAL_HOLE, DIAL_SEGMENTS, DIAL_OVERLAP = 105, 0.42, 360, 2.4;
 local DIAL_TILT, DIAL_CAMERA, DIAL_FAR_DIM = 0.42, 2.5, 0.4;
-local DIAL_WIDTH, DIAL_HEADROOM, DIAL_DROP, DIAL_LABEL, DIAL_LEGEND = 260, 128, 84, 26, 52;
+local DIAL_WIDTH, DIAL_HEADROOM, DIAL_DROP, DIAL_LABEL, DIAL_LEGEND = 260, 128, 84, 26, 70;
 local DIAL_MODEL_WIDTH, DIAL_MODEL_HEIGHT, DIAL_MODEL_OFFSET = 160, 150, -26;
 local DIAL_STRAFE, DIAL_TURN = CreateColor(0.25, 0.55, 0.25), CreateColor(0.62, 0.26, 0.22);
+local DIAL_PEDAL, DIAL_PEDAL_TEXT, DIAL_PEDAL_ANGLE = CreateColor(0.24, 0.48, 0.80), CreateColor(0.45, 0.72, 1), 135;
+local DIAL_PEDAL_VAR = not db.Variables.mvmtBackpedalThreshold.hide and 'mvmtBackpedalThreshold' or nil;
 local DIAL_VARS  = { 'mvmtStrafeAngleTravel', 'mvmtStrafeAngleCombat' };
 local DIAL_NAMES = { L'Travel', L'Combat' };
+local DIAL_CONTROLS = { DIAL_VARS[1], DIAL_VARS[2], DIAL_PEDAL_VAR };
 local SETTINGS_HEIGHT, CONTROL_HEIGHT = 360, 52;
 local DIAGRAM_SIZE, DIAGRAM_SOURCE_SIZE, DIAGRAM_MARK_SIZE, DIAGRAM_FOOTER = 340, 450, 24, 40;
 local DIAGRAM_MARKS = {
@@ -38,7 +41,8 @@ local function ModifyListSetting(self)
 	self.Text:SetPoint('LEFT', 8, 0)
 	if self.Input then
 		self.Input:SetWidth(min(self.Input:GetWidth(), self:GetWidth() * 0.4))
-		self.Input:SetPoint('RIGHT', 4, 0)
+		local isSlider = self.Input.High;
+		self.Input:SetPoint('RIGHT', isSlider and -40 or 4, isSlider and -6 or 0)
 	end
 	if self.Icon then
 		self.Icon:ClearAllPoints()
@@ -359,24 +363,33 @@ local function projectDial(gx, gy)
 	return gx * radius, gy * DIAL_TILT * radius, depth;
 end
 
-local function createDialSegment(dial, index)
+local function placeDialSegment(dial, line, inner, outer)
 	local step  = math.pi * 2 / DIAL_SEGMENTS;
-	local angle = (index - 0.5) * step;
-	local sin, cos, mid = math.sin(angle), math.cos(angle), (1 + DIAL_HOLE) / 2;
-	local x1, y1, d1 = projectDial(sin * DIAL_HOLE, cos * DIAL_HOLE)
-	local x2, y2, d2 = projectDial(sin, cos)
+	local angle = (line.index - 0.5) * step;
+	local sin, cos, mid = math.sin(angle), math.cos(angle), (inner + outer) / 2;
+	local x1, y1, d1 = projectDial(sin * inner, cos * inner)
+	local x2, y2, d2 = projectDial(sin * outer, cos * outer)
 	local ax, ay = projectDial(math.sin(angle - step / 2) * mid, math.cos(angle - step / 2) * mid)
 	local bx, by = projectDial(math.sin(angle + step / 2) * mid, math.cos(angle + step / 2) * mid)
 	local length = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
 	local dx, dy, cx, cy = (x2 - x1) / length, (y2 - y1) / length, bx - ax, by - ay;
 	local along  = cx * dx + cy * dy;
-	local line   = dial:CreateLine(nil, 'ARTWORK')
 	line:SetThickness(math.sqrt((cx - along * dx) ^ 2 + (cy - along * dy) ^ 2) * DIAL_OVERLAP)
 	line:SetStartPoint('CENTER', dial.Origin, x1, y1)
 	line:SetEndPoint('CENTER', dial.Origin, x2, y2)
-	line.angle = math.deg(math.min(angle, math.pi * 2 - angle))
 	line.shade = 1 - DIAL_FAR_DIM * (1 - (d1 + d2) / 2);
+end
+
+local function createDialSegment(dial, index, sublevel)
+	local angle = (index - 0.5) * math.pi * 2 / DIAL_SEGMENTS;
+	local line  = dial:CreateLine(nil, 'ARTWORK', nil, sublevel)
+	line.index = index;
+	line.angle = math.deg(math.min(angle, math.pi * 2 - angle))
 	return line;
+end
+
+local function setDialColor(line, color)
+	line:SetColorTexture(color.r * line.shade, color.g * line.shade, color.b * line.shade, 1)
 end
 
 local function setDialModel(model)
@@ -395,9 +408,14 @@ function OptionsContainer:CreateDials()
 		dial.Origin = CreateFrame('Frame', nil, dial)
 		dial.Origin:SetSize(1, 1)
 		dial.Origin:SetPoint('CENTER', dial, 'TOP', 0, -DIAL_HEADROOM)
-		dial.segments = {};
+		dial.segments, dial.pedals = {}, {};
 		for k = 1, DIAL_SEGMENTS do
-			dial.segments[k] = createDialSegment(dial, k)
+			local line = createDialSegment(dial, k, 0)
+			placeDialSegment(dial, line, DIAL_HOLE, 1)
+			dial.segments[k] = line;
+			if ( DIAL_PEDAL_VAR and line.angle > DIAL_PEDAL_ANGLE ) then
+				tinsert(dial.pedals, createDialSegment(dial, k, 1))
+			end
 		end
 		dial.Model = CreateFrame('PlayerModel', nil, dial)
 		dial.Model:SetSize(DIAL_MODEL_WIDTH, DIAL_MODEL_HEIGHT)
@@ -410,23 +428,38 @@ function OptionsContainer:CreateDials()
 		dials[i] = dial;
 		db:RegisterCallback('Settings/'..DIAL_VARS[i], self.UpdateDials, self)
 	end
+	local legend = {
+		GREEN_FONT_COLOR:WrapTextInColorCode(L'Stick in green: you keep facing ahead and strafe.');
+		RED_FONT_COLOR:WrapTextInColorCode(L'Stick in red: you turn and run that way.');
+	};
+	if DIAL_PEDAL_VAR then
+		tinsert(legend, DIAL_PEDAL_TEXT:WrapTextInColorCode(L'Stick pulled back a little, in blue: you back up.'))
+		db:RegisterCallback('Settings/'..DIAL_PEDAL_VAR, self.UpdateDials, self)
+	end
 	dials.Legend = Guide.CreateText(dials, LAYOUT_FRAME_WIDTH)
 	dials.Legend:SetFontObject(GameFontHighlightMed2)
 	dials.Legend:SetPoint('BOTTOMLEFT')
-	dials.Legend:SetText(('%s\n%s'):format(
-		GREEN_FONT_COLOR:WrapTextInColorCode(L'Stick in green: you keep facing ahead and strafe.'),
-		RED_FONT_COLOR:WrapTextInColorCode(L'Stick in red: you turn and run that way.')))
+	dials.Legend:SetText(table.concat(legend, '\n'))
 	return dials;
 end
 
 function OptionsContainer:UpdateDials()
 	local dials = self.Dials;
 	if not dials or not dials:IsShown() then return end;
+	local threshold = DIAL_PEDAL_VAR and db(DIAL_PEDAL_VAR) or 0;
+	local reach = DIAL_HOLE + (1 - DIAL_HOLE) * threshold;
 	for i, dial in ipairs(dials) do
 		local value = db(DIAL_VARS[i])
 		for _, line in ipairs(dial.segments) do
-			local color = line.angle <= value and DIAL_STRAFE or DIAL_TURN;
-			line:SetColorTexture(color.r * line.shade, color.g * line.shade, color.b * line.shade, 1)
+			setDialColor(line, line.angle <= value and DIAL_STRAFE or DIAL_TURN)
+		end
+		for _, line in ipairs(dial.pedals) do
+			local shown = threshold > 0 and line.angle > value;
+			line:SetShown(shown)
+			if shown then
+				placeDialSegment(dial, line, DIAL_HOLE, reach)
+				setDialColor(line, DIAL_PEDAL)
+			end
 		end
 		dial.Name:SetText(('%s  %s'):format(dial.name, NORMAL_FONT_COLOR:WrapTextInColorCode(L('%d degrees', value))))
 	end
@@ -830,7 +863,7 @@ local SchemeContent = {}; do
 	})
 
 	local function GetMovementVars()
-		return { 'mvmtAnalog', 'mvmtStrafeAngleTravel', 'mvmtStrafeAngleCombat' };
+		return { 'mvmtAnalog', DIAL_VARS[1], DIAL_VARS[2], DIAL_PEDAL_VAR };
 	end
 
 	local HasMovement = GenerateClosure(HasVars, GetMovementVars());
@@ -860,15 +893,15 @@ local SchemeContent = {}; do
 		return vars;
 	end
 
-	local TankMvmt   = { true,   0, 180 };
-	local TankTrial  = { true, 180, 180 };
-	local BlncMvmt   = { true, 115, 115 };
-	local FollowMvmt = { true,   0,   0 };
+	local TankMvmt   = { true,   0, 180, 0.6 };
+	local TankTrial  = { true, 180, 180, 0.6 };
+	local BlncMvmt   = { true, 115, 115, 0.6 };
+	local FollowMvmt = { true,   0,   0,   0 };
 
 	tinsert(SchemeContent, {
 		-- Row 3: Movement
 		dials    = true;
-		controls = DIAL_VARS;
+		controls = DIAL_CONTROLS;
 		text = TUTORIAL_TITLE2 or L'Movement';
 		desc = L.CONTROLS_MOVEMENT_DESC;
 		type = TrialButton;
