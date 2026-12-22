@@ -35,7 +35,7 @@
 								</KeyValues>
 								<Frames>
 									<Frame parentKey="Settings" inherits="CPConfigScrollBox">
-										<Size x="540" y="360"/>
+										<Size x="679" y="360"/>
 										<KeyValues>
 											<KeyValue key="layoutIndex" value="3" type="number"/>
 											<KeyValue key="paddingLeft" value="0" type="number"/>

@@ -5,8 +5,8 @@ local Guide = env:GetContextPanel();
 -- Helpers
 ---------------------------------------------------------------
 local CONTENT_WIDTH = 460;
-local LAYOUT_FRAME_WIDTH = 540;
-local VALUE_ROW_HEIGHT, VALUE_HEAD_WIDTH, CURSOR_OFFSET = 34, 130, 18;
+local LAYOUT_FRAME_WIDTH = 679;
+local VALUE_ROW_HEIGHT, VALUE_HEAD_WIDTH, CURSOR_OFFSET = 40, 130, 18;
 local SET_SLOT_SIZE, SET_SLOT_SPACING, SET_LABEL_WIDTH, SET_ROW_HEIGHT = 34, 8, 150, 44;
 local SET_BUTTONS = { 'PAD1', 'PAD2', 'PAD3', 'PAD4', 'PADDLEFT', 'PADDUP', 'PADDRIGHT', 'PADDDOWN' };
 local SET_ROWS = {
@@ -27,6 +27,7 @@ local DIAL_NAMES = { L'Travel', L'Combat' };
 local DIAL_CONTROLS = { DIAL_VARS[1], DIAL_VARS[2], DIAL_PEDAL_VAR };
 local SETTINGS_HEIGHT, CONTROL_HEIGHT = 360, 52;
 local DIAGRAM_SIZE, DIAGRAM_SOURCE_SIZE, DIAGRAM_MARK_SIZE, DIAGRAM_FOOTER = 340, 450, 24, 40;
+local DIAGRAM_TOP_PADDING = -32;
 local DIAGRAM_MARKS = {
 	{ cvar = 'GamePadEmulateShift';     text = L'Shift';       color = NORMAL_FONT_COLOR };
 	{ cvar = 'GamePadEmulateCtrl';      text = L'Ctrl';        color = NORMAL_FONT_COLOR };
@@ -404,7 +405,7 @@ function OptionsContainer:CreateDials()
 	for i, name in ipairs(DIAL_NAMES) do
 		local dial = CreateFrame('Frame', nil, dials)
 		dial:SetSize(DIAL_WIDTH, DIAL_HEADROOM + DIAL_DROP)
-		dial:SetPoint('TOPLEFT', (i - 1) * (LAYOUT_FRAME_WIDTH - DIAL_WIDTH), 0)
+		dial:SetPoint('TOP', dials, 'TOPLEFT', (i - 0.5) * LAYOUT_FRAME_WIDTH / 2, 0)
 		dial.Origin = CreateFrame('Frame', nil, dial)
 		dial.Origin:SetSize(1, 1)
 		dial.Origin:SetPoint('CENTER', dial, 'TOP', 0, -DIAL_HEADROOM)
@@ -438,6 +439,7 @@ function OptionsContainer:CreateDials()
 	end
 	dials.Legend = Guide.CreateText(dials, LAYOUT_FRAME_WIDTH)
 	dials.Legend:SetFontObject(GameFontHighlightMed2)
+	dials.Legend:SetJustifyH('CENTER')
 	dials.Legend:SetPoint('BOTTOMLEFT')
 	dials.Legend:SetText(table.concat(legend, '\n'))
 	return dials;
@@ -487,7 +489,7 @@ end
 
 function OptionsContainer:CreateDiagram()
 	local diagram = CreateFrame('Frame', nil, self)
-	diagram.layoutIndex, diagram.topPadding = 130, 8;
+	diagram.layoutIndex, diagram.topPadding = 130, DIAGRAM_TOP_PADDING;
 	diagram:SetSize(LAYOUT_FRAME_WIDTH, DIAGRAM_SIZE + DIAGRAM_FOOTER)
 	diagram.Splash = diagram:CreateTexture(nil, 'ARTWORK')
 	diagram.Splash:SetSize(DIAGRAM_SIZE, DIAGRAM_SIZE)
@@ -507,13 +509,28 @@ function OptionsContainer:CreateDiagram()
 	return diagram;
 end
 
+local function separateDiagramMarks(marks)
+	for i, a in ipairs(marks) do
+		for k = i + 1, #marks do
+			local b = marks[k];
+			local dx, dy = b.x - a.x, b.y - a.y;
+			local distance = math.sqrt(dx * dx + dy * dy)
+			if ( distance > 0 and distance < DIAGRAM_MARK_SIZE ) then
+				local push = (DIAGRAM_MARK_SIZE - distance) / 2 / distance;
+				a.x, a.y = a.x - dx * push, a.y - dy * push;
+				b.x, b.y = b.x + dx * push, b.y + dy * push;
+			end
+		end
+	end
+end
+
 function OptionsContainer:SetDiagramShown(shown)
 	local device = Gamepad.Active;
 	if not shown or not device or not device.Layout then
 		return self.Diagram and self.Diagram:Hide()
 	end
 	self.Diagram = self.Diagram or self:CreateDiagram()
-	local diagram, scale, entries = self.Diagram, DIAGRAM_SIZE / DIAGRAM_SOURCE_SIZE, {};
+	local diagram, scale, entries, placed = self.Diagram, DIAGRAM_SIZE / DIAGRAM_SOURCE_SIZE, {}, {};
 	diagram.Splash:SetTexture(env:GetSplashTexture(device))
 	for i, info in ipairs(DIAGRAM_MARKS) do
 		local mark, button = diagram.marks[i], GetCVar(info.cvar);
@@ -521,11 +538,16 @@ function OptionsContainer:SetDiagramShown(shown)
 		mark:SetShown(position ~= nil)
 		mark.Icon:SetShown(position ~= nil)
 		if position then
-			mark:ClearAllPoints()
-			mark:SetPoint('CENTER', diagram.Splash, 'CENTER', position[1] * position[3] * scale, position[4] * scale)
+			mark.x, mark.y = position[1] * position[3] * scale, position[4] * scale;
+			placed[#placed + 1] = mark;
 			Gamepad.SetIconToTexture(mark.Icon, button)
 			entries[#entries + 1] = ('%s  %s'):format(db.Hotkeys:GetButtonSlug(device, button, '', nil, true), info.text);
 		end
+	end
+	separateDiagramMarks(placed)
+	for _, mark in ipairs(placed) do
+		mark:ClearAllPoints()
+		mark:SetPoint('CENTER', diagram.Splash, 'CENTER', mark.x, mark.y)
 	end
 	diagram.Legend:SetText(table.concat(entries, '    '))
 	diagram:Show()

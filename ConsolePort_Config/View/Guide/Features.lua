@@ -4,7 +4,7 @@ local TUTORIAL_ID = 'ModuleSelection';
 local PRESET_BUTTON_HEIGHT = 30;
 local ROW_WIDTH, ROW_HEIGHT, ROW_SPACING = 455, 50, 8;
 local COLUMN_LEFT, TEXT_WIDTH, LIST_OFFSET = 36, 455, -24;
-local DETAIL_GAP, DETAIL_WIDTH, DETAIL_SPACING = 52, 620, 14;
+local DETAIL_GAP, DETAIL_WIDTH, DETAIL_SPACING = 52, 679, 14;
 local ENTRY_HEAD_WIDTH, ENTRY_IMAGE_SIZE, ENTRY_SPACING, ENTRY_PADDING, ENTRY_GUTTER = 130, 96, 6, 8, 48;
 local Custom = db.Bindings.Custom;
 local ENTRIES = {
@@ -295,7 +295,7 @@ function Features:OnLoad()
 	end
 
 	self.Detail = CreateFrame('Frame', nil, scrollChild)
-	self.Detail:SetPoint('TOPLEFT', self.firstRow, 'TOPRIGHT', DETAIL_GAP, 0)
+	self.Detail:SetPoint('TOPLEFT', self.Title, 'TOPLEFT', ROW_WIDTH + DETAIL_GAP, 0)
 	CPAPI.Specialize(self.Detail, Detail)
 	CPAPI.Start(self)
 end
