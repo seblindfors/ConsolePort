@@ -38,4 +38,5 @@
 	</Frame>
 
 	<Script file="Features.lua"/>
+	<Script file="Targeting.lua"/>
 </Ui>

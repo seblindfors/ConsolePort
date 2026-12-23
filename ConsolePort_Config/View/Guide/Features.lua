@@ -1,13 +1,12 @@
 local env, db, _, L = CPAPI.GetEnv(...);
 local Guide, Modules = env:GetContextPanel(), db.Modules;
-local TUTORIAL_ID = 'ModuleSelection';
 local PRESET_BUTTON_HEIGHT = 30;
 local ROW_WIDTH, ROW_HEIGHT, ROW_SPACING = 455, 50, 8;
 local COLUMN_LEFT, TEXT_WIDTH, LIST_OFFSET = 36, 455, -24;
 local DETAIL_GAP, DETAIL_WIDTH, DETAIL_SPACING = 52, 679, 14;
 local ENTRY_HEAD_WIDTH, ENTRY_IMAGE_SIZE, ENTRY_SPACING, ENTRY_PADDING, ENTRY_GUTTER = 130, 96, 6, 8, 48;
 local PICTURE_WIDTH, PICTURE_HEIGHT, PICTURE_GAP, PICTURE_BORDER = 400, 200, 20, 1;
-local TIP_HEAD_WIDTH, TIP_NAME_WIDTH, TIP_SPACING, TIP_MIN_HEIGHT = 124, 112, 8, 22;
+local TIP_HEAD_WIDTH, TIP_NAME_WIDTH, TIP_SPACING = 124, 112, 8;
 local PICTURE = [[Interface\AddOns\ConsolePort_Config\Assets\Feature_%s]];
 local Custom = db.Bindings.Custom;
 
@@ -72,9 +71,6 @@ local FEATURES = {
 				slug = CONTEXT;
 			};
 		};
-	};
-	Target = {
-		entries = { Custom.EasyMotion, Custom.RaidCursorToggle, Custom.TargetRing };
 	};
 	Cursor = {
 		picture = 'Cursor';
@@ -222,42 +218,10 @@ function Detail:OnLoad()
 	self.presets, self.entries, self.tips = {}, {}, {};
 end
 
----------------------------------------------------------------
-local Tip = {};
----------------------------------------------------------------
-
-function Tip:OnLoad()
-	local textWidth = DETAIL_WIDTH - TIP_HEAD_WIDTH - TIP_NAME_WIDTH;
-	self.Head = self:CreateFontString(nil, 'ARTWORK', 'GameFontDisableMed2')
-	self.Head:SetPoint('TOPLEFT')
-	self.Head:SetWidth(TIP_HEAD_WIDTH)
-	self.Head:SetJustifyH('LEFT')
-	self.Name = self:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
-	self.Name:SetPoint('TOPLEFT', TIP_HEAD_WIDTH, 0)
-	self.Name:SetWidth(TIP_NAME_WIDTH)
-	self.Name:SetJustifyH('LEFT')
-	self.Text = Guide.CreateText(self, textWidth)
-	self.Text:SetFontObject(GameFontHighlightMed2)
-	self.Text:SetTextColor(LIGHTGRAY_FONT_COLOR:GetRGB())
-	self.Text:SetPoint('TOPLEFT', TIP_HEAD_WIDTH + TIP_NAME_WIDTH, 0)
-end
-
--- @param headWidth : width of the glyph column, 0 when no tip of the list has glyphs
-function Tip:SetTip(tip, headWidth)
-	self.Head:SetText(tip.slug and tip.slug() or '')
-	self.Name:SetPoint('TOPLEFT', headWidth, 0)
-	self.Text:SetPoint('TOPLEFT', headWidth + TIP_NAME_WIDTH, 0)
-	self.Text:SetWidth(DETAIL_WIDTH - headWidth - TIP_NAME_WIDTH)
-	self.Name:SetText(tip.name)
-	self.Text:SetText(type(tip.text) == 'function' and tip.text() or tip.text)
-	self:SetSize(DETAIL_WIDTH, math.max(TIP_MIN_HEIGHT, self.Name:GetStringHeight(), self.Text:GetStringHeight()))
-end
-
 function Detail:AcquireTip(index)
 	local tip = self.tips[index];
 	if not tip then
-		tip = CreateFrame('Frame', nil, self)
-		CPAPI.Specialize(tip, Tip)
+		tip = Guide.CreateTip(self)
 		self.tips[index] = tip;
 	end
 	return tip;
@@ -271,7 +235,7 @@ function Detail:SetTips(tips, label)
 	end
 	for i, data in ipairs(tips) do
 		local tip = self:AcquireTip(i)
-		tip:SetTip(data, headWidth)
+		tip:SetTip(data, DETAIL_WIDTH, headWidth, TIP_NAME_WIDTH)
 		tip:ClearAllPoints()
 		tip:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, offset)
 		tip:Show()
@@ -290,12 +254,6 @@ function Detail:SetPicture(picture, caption)
 	self.PictureBorder:SetShown(picture ~= nil)
 	self.Picture:SetTexture(picture and PICTURE:format(picture))
 	self.Caption:SetText(picture and caption or '')
-end
-
-local function getFirstParagraph(text)
-	if not text then return '' end;
-	text = strtrim(CPAPI.FormatLongText(text))
-	return text:match('^(.-)\n\n') or text;
 end
 
 ---------------------------------------------------------------
@@ -332,7 +290,7 @@ function Entry:SetBinding(binding)
 	self.Name:SetText(env:GetBindingName(binding))
 	self.Text:SetWidth(DETAIL_WIDTH - ENTRY_HEAD_WIDTH - ENTRY_PADDING * 2
 		- (image and ENTRY_IMAGE_SIZE + ENTRY_PADDING or ENTRY_GUTTER))
-	self.Text:SetText(getFirstParagraph(info.desc))
+	self.Text:SetText(Guide.GetFirstParagraph(info.desc))
 	self.Image:SetShown(image ~= nil)
 	self.Image:SetTexture(image and image.file)
 	self:SetSize(DETAIL_WIDTH, ENTRY_PADDING * 2 + math.max(
@@ -503,12 +461,7 @@ local Continue = {};
 
 function Continue:OnClick()
 	self:SetChecked(false)
-	CPAPI.SetTutorialComplete(TUTORIAL_ID)
 	Guide:StepContent(1)
-	local pending = Modules:GetPendingReload()
-	if ( #pending > 0 ) then
-		Modules:PromptReload(pending)
-	end
 end
 
 function Continue:OnEnter()
@@ -576,7 +529,7 @@ end
 ---------------------------------------------------------------
 -- Content
 ---------------------------------------------------------------
-do local TutorialIncomplete, HasActiveDevice = env.TutorialPredicate(TUTORIAL_ID), env.HasActiveDevice();
+do local TutorialIncomplete, HasActiveDevice = env.TutorialPredicate('ModuleSelection'), env.HasActiveDevice();
 
 	local function ShowFeaturesPredicate()
 		return HasActiveDevice() and TutorialIncomplete();

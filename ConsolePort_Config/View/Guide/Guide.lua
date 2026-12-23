@@ -48,14 +48,16 @@ end
 
 function MenuFlyout:Populate(content)
 	self:SetupMenu(function(dropdown, rootDescription)
+		local listed;
 		for _, item in ipairs(content) do
 			if item.canShow() then
 				for step, index in ipairs(item.steps) do
-					if ( index ~= item.steps[step - 1] ) then
+					if ( index ~= listed ) then
 						rootDescription:CreateButton(('%d  %s'):format(index, STEP_NAMES[index]), function()
 							dropdown:GetParent():SetContent(item, step)
 						end)
 					end
+					listed = index;
 				end
 			end
 		end
@@ -299,6 +301,49 @@ function Guide.CreateText(parent, width)
 	text:SetSpacing(3)
 	text:SetWidth(width)
 	return text;
+end
+
+function Guide.GetFirstParagraph(text)
+	if not text then return '' end;
+	text = strtrim(CPAPI.FormatLongText(text))
+	return text:match('^(.-)\n\n') or text;
+end
+
+---------------------------------------------------------------
+local Tip, TIP_MIN_HEIGHT = {}, 22;
+---------------------------------------------------------------
+
+function Tip:OnLoad()
+	self.Head = self:CreateFontString(nil, 'ARTWORK', 'GameFontDisableMed2')
+	self.Head:SetPoint('TOPLEFT')
+	self.Head:SetJustifyH('LEFT')
+	self.Name = self:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+	self.Name:SetJustifyH('LEFT')
+	self.Text = Guide.CreateText(self, 1)
+	self.Text:SetFontObject(GameFontHighlightMed2)
+	self.Text:SetTextColor(LIGHTGRAY_FONT_COLOR:GetRGB())
+end
+
+-- @param tip       : { name, text, slug }, where text and slug may be functions
+-- @param width     : width of the row
+-- @param headWidth : width of the glyph column, 0 when no tip of the list has glyphs
+-- @param nameWidth : width of the name column
+function Tip:SetTip(tip, width, headWidth, nameWidth)
+	self.Head:SetWidth(math.max(headWidth, 1))
+	self.Head:SetText(tip.slug and tip.slug() or '')
+	self.Name:SetPoint('TOPLEFT', headWidth, 0)
+	self.Name:SetWidth(nameWidth)
+	self.Name:SetText(tip.name)
+	self.Text:SetPoint('TOPLEFT', headWidth + nameWidth, 0)
+	self.Text:SetWidth(width - headWidth - nameWidth)
+	self.Text:SetText(type(tip.text) == 'function' and tip.text() or tip.text)
+	self:SetSize(width, math.max(TIP_MIN_HEIGHT, self.Name:GetStringHeight(), self.Text:GetStringHeight()))
+end
+
+function Guide.CreateTip(parent)
+	local tip = CreateFrame('Frame', nil, parent)
+	CPAPI.Specialize(tip, Tip)
+	return tip;
 end
 
 function Guide.CreateAtlasMarkup(text, atlas, color, size)
