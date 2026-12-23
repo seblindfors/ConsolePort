@@ -115,7 +115,9 @@ function Wiring:GetDefaults(sets)
 		return list;
 	end
 	rules[KEYBOARD_MAIN] = Stances(NUM_ACTIONBAR_PAGES + 1)
-	tinsert(rules[KEYBOARD_MAIN], { condition = 'bar:2'; bar = 2 })
+	if sets or not gp then
+		tinsert(rules[KEYBOARD_MAIN], { condition = 'bar:2'; bar = 2 })
+	end
 	if gp then
 		rules[gp.BarOffset + 1] = Stances(gp.BarOffset + gp.Stance.Bar)
 	end
