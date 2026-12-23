@@ -272,6 +272,11 @@ function Continue:OnClick()
 	end
 end
 
+function Continue:OnEnter()
+	CPCardSmallMixin.OnEnter(self)
+	Guide:SetHints('PAD1', CONTINUE, 'PAD2', L'Back')
+end
+
 ---------------------------------------------------------------
 local Features = {};
 ---------------------------------------------------------------

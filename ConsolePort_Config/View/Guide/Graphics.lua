@@ -61,13 +61,6 @@ function DeviceProfile:OnLeave()
 	env:TriggerEvent('Graphics.FocusDevice', nil)
 end
 
-function DeviceProfile:OnActivate()
-	env.Elements.DeviceProfile.OnActivate(self)
-	if IsModifierKeyDown() or not self:GetDevice() then return end;
-	CPAPI.SetTutorialComplete('GamepadGraphics')
-	Guide:AutoSelectContent()
-end
-
 function DeviceProfile:Update()
 	local device = self:GetDevice()
 	if not device then return end;
@@ -120,6 +113,25 @@ function Icons:SetDevice(device)
 end
 
 ---------------------------------------------------------------
+local Continue = {};
+---------------------------------------------------------------
+
+function Continue:OnClick()
+	self:SetChecked(false)
+	if not db.Gamepad.Active and defaultDevice then
+		defaultDevice:Activate()
+	end
+	if not db.Gamepad.Active then return end;
+	CPAPI.SetTutorialComplete('GamepadGraphics')
+	Guide:AutoSelectContent()
+end
+
+function Continue:OnEnter()
+	CPCardSmallMixin.OnEnter(self)
+	Guide:SetHints('PAD1', CONTINUE)
+end
+
+---------------------------------------------------------------
 local Graphics = CreateFromMixins(env.Mixin.UpdateStateTimer)
 ---------------------------------------------------------------
 
@@ -135,6 +147,7 @@ function Graphics:OnLoad()
 
 	env:RegisterCallback('Graphics.FocusDevice', self.OnFocusDevice, self)
 
+	CPAPI.SpecializeOnce(self.Continue, Continue)
 	CPAPI.Specialize(self.Icons, Icons)
 	self.Icons.Header.Text:SetText(L'Your buttons will look like this')
 
@@ -153,6 +166,7 @@ end
 function Graphics:OnShow()
 	Guide:SetStep(1)
 	Guide:SetBack(nil)
+	Guide:AnchorToFooter(self.Continue)
 
 	local dataProvider = self.Settings:GetDataProvider()
 	dataProvider:Flush()

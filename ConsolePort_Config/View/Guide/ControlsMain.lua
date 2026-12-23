@@ -775,7 +775,6 @@ local SchemeContent = {}; do
 			text      = CUSTOM;
 			desc      = L.CONTROLS_MODIFIERS_CUSTOM;
 			advanced  = true;
-			editor    = true;
 			subscribe = GetModifierCVars();
 			predicate = function()
 				return  not HasModifiers(LeftHandModifiers)
@@ -862,7 +861,6 @@ local SchemeContent = {}; do
 			text      = CUSTOM;
 			desc      = L.CONTROLS_MOUSE_CUSTOM;
 			advanced  = true;
-			editor    = true;
 			subscribe = GetMouseButtonCVars();
 			predicate = function()
 				return  not HasMouseButtons(RegularMouseSetup)
@@ -1124,6 +1122,7 @@ local SchemeContent = {}; do
 
 	local BOUND_ICON = [[Interface\AddOns\ConsolePort_Config\Assets\Controls_Bindings.png]];
 	local BLANK_ICON = [[Interface\AddOns\ConsolePort_Config\Assets\Controls_Empty.png]];
+	local BASIC_PAGING = L'One set of bars. Only the main bar changes, for stances, vehicles and possession.';
 	local LAYOUT_CARDS = {
 		Native = {
 			icon  = BOUND_ICON;
@@ -1138,12 +1137,12 @@ local SchemeContent = {}; do
 		Legacy = {
 			icon  = BOUND_ICON;
 			brief = L'ConsolePort bindings for your gamepad. Only the main bar pages.';
-			desc  = L'One set of bars. Only the main bar changes, for stances, vehicles and possession.';
+			desc  = BASIC_PAGING;
 		};
 		Blank = {
 			icon  = BLANK_ICON;
 			brief = L'No buttons bound. Build your own from scratch.';
-			desc  = L'Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.';
+			desc  = ('%s\n\n%s'):format(L'Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.', BASIC_PAGING);
 			advanced = true;
 		};
 	};
@@ -1322,12 +1321,22 @@ function Continue:OnClick()
 	self:GetParent():Advance()
 end
 
+function Continue:OnEnter()
+	CPCardSmallMixin.OnEnter(self)
+	self:GetParent():OnContinueFocus(true)
+end
+
+function Continue:OnLeave()
+	CPCardSmallMixin.OnLeave(self)
+	self:GetParent():OnContinueFocus(false)
+end
+
 ---------------------------------------------------------------
 local Controls = {};
 ---------------------------------------------------------------
 local TutorialIncomplete = env.TutorialPredicate('ControlScheme');
 local ROW_HEIGHT, ROW_GAP, ROW_GAP_SINGLE, INFO_OFFSET, INFO_GAP = 166, -20, 8, -57, 28;
-local COLUMN_LEFT, PICK_ADVANCE_DELAY, CARD_ROW_ADVANCE = 36, 0.35, 158;
+local COLUMN_LEFT, CARD_ROW_ADVANCE = 36, 158;
 local function isAvailable(data)
 	return not data.available or data.available()
 end
@@ -1429,7 +1438,6 @@ end
 
 function Controls:SetStep(step)
 	self.step = step;
-	self.advanceTimer = self.advanceTimer and self.advanceTimer:Cancel();
 	local info = Steps[step];
 	local isSingleRow = ( #info.rows == 1 );
 	local shown, topOffset = {}, isSingleRow and ROW_GAP_SINGLE or ROW_GAP;
@@ -1487,19 +1495,15 @@ end
 
 function Controls:OnPicked(button)
 	self.ColInfo:SetData(button, self.InfoAnchor, true)
-	if button.editor then return end;
-	local rows = Steps[self.step].rows;
-	for i, row in ipairs(rows) do
-		if ( row == button.row ) then
-			if rows[i + 1] then
-				return Guide.FocusNode(self:GetRowFocus(rows[i + 1]))
-			end
-			if ( #rows > 1 ) then
-				return Guide.FocusNode(self.Continue)
-			end
-			self.advanceTimer = C_Timer.NewTimer(PICK_ADVANCE_DELAY, GenerateClosure(self.Advance, self))
-			return;
-		end
+end
+
+function Controls:OnContinueFocus(hasFocus)
+	local info = Steps[self.step];
+	Guide:SetHints('PAD1', hasFocus and CONTINUE or info.select or L'Select', 'PAD2', L'Back')
+	if not hasFocus then return end;
+	local chosen = self:GetRowFocus(info.rows[1]);
+	if ( chosen ~= self.Continue ) then
+		self.ColInfo:SetData(chosen, self.InfoAnchor, true)
 	end
 end
 
@@ -1561,7 +1565,6 @@ function Controls:OnHide()
 	env:UnregisterCallback('Controls.ShowInformation', self)
 	env:UnregisterCallback('Controls.ShowVariables', self)
 	env:UnregisterCallback('Controls.OnPicked', self)
-	self.advanceTimer = self.advanceTimer and self.advanceTimer:Cancel();
 end
 
 function Controls:ShowInformation(shouldShow, row, col)
