@@ -41,6 +41,8 @@ Modules.Registry = {
 		addon    = CPAPI.TargetAddOn;
 		name     = 'Target';
 		desc     = 'Targeting tools: raid cursor, unit hotkeys and the target ring.';
+		hide     = true;
+		bindings = { 'EasyMotion', 'RaidCursorToggle', 'RaidCursorFocus', 'RaidCursorTarget', 'TargetRing' };
 	};
 	{	id       = 'Cursor';
 		addon    = CPAPI.CursorAddOn;
@@ -120,6 +122,25 @@ function Modules:Load(entry)
 			(entry.addon:gsub('_', ' ')), _G['ADDON_'..tostring(reason)])
 	end
 	return loaded;
+end
+
+-- @return needed : false for a module whose bindings are all without a key
+function Modules:IsNeeded(entry)
+	if not entry.bindings then return true end;
+	for _, id in ipairs(entry.bindings) do
+		if GetBindingKey(db.Bindings.Custom[id]) then
+			return true;
+		end
+	end
+	return false;
+end
+
+function Modules:LoadNeeded()
+	for _, entry in self:Enumerate() do
+		if ( self:IsEnabled(entry) and self:IsNeeded(entry) ) then
+			self:Load(entry)
+		end
+	end
 end
 
 function Modules:PromptReload(names)
@@ -262,10 +283,7 @@ end
 
 function Modules:OnDataLoaded()
 	self:MigrateFromSettings()
-	for _, entry in self:Enumerate() do
-		if self:IsEnabled(entry) then
-			self:Load(entry)
-		end
-	end
+	self:LoadNeeded()
+	db:RegisterSafeCallback('OnNewBindings', self.LoadNeeded, self)
 	return CPAPI.BurnAfterReading;
 end
