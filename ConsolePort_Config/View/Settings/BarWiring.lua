@@ -1058,6 +1058,227 @@ function Help:Refresh()
 end
 
 ---------------------------------------------------------------
+local Brief = {}; env.BarWiringBrief = Brief;
+---------------------------------------------------------------
+-- The wiring at a glance, read only. Left column: the first set
+-- of bars. Right column: one row per kind of page they show.
+local BRIEF_CARD_WIDTH, BRIEF_PAGE_LEFT  = 0.50, 0.62;
+local BRIEF_PAGE_HEIGHT, BRIEF_PAGE_GAP  = 46, 10;
+local BRIEF_ICON, BRIEF_LABEL, BRIEF_GAP = 28, 16, 22;
+local BRIEF_HEAD, BRIEF_TITLE            = 10, 22;
+local BRIEF_RULE, BRIEF_JACK             = 22, 18;
+local BRIEF_SOCKETS                      = 130;
+local BRIEF_ROW_SPLIT                    = 4;
+local BRIEF_KINDS = {
+	stance  = { name = L'Stance or form'; page = L'Stance bars'; info = L'One bar for each stance or form'; color = CABLE_COLORS[1] };
+	special = { name = L'Vehicle';        page = L'Vehicle bar'; info = L'Filled by the game';              color = CABLE_COLORS[2] };
+};
+
+local function GetBriefBars()
+	local gp = Actionbar.Gamepad;
+	if not gp then
+		return { Wiring:GetKeyboardMain() };
+	end
+	local bars = {};
+	for index = 1, ( gp.Stance.Bar - 1 ) / gp.Sets.Count do
+		bars[#bars + 1] = gp.BarOffset + index;
+	end
+	bars[#bars + 1] = gp.BarOffset + gp.Quick.Bar;
+	return bars;
+end
+
+local function GetBriefGrid(barID)
+	local count  = Actionbar:GetBarWidth(barID)
+	local perRow = ( count > BRIEF_ROW_SPLIT ) and count / 2 or count;
+	return perRow, math.ceil(count / perRow);
+end
+
+-- @return kind     : stance, special, page or other
+-- @return key      : identity of the rule on its bar
+-- @return name     : label of the rule
+-- @return color    : cable color
+-- @return pageKey  : identity of the row the cable ends on
+-- @return pageName : label of that row
+-- @return pageInfo : second line of that row, nil for a count of buttons
+local function GetBriefRule(rule)
+	local condition = rule.condition;
+	local kind = ( Wiring:IsSpecialPage(rule.bar) and 'special' )
+		or ( condition:match('^bonusbar:%d+$') and 'stance' );
+	local preset = BRIEF_KINDS[kind];
+	if preset then
+		return kind, kind, preset.name, preset.color, kind, preset.page, preset.info;
+	end
+	local page = tonumber(condition:match('^bar:(%d+)$'))
+	local set  = Actionbar:GetBarSet(rule.bar)
+	return page and 'page' or 'other', condition,
+		page and L('Page %d', page) or GetConditionName(condition),
+		page and CABLE_COLORS[( page % #CABLE_COLORS ) + 1] or GetConditionColor(condition),
+		set and ('set'..set) or rule.bar,
+		set and L('Set %d', set) or GetBarName(rule.bar);
+end
+
+function Brief:OnLoad()
+	self.Cards, self.Pages, self.Jacks, self.Lines = {}, {}, {}, {};
+	self.AcquireLine, self.DrawCable = Board.AcquireLine, Board.DrawCable;
+	self.Cables = CreateFrame('Frame', nil, self)
+	self.Cables:SetAllPoints()
+	self.Cables:EnableMouse(false)
+end
+
+function Brief:AcquireCard(index)
+	local card = self.Cards[index];
+	if not card then
+		card = CreateFrame('CheckButton', nil, self, 'CPCardBaseTemplate')
+		card:OnLoad()
+		card:EnableMouse(false)
+		card.Name = card:CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
+		card.Name:SetPoint('TOPLEFT', 12, -BRIEF_HEAD)
+		card.Idle = card:CreateFontString(nil, 'OVERLAY', 'GameFontDisable')
+		card.Idle:SetPoint('RIGHT', -14, 0)
+		card.Idle:SetText(L'Stays as it is')
+		card.Icons = CreateSlotIcons(card, NUM_ACTIONBAR_BUTTONS)
+		self.Cards[index] = card;
+	end
+	card:Show()
+	return card;
+end
+
+function Brief:AcquirePage(index)
+	local page = self.Pages[index];
+	if not page then
+		page = CreateFrame('CheckButton', nil, self, 'CPCardSmallTemplate')
+		page:OnLoad()
+		page:EnableMouse(false)
+		page.Jack = CreateFrame('Frame', nil, page)
+		page.Jack:SetSize(BRIEF_JACK, BRIEF_JACK)
+		page.Jack:SetPoint('LEFT', 10, 0)
+		CreateJackTexture(page.Jack)
+		page.Name = page:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
+		page.Name:SetPoint('TOPLEFT', ROW_TEXT_LEFT, -8)
+		page.Info = page:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')
+		page.Info:SetPoint('TOPLEFT', page.Name, 'BOTTOMLEFT', 0, -3)
+		self.Pages[index] = page;
+	end
+	page:Show()
+	return page;
+end
+
+function Brief:AcquireJack(index)
+	local jack = self.Jacks[index];
+	if not jack then
+		jack = CreateFrame('Frame', nil, self)
+		jack:SetSize(BRIEF_JACK, BRIEF_JACK)
+		CreateJackTexture(jack)
+		jack.Label = jack:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
+		jack.Label:SetPoint('RIGHT', jack, 'LEFT', -6, 0)
+		self.Jacks[index] = jack;
+	end
+	jack:Show()
+	return jack;
+end
+
+-- @return legend : { kind, name, color } of every kind of rule drawn
+function Brief:GetLegend()
+	return self.legend or {};
+end
+
+function Brief:Refresh()
+	local width = self:GetWidth()
+	if ( width <= 0 ) then return end;
+	local cardWidth = math.floor(width * BRIEF_CARD_WIDTH);
+	local pageLeft  = math.floor(width * BRIEF_PAGE_LEFT);
+
+	local cards, pages, pageOf, legend, drawn, extent = {}, {}, {}, {}, {}, 0;
+	for index, barID in ipairs(GetBriefBars()) do
+		local sockets, known = {}, {};
+		for _, rule in ipairs(Wiring:GetRules(barID)) do
+			local kind, key, name, color, pageKey, pageName, pageInfo = GetBriefRule(rule)
+			local page = pageOf[pageKey];
+			if not page then
+				page = { name = pageName; info = pageInfo; color = color; bars = {}; slots = 0 };
+				pageOf[pageKey], pages[#pages + 1] = page, page;
+			end
+			if not page.bars[rule.bar] then
+				page.bars[rule.bar] = true;
+				page.slots = page.slots + Actionbar:GetBarWidth(rule.bar);
+			end
+			if not known[key] then
+				known[key] = true;
+				sockets[#sockets + 1] = { name = name; color = color; page = page };
+			end
+			local entry = ( kind == 'other' ) and key or kind;
+			if not drawn[entry] then
+				drawn[entry] = true;
+				legend[#legend + 1] = { kind = kind; name = name; color = color };
+			end
+		end
+		local _, iconRows = GetBriefGrid(barID)
+		local height = math.max(
+			BRIEF_HEAD + BRIEF_TITLE + iconRows * ( BRIEF_ICON + BRIEF_LABEL ) + 4,
+			BRIEF_HEAD + #sockets * BRIEF_RULE + BRIEF_HEAD);
+		cards[index] = { bar = barID; sockets = sockets; height = height };
+		extent = extent + height + SPACING;
+	end
+	extent = extent - SPACING;
+
+	local spread = ( extent - #pages * BRIEF_PAGE_HEIGHT ) / math.max(1, #pages - 1);
+	local pageGap = Clamp(spread, BRIEF_PAGE_GAP, BRIEF_PAGE_HEIGHT);
+	for index, page in ipairs(pages) do
+		local row = self:AcquirePage(index)
+		local top = -( index - 1 ) * ( BRIEF_PAGE_HEIGHT + pageGap );
+		row:ClearAllPoints()
+		row:SetPoint('TOPLEFT', pageLeft, top)
+		row:SetSize(width - pageLeft, BRIEF_PAGE_HEIGHT)
+		row.Name:SetText(page.name)
+		row.Info:SetText(page.info or L('%d buttons', page.slots))
+		SetJackColor(row.Jack, page.color)
+		page.x, page.y = pageLeft + 10 + BRIEF_JACK / 2, top - BRIEF_PAGE_HEIGHT / 2;
+	end
+	HideFrom(self.Pages, #pages + 1)
+
+	local jackIndex, lineIndex, top = 0, 0, 0;
+	for index, data in ipairs(cards) do
+		local card = self:AcquireCard(index)
+		card:ClearAllPoints()
+		card:SetPoint('TOPLEFT', 0, top)
+		card:SetSize(cardWidth, data.height)
+		card.Name:SetText(GetBarName(data.bar))
+		card.Idle:SetShown(#data.sockets == 0)
+		local perRow = GetBriefGrid(data.bar)
+		local pitch  = math.min(BRIEF_ICON + BRIEF_GAP, math.floor(( cardWidth - BRIEF_SOCKETS ) / perRow));
+		UpdateSlotIcons(card.Icons, data.bar, true)
+		for i, icon in ipairs(card.Icons) do
+			local column, line = ( i - 1 ) % perRow, math.floor(( i - 1 ) / perRow);
+			icon:ClearAllPoints()
+			icon:SetSize(BRIEF_ICON, BRIEF_ICON)
+			icon:SetPoint('TOPLEFT', card, 'TOPLEFT',
+				12 + ( pitch - BRIEF_ICON ) / 2 + column * pitch,
+				-( BRIEF_HEAD + BRIEF_TITLE + line * ( BRIEF_ICON + BRIEF_LABEL ) ))
+		end
+		for socketIndex, socket in ipairs(data.sockets) do
+			jackIndex = jackIndex + 1;
+			local jack = self:AcquireJack(jackIndex)
+			local x = cardWidth - 10 - BRIEF_JACK / 2;
+			local y = top - BRIEF_HEAD - ( socketIndex - 0.5 ) * BRIEF_RULE;
+			jack:ClearAllPoints()
+			jack:SetPoint('CENTER', self, 'TOPLEFT', x, y)
+			jack:SetFrameLevel(card:GetFrameLevel() + 2)
+			jack.Label:SetText(socket.name)
+			jack.Label:SetTextColor(socket.color:GetRGB())
+			SetJackColor(jack, socket.color)
+			lineIndex = self:DrawCable({ x = x; y = y }, socket.page, socket.color, lineIndex)
+		end
+		top = top - data.height - SPACING;
+	end
+	HideFrom(self.Cards, #cards + 1)
+	HideFrom(self.Jacks, jackIndex + 1)
+	HideFrom(self.Lines, lineIndex + 1)
+	self.Cables:SetFrameLevel(self:GetFrameLevel() + 8)
+	self.legend = legend;
+	self:SetHeight(math.max(extent, #pages * BRIEF_PAGE_HEIGHT + ( #pages - 1 ) * pageGap))
+end
+
+---------------------------------------------------------------
 -- Provider
 ---------------------------------------------------------------
 local HEAD = L'Action Bar Paging';

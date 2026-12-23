@@ -51,9 +51,11 @@ function MenuFlyout:Populate(content)
 		for _, item in ipairs(content) do
 			if item.canShow() then
 				for step, index in ipairs(item.steps) do
-					rootDescription:CreateButton(('%d  %s'):format(index, STEP_NAMES[index]), function()
-						dropdown:GetParent():SetContent(item, step)
-					end)
+					if ( index ~= item.steps[step - 1] ) then
+						rootDescription:CreateButton(('%d  %s'):format(index, STEP_NAMES[index]), function()
+							dropdown:GetParent():SetContent(item, step)
+						end)
+					end
 				end
 			end
 		end

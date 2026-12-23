@@ -31,29 +31,29 @@ local DIAL_PEDAL_VAR = not db.Variables.mvmtBackpedalThreshold.hide and 'mvmtBac
 local DIAL_VARS  = { 'mvmtStrafeAngleTravel', 'mvmtStrafeAngleCombat' };
 local DIAL_NAMES = { L'Travel', L'Combat' };
 local DIAL_CONTROLS = { DIAL_VARS[1], DIAL_VARS[2], DIAL_PEDAL_VAR };
-local SETTINGS_HEIGHT, CONTROL_HEIGHT = 360, 52;
-local DIAGRAM_SIZE, DIAGRAM_SOURCE_SIZE, DIAGRAM_MARK_SIZE, DIAGRAM_FOOTER = 340, 450, 24, 40;
-local DIAGRAM_TOP_PADDING = -32;
-local DIAGRAM_MARKS = {
-	{ cvar = 'GamePadEmulateShift';     text = L'Shift';       color = NORMAL_FONT_COLOR };
-	{ cvar = 'GamePadEmulateCtrl';      text = L'Ctrl';        color = NORMAL_FONT_COLOR };
-	{ cvar = 'GamePadCursorLeftClick';  text = L'Left click';  color = BLUE_FONT_COLOR };
-	{ cvar = 'GamePadCursorRightClick'; text = L'Right click'; color = BLUE_FONT_COLOR };
+local CONTROL_HEIGHT, PICKER_HEIGHT, PICKER_PREVIEW_WIDTH, PICKER_CAPTION_HEIGHT = 52, 44, 120, 22;
+local PICKERS = {
+	{ cvar = 'GamePadEmulateShift';     name = L'First hold button' };
+	{ cvar = 'GamePadEmulateCtrl';      name = L'Second hold button' };
+	{ cvar = 'GamePadCursorLeftClick';  name = L'Left click' };
+	{ cvar = 'GamePadCursorRightClick'; name = L'Right click' };
 };
 local Gamepad = db.Gamepad;
 
-local function ModifyListSetting(self)
+-- @param inset : room kept free on the right of the input
+local function ModifyListSetting(self, inset)
+	inset = inset or 0;
 	self.tooltipAnchor = 'ANCHOR_BOTTOMLEFT';
 	self:SetWidth(self:GetParent():GetWidth())
 	self.Text:SetPoint('LEFT', 8, 0)
 	if self.Input then
 		self.Input:SetWidth(min(self.Input:GetWidth(), self:GetWidth() * 0.4))
 		local isSlider = self.Input.High;
-		self.Input:SetPoint('RIGHT', isSlider and -40 or 4, isSlider and -6 or 0)
+		self.Input:SetPoint('RIGHT', ( isSlider and -40 or 4 ) - inset, isSlider and -6 or 0)
 	end
 	if self.Icon then
 		self.Icon:ClearAllPoints()
-		self.Icon:SetPoint('RIGHT', 4, 0)
+		self.Icon:SetPoint('RIGHT', 4 - inset, 0)
 		if self.Slug then
 			self.Slug:SetPoint('RIGHT', self.Icon, 'LEFT', -8, 0)
 		end
@@ -231,7 +231,34 @@ local Cvar = CreateFromMixins(env.Elements.Cvar);
 
 function Cvar:OnAcquire(...)
 	env.Elements.Cvar.OnAcquire(self, ...);
-	CPAPI.Next(ModifyListSetting, self)
+	CPAPI.Next(ModifyListSetting, self, PICKER_PREVIEW_WIDTH)
+end
+
+function Cvar:Data(datapoint)
+	local data = env.Elements.Cvar.Data(self, datapoint)
+	data.owner = datapoint.owner;
+	return data;
+end
+
+function Cvar:Init(elementData)
+	env.Elements.Cvar.Init(self, elementData)
+	local data = elementData:GetData()
+	Cvar.SetPreview(self, data.owner.preset and data.owner.preset[data.varID])
+end
+
+-- @param button : button a preset would put here, nil for no preview
+function Cvar:SetPreview(button)
+	local preview = self.Preview;
+	if not preview then
+		if not button then return end;
+		preview = self:CreateFontString(nil, 'ARTWORK', 'GameFontNormalMed2')
+		preview:SetPoint('RIGHT', -8, 0)
+		preview:SetJustifyH('RIGHT')
+		self.Preview = preview;
+	end
+	preview:SetShown(button ~= nil)
+	preview:SetText(button and ( button == 'none' and NONE
+		or db.Hotkeys:GetButtonSlug(Gamepad.Active, button, '', nil, true) ))
 end
 
 ---------------------------------------------------------------
@@ -240,15 +267,7 @@ local Setting = CreateFromMixins(env.Elements.Setting);
 
 function Setting:OnAcquire(...)
 	env.Elements.Setting.OnAcquire(self, ...);
-	CPAPI.Next(ModifyListSetting, self)
-end
-
----------------------------------------------------------------
-local Binding = CreateFromMixins(env.Elements.Binding);
----------------------------------------------------------------
-
-function Binding:OnAcquire(...)
-	env.Elements.Binding.OnAcquire(self, ...);
+	Cvar.SetPreview(self, nil)
 	CPAPI.Next(ModifyListSetting, self)
 end
 
@@ -514,70 +533,66 @@ function OptionsContainer:SetControls(controls, ref)
 	end
 end
 
-function OptionsContainer:CreateDiagram()
-	local diagram = CreateFrame('Frame', nil, self)
-	diagram.layoutIndex, diagram.topPadding = 130, DIAGRAM_TOP_PADDING;
-	diagram:SetSize(LAYOUT_FRAME_WIDTH, DIAGRAM_SIZE + DIAGRAM_FOOTER)
-	diagram.Splash = diagram:CreateTexture(nil, 'ARTWORK')
-	diagram.Splash:SetSize(DIAGRAM_SIZE, DIAGRAM_SIZE)
-	diagram.Splash:SetPoint('TOP')
-	diagram.marks = {};
-	for i, info in ipairs(DIAGRAM_MARKS) do
-		local mark = diagram:CreateTexture(nil, 'OVERLAY', nil, 1)
-		mark:SetSize(DIAGRAM_MARK_SIZE, DIAGRAM_MARK_SIZE)
-		mark:SetColorTexture(info.color.r, info.color.g, info.color.b, 0.6)
-		mark.Icon = diagram:CreateTexture(nil, 'OVERLAY', nil, 2)
-		mark.Icon:SetSize(DIAGRAM_MARK_SIZE - 6, DIAGRAM_MARK_SIZE - 6)
-		mark.Icon:SetPoint('CENTER', mark)
-		diagram.marks[i] = mark;
-	end
-	diagram.Legend = diagram:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
-	diagram.Legend:SetPoint('TOP', diagram.Splash, 'BOTTOM', 0, -8)
-	return diagram;
+function OptionsContainer:CreateColumns()
+	local columns = CreateFrame('Frame', nil, self)
+	columns.layoutIndex = 2.5;
+	columns:SetSize(LAYOUT_FRAME_WIDTH, PICKER_CAPTION_HEIGHT)
+	columns.Now = columns:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightMed2')
+	columns.Now:SetPoint('BOTTOMRIGHT', -PICKER_PREVIEW_WIDTH, 2)
+	columns.Now:SetTextColor(GRAY_FONT_COLOR:GetRGBA())
+	columns.Now:SetText(L'Now')
+	columns.With = columns:CreateFontString(nil, 'ARTWORK', 'GameFontNormalMed2')
+	columns.With:SetPoint('BOTTOMRIGHT', -8, 2)
+	return columns;
 end
 
-local function separateDiagramMarks(marks)
-	for i, a in ipairs(marks) do
-		for k = i + 1, #marks do
-			local b = marks[k];
-			local dx, dy = b.x - a.x, b.y - a.y;
-			local distance = math.sqrt(dx * dx + dy * dy)
-			if ( distance > 0 and distance < DIAGRAM_MARK_SIZE ) then
-				local push = (DIAGRAM_MARK_SIZE - distance) / 2 / distance;
-				a.x, a.y = a.x - dx * push, a.y - dy * push;
-				b.x, b.y = b.x + dx * push, b.y + dy * push;
-			end
-		end
+-- @param preset : cvar to button of the preset in focus, nil for none
+-- @param name   : name of that preset
+function OptionsContainer:SetPreview(preset, name)
+	self.preset = preset;
+	if self.Columns then
+		self.Columns.With:SetShown(preset ~= nil)
+		self.Columns.With:SetText(name and L('With %s', name))
+	end
+	self.Settings.ScrollBox:ForEachFrame(function(row)
+		Cvar.SetPreview(row, preset and preset[row.variableID])
+	end)
+end
+
+function OptionsContainer:SetPickers(pickers, ref)
+	if not pickers then
+		return self.Columns and self.Columns:Hide()
+	end
+	self.Columns = self.Columns or self:CreateColumns()
+	self.Columns:Show()
+	local dataProvider = self.Settings:GetDataProvider()
+	self.Settings:SetHeight(#pickers * PICKER_HEIGHT)
+	self.Settings:Show()
+	self.variableRef = ref;
+	for i, picker in ipairs(pickers) do
+		picker.field = picker.field or CreateFromMixins(db.Console:GetMetadata(picker.cvar), { name = picker.name });
+		picker.field[DP] = (picker.field[DP] or picker.field.type()):Set(GetCVar(picker.cvar));
+		dataProvider:Insert(Cvar:New({
+			varID = picker.cvar;
+			field = picker.field;
+			sort  = i;
+			owner = self;
+		}))
 	end
 end
 
-function OptionsContainer:SetDiagramShown(shown)
-	local device = Gamepad.Active;
-	if not shown or not device or not device.Layout then
-		return self.Diagram and self.Diagram:Hide()
+function OptionsContainer:SetWiringShown(shown)
+	if not shown then
+		return self.Wiring and self.Wiring:Hide()
 	end
-	self.Diagram = self.Diagram or self:CreateDiagram()
-	local diagram, scale, entries, placed = self.Diagram, DIAGRAM_SIZE / DIAGRAM_SOURCE_SIZE, {}, {};
-	diagram.Splash:SetTexture(env:GetSplashTexture(device))
-	for i, info in ipairs(DIAGRAM_MARKS) do
-		local mark, button = diagram.marks[i], GetCVar(info.cvar);
-		local position = device.Layout[button];
-		mark:SetShown(position ~= nil)
-		mark.Icon:SetShown(position ~= nil)
-		if position then
-			mark.x, mark.y = position[1] * position[3] * scale, position[4] * scale;
-			placed[#placed + 1] = mark;
-			Gamepad.SetIconToTexture(mark.Icon, button)
-			entries[#entries + 1] = ('%s  %s'):format(db.Hotkeys:GetButtonSlug(device, button, '', nil, true), info.text);
-		end
+	if not self.Wiring then
+		self.Wiring = Mixin(CreateFrame('Frame', nil, self), env.BarWiringBrief)
+		self.Wiring.layoutIndex, self.Wiring.topPadding = 120, 10;
+		self.Wiring:SetWidth(LAYOUT_FRAME_WIDTH)
+		self.Wiring:OnLoad()
 	end
-	separateDiagramMarks(placed)
-	for _, mark in ipairs(placed) do
-		mark:ClearAllPoints()
-		mark:SetPoint('CENTER', diagram.Splash, 'CENTER', mark.x, mark.y)
-	end
-	diagram.Legend:SetText(table.concat(entries, '    '))
-	diagram:Show()
+	self.Wiring:Show()
+	self.Wiring:Refresh()
 end
 
 function OptionsContainer:SetValues(values, note)
@@ -616,9 +631,21 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 	self:SetValues(values, note or data.note)
 	self:SetSetsShown(data.sets, data.modifiers, data.bindings and data.bindings())
 	self:SetDialsShown(data.dials)
-	self:SetDiagramShown(data.diagram)
+	self:SetWiringShown(data.wiring)
 	self:SetControls(data.controls, ref)
+	self:SetPickers(data.pickers, ref)
+	self:SetPreview(data.pickers and data.preset, data.text)
 	self:UpdatePosition(ref)
+end
+
+-- @param data : choice in effect, shown while no card is in focus
+function OptionsContainer:SetEffective(data)
+	self:SetHeading(data)
+	if data.pickers then
+		self:SetPreview(nil)
+		self:SetSetsShown(data.sets)
+	end
+	self:Layout()
 end
 
 function OptionsContainer:SetHeading(data)
@@ -637,56 +664,6 @@ function OptionsContainer:SetHeading(data)
 	end
 	self:SetTexts(title or data.text, desc)
 	self.Label:SetShown(desc ~= nil)
-end
-
-function OptionsContainer:SetVariables(variables, ref)
-	self:Show()
-	self:Reset()
-	self:SetValues(nil)
-	self:SetSetsShown(false)
-	self:SetDialsShown(false)
-	self:SetDiagramShown(false)
-	self.Settings:SetHeight(SETTINGS_HEIGHT)
-	self:ToggleSettings(true)
-	self:UpdatePosition(ref)
-
-	self.variableRef = ref;
-	local dataProvider, layoutIndex = self.Settings:GetDataProvider(), 2;
-	dataProvider:Flush()
-
-	for i, variable in ipairs(variables) do
-		if variable.cvar then
-			self:InsertCvar(dataProvider, variable, layoutIndex + i)
-		elseif variable.binding then
-			self:InsertBinding(dataProvider, variable, layoutIndex + i)
-		elseif variable[DP] then
-			self:InsertSetting(dataProvider, variable, layoutIndex + i)
-		else
-			dataProvider:Insert(variable, layoutIndex + i)
-		end
-	end
-	self:Layout()
-end
-
-function OptionsContainer:InsertCvar(dataProvider, variable, layoutIndex)
-	variable[DP] = (variable[DP] or variable.type()):Set(GetCVar(variable.cvar));
-	dataProvider:Insert(Cvar:New({
-		varID = variable.cvar;
-		field = variable;
-		sort  = layoutIndex;
-	}))
-end
-
-function OptionsContainer:InsertBinding(dataProvider, variable, layoutIndex)
-	dataProvider:Insert(Binding:New({
-		sort     = layoutIndex;
-		binding  = variable.binding;
-		readonly = variable.readonly or nop;
-		field    = {
-			name = variable.name;
-			list = KEY_BINDING;
-		};
-	}))
 end
 
 function OptionsContainer:InsertSetting(dataProvider, variable, layoutIndex)
@@ -740,19 +717,31 @@ local SchemeContent = {}; do
 	local TriggerModifiers  = { 'PADLTRIGGER',  'PADRTRIGGER',  'none', 350 };
 	local NewUserModifiers  = { 'PADLTRIGGER',  'PADLSHOULDER', 'none', 350 };
 
+	local function GetModifierPreset(modifiers)
+		return { GamePadEmulateShift = modifiers[1]; GamePadEmulateCtrl = modifiers[2] };
+	end
+
 	tinsert(SchemeContent, {
 		-- Row 1: Modifiers
-		diagram = true;
+		sets    = true;
+		pickers = PICKERS;
 		text = L'Hold buttons';
 		desc = L.CONTROLS_MODIFIERS_DESC;
 		type = SchemeSelect;
+		untouched = GenerateClosure(HasModifiers, NewUserModifiers);
+		custom = {
+			text = CUSTOM;
+			desc = L'Your own hold buttons. They match neither preset.';
+		};
 		{ -- 1.1 Left handed modifiers
 			text      = L'Left';
-			desc      = L.CONTROLS_MODIFIERS_LEFT;
+			desc      = L'Both hold buttons are on the left side. Your left hand swaps sets and your right hand presses.';
 			recommend = true;
 			subscribe = GetModifierCVars();
 			predicate = GenerateClosure(HasModifiers, LeftHandModifiers);
 			execute   = GenerateClosure(SetModifiers, LeftHandModifiers);
+			preset    = GetModifierPreset(LeftHandModifiers);
+			modifiers = GetModifierPreset(LeftHandModifiers);
 			init = function(self)
 				Gamepad.SetIconToTexture(AddLeftIcon(self),  'PADLSHOULDER');
 				Gamepad.SetIconToTexture(AddRightIcon(self), 'PADLTRIGGER');
@@ -760,62 +749,17 @@ local SchemeContent = {}; do
 		};
 		{ -- 1.2 Trigger modifiers
 			text      = L'Triggers';
-			desc      = L.CONTROLS_MODIFIERS_TRIGGERS;
+			desc      = L'One hold button under each index finger. Your bumpers stay free for other bindings.';
 			subscribe = GetModifierCVars();
 			predicate = GenerateClosure(HasModifiers, TriggerModifiers);
 			execute   = GenerateClosure(SetModifiers, TriggerModifiers);
-			init = function(self)
-				local LT = AddLeftIcon(self);
-				Gamepad.SetIconToTexture(LT, 'PADLTRIGGER');
-
-				local RT = AddRightIcon(self);
-				Gamepad.SetIconToTexture(RT, 'PADRTRIGGER');
-			end;
-		};
-		{ -- 1.3 Custom modifiers
-			text      = CUSTOM;
-			desc      = L.CONTROLS_MODIFIERS_CUSTOM;
-			advanced  = true;
-			editor    = true;
-			subscribe = GetModifierCVars();
-			predicate = function()
-				return  not HasModifiers(LeftHandModifiers)
-					and not HasModifiers(TriggerModifiers)
-					and not HasModifiers(NewUserModifiers);
-			end;
-			execute = function(self)
-				self:SetChecked(self.predicate())
-				local variables = GetModifierCVars()
-				for i, cvar in ipairs(variables) do
-					variables[i] = db.Console:GetMetadata(cvar);
-				end
-				tAppendAll(variables, {
-					env.Elements.Title:New(SETTINGS);
-					{ db.Variables.emulatePADPADDLE1, 'emulatePADPADDLE1' };
-					{ db.Variables.emulatePADPADDLE2, 'emulatePADPADDLE2' };
-					{ db.Variables.emulatePADPADDLE3, 'emulatePADPADDLE3' };
-					{ db.Variables.emulatePADPADDLE4, 'emulatePADPADDLE4' };
-				})
-				env:TriggerEvent('Controls.ShowVariables', variables, self.row);
-			end;
+			preset    = GetModifierPreset(TriggerModifiers);
+			modifiers = GetModifierPreset(TriggerModifiers);
 			init = function(self)
 				Gamepad.SetIconToTexture(AddLeftIcon(self),  'PADLTRIGGER');
 				Gamepad.SetIconToTexture(AddRightIcon(self), 'PADRTRIGGER');
-
-				local LB = self:AcquireTexture();
-				LB:SetPoint('CENTER', 0, 30)
-				LB:SetSize(40, 40)
-				LB:SetDrawLayer('ARTWORK', -1)
-				Gamepad.SetIconToTexture(LB, 'PADLSHOULDER');
-
-				local PC = self:AcquireTexture();
-				PC:SetPoint('CENTER', 0, 6)
-				PC:SetSize(60, 30)
-				PC:SetDrawLayer('ARTWORK', 2)
-				PC:SetDesaturated(true)
-				PC:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\master]])
 			end;
-		}
+		};
 	});
 
 	local function GetMouseButtonCVars()
@@ -830,18 +774,31 @@ local SchemeContent = {}; do
 	local NewUserMouseSetup  = { 'PADRTRIGGER', 'PADRSHOULDER' };
 	local UnsetMouseSetup    = { 'none',        'none' };
 
+	local function GetMousePreset(buttons)
+		return { GamePadCursorLeftClick = buttons[1]; GamePadCursorRightClick = buttons[2] };
+	end
+
 	tinsert(SchemeContent, {
 		-- Row 2: Mouse buttons
-		diagram = true;
+		sets    = true;
+		pickers = PICKERS;
 		text = L'Click buttons';
 		desc = L.CONTROLS_MOUSE_BUTTONS_DESC;
 		type = SchemeSelect;
+		untouched = function()
+			return HasMouseButtons(NewUserMouseSetup) or HasMouseButtons(UnsetMouseSetup)
+		end;
+		custom = {
+			text = CUSTOM;
+			desc = L'Your own click buttons. They match neither preset.';
+		};
 		{ -- 2.1 Inverted mouse setup
 			text      = L'Inverted';
-			desc      = L.CONTROLS_MOUSE_INVERTED;
+			desc      = L'Right stick click is your left click. Left stick click is your right click.';
 			subscribe = GetMouseButtonCVars();
 			predicate = GenerateClosure(HasMouseButtons, InvertedMouseSetup);
 			execute   = GenerateClosure(SetMouseButtons, InvertedMouseSetup);
+			preset    = GetMousePreset(InvertedMouseSetup);
 			init = function(self)
 				Gamepad.SetIconToTexture(AddLeftIcon(self),  'PADRSTICK');
 				Gamepad.SetIconToTexture(AddRightIcon(self), 'PADLSTICK');
@@ -849,58 +806,15 @@ local SchemeContent = {}; do
 		};
 		{ -- 2.2 Regular mouse setup
 			text      = L'Regular';
-			desc      = L.CONTROLS_MOUSE_REGULAR;
+			desc      = L'Left stick click is your left click. Right stick click is your right click.';
 			subscribe = GetMouseButtonCVars();
 			predicate = GenerateClosure(HasMouseButtons, RegularMouseSetup);
 			execute   = GenerateClosure(SetMouseButtons, RegularMouseSetup);
+			preset    = GetMousePreset(RegularMouseSetup);
 			recommend = true;
 			init = function(self)
 				Gamepad.SetIconToTexture(AddLeftIcon(self),  'PADLSTICK');
 				Gamepad.SetIconToTexture(AddRightIcon(self), 'PADRSTICK');
-			end;
-		};
-		{ -- 2.3 Custom mouse setup
-			text      = CUSTOM;
-			desc      = L.CONTROLS_MOUSE_CUSTOM;
-			advanced  = true;
-			editor    = true;
-			subscribe = GetMouseButtonCVars();
-			predicate = function()
-				return  not HasMouseButtons(RegularMouseSetup)
-					and not HasMouseButtons(InvertedMouseSetup)
-					and not HasMouseButtons(NewUserMouseSetup)
-					and not HasMouseButtons(UnsetMouseSetup);
-			end;
-			execute = function(self)
-				self:SetChecked(self.predicate())
-
-				local variables = GetMouseButtonCVars()
-				for i, cvar in ipairs(variables) do
-					variables[i] = db.Console:GetMetadata(cvar);
-				end
-
-				local bindings = db.Bindings;
-				tAppendAll(variables, {
-					env.Elements.Title:New(KEY_BINDINGS_MAC);
-					bindings:GetCustomBindingInfo(bindings.Proxied.LeftMouseButton);
-					bindings:GetCustomBindingInfo(bindings.Proxied.RightMouseButton);
-				})
-
-				env:TriggerEvent('Controls.ShowVariables', variables, self.row);
-			end;
-			init = function(self)
-				local M1 = AddLeftIcon(self)
-				M1:SetTexture([[Interface\AddOns\ConsolePort_Bar\Assets\Textures\Icons\LMB]])
-
-				local M2 = AddRightIcon(self)
-				M2:SetTexture([[Interface\AddOns\ConsolePort_Bar\Assets\Textures\Icons\RMB]])
-
-				local PC = self:AcquireTexture();
-				PC:SetPoint('CENTER', 0, 6)
-				PC:SetSize(60, 30)
-				PC:SetDrawLayer('ARTWORK', 2)
-				PC:SetDesaturated(true)
-				PC:SetTexture([[Interface\AddOns\ConsolePort_Config\Assets\master]])
 			end;
 		};
 	})
@@ -1378,6 +1292,41 @@ local function isAvailable(data)
 	return not data.available or data.available()
 end
 
+local PAGING_NOTE   = L'Every cable can be moved later in Settings, under Action Bar Paging.';
+local PAGING_LEGEND = {
+	stance  = L'The bar shows the spells of that stance or form.';
+	special = L'The bar shows the buttons of the vehicle.';
+	page    = L'The bar swaps to its buttons on that page.';
+	other   = L'The bar shows other buttons while this holds.';
+};
+
+local function GetPageTurnHint()
+	local custom, hotkeys, device = db.Bindings.Custom, db.Hotkeys, Gamepad.Active;
+	local previous = ( hotkeys:GetButtonSlugForBinding(custom.PagePrevious, nil, true) );
+	local forward  = ( hotkeys:GetButtonSlugForBinding(custom.PageNext, nil, true) );
+	if previous and forward then
+		return L('Press %s or %s to change the bar page.', previous, forward);
+	end
+	local hold = ( hotkeys:GetButtonSlugForBinding(custom.Shortcuts, nil, true) );
+	if not hold and custom.TargetFriendly and db('shortcutsChord') then
+		local friendly = ( hotkeys:GetButtonSlugForBinding(custom.TargetFriendly, nil, true) );
+		local hostile  = ( hotkeys:GetButtonSlugForBinding(custom.TargetHostile, nil, true) );
+		hold = friendly and hostile and ( friendly .. hostile );
+	end
+	previous, forward = nil, nil;
+	for button, binding in pairs(device and db.Shortcuts:GetSet() or {}) do
+		if ( binding == custom.PagePrevious ) then
+			previous = hotkeys:GetButtonSlug(device, button, '', nil, true);
+		elseif ( binding == custom.PageNext ) then
+			forward = hotkeys:GetButtonSlug(device, button, '', nil, true);
+		end
+	end
+	if hold and previous and forward then
+		return L('Hold %s and press %s or %s to change the bar page.', hold, previous, forward);
+	end
+	return L('No button changes the bar page yet. Bind %s to change it.', L.NAME_SHORTCUTS);
+end
+
 local Steps = {
 	{ index = 2; rows = {}; test = true };
 	{ index = 3; rows = { 4 }; layout = true;
@@ -1385,9 +1334,15 @@ local Steps = {
 		title  = L'Pick a starting layout';
 		body   = L'This binds your buttons. Every button can be changed later.';
 	};
+	{ index = 3; rows = {}; paging = 4;
+		select = CONTINUE;
+		title  = L'How your bars change';
+		body   = L'Your buttons can show other spells without any rebinding. A cable runs from a bar to what it shows instead, and its label says when.';
+	};
 	{ index = 4; rows = { 1, 2 }; reapply = true;
-		title = L'Hold and click';
-		body  = L'Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks.';
+		select = L'Use this preset';
+		title  = L'Hold and click';
+		body   = L'Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks. Pick a preset, or set each button yourself on the right.';
 	};
 	{ index = 5; rows = { 3 };
 		select = L'Use this style';
@@ -1421,6 +1376,11 @@ function Controls:OnLoad()
 	self.Body = Guide.CreateText(scrollChild, CONTENT_WIDTH)
 	self.Body:SetSpacing(3)
 	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
+	self.Legend = Guide.CreateText(scrollChild, CONTENT_WIDTH)
+	self.Legend:SetFontObject(GameFontHighlightMed2)
+	self.Legend:SetJustifyH('LEFT')
+	self.Legend:SetSpacing(3)
+	self.Legend:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, -20)
 	self.InfoAnchor = CreateFrame('Frame', nil, scrollChild)
 	self.InfoAnchor:SetSize(CONTENT_WIDTH + INFO_GAP, 1)
 	self.InfoAnchor:SetPoint('TOPLEFT', COLUMN_LEFT, INFO_OFFSET)
@@ -1450,6 +1410,7 @@ function Controls:OnLoad()
 		local numColumns, custom = dataRows.columns or #dataRows, dataRows.custom;
 		if custom then
 			custom.dials, custom.controls = dataRows.dials, dataRows.controls;
+			custom.pickers, custom.sets   = dataRows.pickers, dataRows.sets;
 		end
 		for col, data in ipairs(dataRows) do
 			local button, newObj;
@@ -1462,7 +1423,10 @@ function Controls:OnLoad()
 				CPAPI.Specialize(button, dataRows.type)
 				button.txPool = self.txPool;
 			end
-			data.diagram, data.dials, data.controls = dataRows.diagram, dataRows.dials, dataRows.controls;
+			data.dials, data.controls, data.pickers = dataRows.dials, dataRows.controls, dataRows.pickers;
+			if ( data.sets == nil ) then
+				data.sets = dataRows.sets;
+			end
 			button:SetData(data, row, col)
 			button:SetPoint('TOP', header, 'BOTTOM', CalculateButtonOffset(col, numColumns))
 			data.object = button;
@@ -1477,7 +1441,7 @@ function Controls:OnLoad()
 end
 
 function Controls:SetStep(step)
-	self.step = step;
+	self.step, self.infoRow = step, nil;
 	local info = Steps[step];
 	local isSingleRow = ( #info.rows == 1 );
 	local shown, topOffset = {}, isSingleRow and ROW_GAP_SINGLE or ROW_GAP;
@@ -1506,17 +1470,42 @@ function Controls:SetStep(step)
 
 	self.Title:SetText(info.title)
 	self.Body:SetText(info.body)
+	self.Legend:SetShown(info.paging ~= nil)
 	Guide:SetHints('PAD1', info.select or L'Select', 'PAD2', L'Back')
 	Guide:SetBack(self.Back, self)
 	Guide:AnchorToFooter(self.Continue)
 	self.ColInfo:Hide()
 	self.Browser.ScrollChild:Layout()
+	if info.paging then
+		return self:ShowPaging(info)
+	end
 	Guide.FocusNode(self:GetRowFocus(info.rows[1]))
 	for _, data in ipairs(SchemeContent[info.rows[1]]) do
 		if not isAvailable(data) then
 			self.ColInfo:SetData(data, self.InfoAnchor, true)
 		end
 	end
+end
+
+---------------------------------------------------------------
+-- @param info : step that draws the wiring of the layout in effect
+function Controls:ShowPaging(info)
+	local chosen = self:GetChosen(info.paging)
+	self.ColInfo:SetData({
+		wiring = true;
+		text   = chosen and chosen.text or CUSTOM;
+		desc   = L'Your bars on the left, what they change to on the right.';
+	}, self.InfoAnchor, true)
+	local lines = {};
+	for _, entry in ipairs(self.ColInfo.Wiring:GetLegend()) do
+		local isPage = ( entry.kind == 'page' );
+		lines[#lines + 1] = ('%s  %s'):format(
+			entry.color:WrapTextInColorCode(isPage and L'Bar page' or entry.name),
+			isPage and ('%s %s'):format(PAGING_LEGEND.page, GetPageTurnHint()) or PAGING_LEGEND[entry.kind]);
+	end
+	lines[#lines + 1] = GRAY_FONT_COLOR:WrapTextInColorCode(PAGING_NOTE);
+	self.Legend:SetText(table.concat(lines, '\n\n'))
+	Guide.FocusNode(self.Continue)
 end
 
 function Controls:GetRowFocus(row)
@@ -1575,6 +1564,7 @@ function Controls:OnContinueFocus(hasFocus)
 	end
 	self:UpdateHints(nil)
 	local row = info.rows[1];
+	if not row then return end;
 	local chosen, custom = self:GetChosen(row)
 	local data = chosen or custom or self:GetRowFocus(row);
 	if ( data ~= self.Continue ) then
@@ -1583,11 +1573,12 @@ function Controls:OnContinueFocus(hasFocus)
 end
 
 function Controls:ShowEffective()
-	if self.focusCard then return end;
-	local chosen, custom = self:GetChosen(Steps[self.step].rows[1])
+	local rows = Steps[self.step].rows;
+	local row  = tContains(rows, self.infoRow) and self.infoRow or rows[1];
+	if self.focusCard or not row then return end;
+	local chosen, custom = self:GetChosen(row)
 	if custom then
-		self.ColInfo:SetHeading(chosen or custom)
-		self.ColInfo:Layout()
+		self.ColInfo:SetEffective(chosen or custom)
 	end
 end
 
@@ -1601,8 +1592,9 @@ end
 function Controls:ApplyUntouched()
 	if not TutorialIncomplete() then return end;
 	for _, row in ipairs(Steps[self.step].rows) do
-		local touched, recommended;
-		for _, data in ipairs(SchemeContent[row]) do
+		local dataRows = SchemeContent[row];
+		local touched, recommended = dataRows.untouched and not dataRows.untouched() or false;
+		for _, data in ipairs(dataRows) do
 			touched = touched or data.predicate and data.predicate();
 			recommended = recommended or data.recommend and data.execute and isAvailable(data) and data;
 		end
@@ -1638,17 +1630,21 @@ end
 
 function Controls:OnShow()
 	env:RegisterCallback('Controls.ShowInformation', self.ShowInformation, self)
-	env:RegisterCallback('Controls.ShowVariables', self.ShowVariables, self)
 	env:RegisterCallback('Controls.OnPicked', self.OnPicked, self)
 	env:RegisterCallback('Controls.OnDialsChanged', self.ShowEffective, self)
+	for _, picker in ipairs(PICKERS) do
+		db:RegisterCallback(picker.cvar, self.ShowEffective, self)
+	end
 	self:SetStep(Guide.contentStep or 1)
 end
 
 function Controls:OnHide()
 	env:UnregisterCallback('Controls.ShowInformation', self)
-	env:UnregisterCallback('Controls.ShowVariables', self)
 	env:UnregisterCallback('Controls.OnPicked', self)
 	env:UnregisterCallback('Controls.OnDialsChanged', self)
+	for _, picker in ipairs(PICKERS) do
+		db:UnregisterCallback(picker.cvar, self)
+	end
 end
 
 function Controls:ShowInformation(shouldShow, row, col)
@@ -1657,6 +1653,7 @@ function Controls:ShowInformation(shouldShow, row, col)
 	local colInfo = rowInfo and rowInfo[col];
 	self.focusCard = shouldShow and colInfo or nil;
 	if shouldShow then
+		self.infoRow = row;
 		self:UpdateHints(colInfo)
 	end
 	self.ColInfo:SetData(colInfo, self.InfoAnchor, shouldShow)
@@ -1664,10 +1661,6 @@ function Controls:ShowInformation(shouldShow, row, col)
 		Guide:SetHints('PAD1', L'Select', 'PAD2', L'Back')
 		self:ShowEffective()
 	end
-end
-
-function Controls:ShowVariables(variables, row)
-	self.ColInfo:SetVariables(variables, self.InfoAnchor)
 end
 
 ---------------------------------------------------------------
