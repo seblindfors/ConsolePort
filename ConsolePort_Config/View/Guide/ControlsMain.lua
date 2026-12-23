@@ -127,9 +127,12 @@ function SchemeSelect:OnHide()
 end
 
 function SchemeSelect:OnClick()
-	self:execute()
+	local wasChosen = not self.editor and self.predicate();
+	if not wasChosen then
+		self:execute()
+	end
 	self:Update()
-	env:TriggerEvent('Controls.OnPicked', self)
+	env:TriggerEvent('Controls.OnPicked', self, wasChosen)
 end
 
 function SchemeSelect:Update()
@@ -164,20 +167,39 @@ function TrialButton:OnLoad()
 end
 
 function TrialButton:OnHide()
-	SchemeSelect.OnHide(self)
 	self:ToggleObserver(false)
 	self:ToggleActive(false)
+	self:TogglePreview(false)
+	SchemeSelect.OnHide(self)
 end
 
 function TrialButton:OnEnter()
+	self:TogglePreview(true)
 	SchemeSelect.OnEnter(self)
 	self:ToggleObserver(true)
 end
 
 function TrialButton:OnLeave()
-	SchemeSelect.OnLeave(self)
 	self:ToggleObserver(false)
 	self:ToggleActive(false)
+	self:TogglePreview(false)
+	SchemeSelect.OnLeave(self)
+end
+
+function TrialButton:OnEvent()
+	self:TogglePreview(false)
+end
+
+function TrialButton:TogglePreview(enabled)
+	if ( self.isPreview == enabled ) then return end;
+	self.isPreview = enabled;
+	self:SetScript('OnEvent', enabled and self.OnEvent or nil)
+	if enabled then
+		self:RegisterEvent('PLAYER_LOGOUT')
+		return self.preview(self.style)
+	end
+	self:UnregisterEvent('PLAYER_LOGOUT')
+	self.restore()
 end
 
 function TrialButton:ToggleObserver(enabled)
@@ -188,16 +210,11 @@ function TrialButton:ToggleObserver(enabled)
 end
 
 function TrialButton:ToggleActive(active)
+	if ( not self.isActive == not active ) then return end;
 	self.isActive = active;
 	db.Alpha.FadeOut(self, 0.1, self:GetAlpha(), active and 0.5 or 1)
 	db.Alpha.FadeOut(env.Frame, 0.1, env.Frame:GetAlpha(), active and 0.05 or 1)
-	if active then
-		self.backup = self.enable();
-		return self:SetChecked(true)
-	elseif self.backup then
-		self.disable(self.backup)
-		self.backup = nil;
-	end
+	self.preview(active and self.trial or self.style)
 	self:Update()
 end
 
@@ -206,11 +223,6 @@ function TrialButton:OnGamePadStick(stick, _, _, len)
 	local isActive = len > 0.1;
 	if self.isActive == isActive then return end;
 	self:ToggleActive(isActive);
-end
-
-function TrialButton:Update()
-	if self.isActive then return end;
-	return SchemeSelect.Update(self)
 end
 
 ---------------------------------------------------------------
@@ -479,6 +491,7 @@ function OptionsContainer:UpdateDials()
 		end
 		dial.Name:SetText(('%s  %s'):format(dial.name, NORMAL_FONT_COLOR:WrapTextInColorCode(L('%d degrees', value))))
 	end
+	env:TriggerEvent('Controls.OnDialsChanged')
 end
 
 function OptionsContainer:SetDialsShown(shown)
@@ -594,6 +607,21 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 	self:SetShown(not not data)
 	if not self:IsShown() then return end;
 
+	self:ToggleSettings(false)
+	self:SetHeading(data)
+	local values, note;
+	if data.values then
+		values, note = data.values()
+	end
+	self:SetValues(values, note or data.note)
+	self:SetSetsShown(data.sets, data.modifiers, data.bindings and data.bindings())
+	self:SetDialsShown(data.dials)
+	self:SetDiagramShown(data.diagram)
+	self:SetControls(data.controls, ref)
+	self:UpdatePosition(ref)
+end
+
+function OptionsContainer:SetHeading(data)
 	local desc, title = data.desc, data.title;
 	if type(desc) == 'function' then
 		desc = desc(self)
@@ -607,20 +635,8 @@ function OptionsContainer:SetData(data, ref, shouldShow)
 	if mark then
 		desc = desc and ('%s\n\n%s'):format(desc, mark) or mark;
 	end
-
-	self:ToggleSettings(false)
 	self:SetTexts(title or data.text, desc)
 	self.Label:SetShown(desc ~= nil)
-	local values, note;
-	if data.values then
-		values, note = data.values()
-	end
-	self:SetValues(values, note or data.note)
-	self:SetSetsShown(data.sets, data.modifiers, data.bindings and data.bindings())
-	self:SetDialsShown(data.dials)
-	self:SetDiagramShown(data.diagram)
-	self:SetControls(data.controls, ref)
-	self:UpdatePosition(ref)
 end
 
 function OptionsContainer:SetVariables(variables, ref)
@@ -697,24 +713,9 @@ local SchemeContent = {}; do
 		return true;
 	end
 
-	local function HasVars(vars, cmp)
-		for i, varID in ipairs(vars) do
-			if db(varID) ~= cmp[i] then
-				return false;
-			end
-		end
-		return true;
-	end
-
 	local function SetCVars(cvars, values)
 		for i, cvar in ipairs(cvars) do
 			db:SetCVar(cvar, values[i]);
-		end
-	end
-
-	local function SetVars(vars, values)
-		for i, varID in ipairs(vars) do
-			db('Settings/'..varID, values[i]);
 		end
 	end
 
@@ -775,6 +776,7 @@ local SchemeContent = {}; do
 			text      = CUSTOM;
 			desc      = L.CONTROLS_MODIFIERS_CUSTOM;
 			advanced  = true;
+			editor    = true;
 			subscribe = GetModifierCVars();
 			predicate = function()
 				return  not HasModifiers(LeftHandModifiers)
@@ -861,6 +863,7 @@ local SchemeContent = {}; do
 			text      = CUSTOM;
 			desc      = L.CONTROLS_MOUSE_CUSTOM;
 			advanced  = true;
+			editor    = true;
 			subscribe = GetMouseButtonCVars();
 			predicate = function()
 				return  not HasMouseButtons(RegularMouseSetup)
@@ -906,23 +909,47 @@ local SchemeContent = {}; do
 		return { 'mvmtAnalog', DIAL_VARS[1], DIAL_VARS[2], DIAL_PEDAL_VAR };
 	end
 
-	local HasMovement = GenerateClosure(HasVars, GetMovementVars());
-	local SetMovement = GenerateClosure(SetVars, GetMovementVars());
+	local movementInEffect;
 
-	local function EnableMovementTrial(data)
+	local function ReadMovement()
 		local values = GetMovementVars()
 		for i, varID in ipairs(values) do
 			values[i] = db(varID);
-			db('Settings/'..varID, data[i]);
 		end
 		return values;
 	end
 
-	local function DisableMovementTrial(values)
-		local vars = GetMovementVars()
-		for i, value in ipairs(values) do
-			db('Settings/'..vars[i], value);
+	local function WriteMovement(values)
+		for i, varID in ipairs(GetMovementVars()) do
+			db('Settings/'..varID, values[i]);
 		end
+	end
+
+	local function HasMovement(style)
+		local values = movementInEffect or ReadMovement();
+		for i, value in ipairs(values) do
+			if ( value ~= style[i] ) then
+				return false;
+			end
+		end
+		return true;
+	end
+
+	local function PickMovement(style)
+		movementInEffect = movementInEffect and CopyTable(style);
+		WriteMovement(style)
+	end
+
+	local function PreviewMovement(style)
+		movementInEffect = movementInEffect or ReadMovement();
+		WriteMovement(style)
+	end
+
+	local function RestoreMovement()
+		local values = movementInEffect;
+		if not values then return end;
+		movementInEffect = nil;
+		WriteMovement(values)
 	end
 
 	local function GetMovementSubs()
@@ -945,15 +972,21 @@ local SchemeContent = {}; do
 		text = TUTORIAL_TITLE2 or L'Movement';
 		desc = L.CONTROLS_MOVEMENT_DESC;
 		type = TrialButton;
+		custom = {
+			text = CUSTOM;
+			desc = L'Your own angles. They match none of the three styles.';
+		};
 		{ -- 4.1 Tank movement
 			text      = TANK or L'Tank';
 			desc      = L'In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.';
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
 			predicate = GenerateClosure(HasMovement, TankMvmt);
-			execute   = GenerateClosure(SetMovement, TankMvmt);
-			enable    = GenerateClosure(EnableMovementTrial, TankTrial);
-			disable   = DisableMovementTrial;
+			execute   = GenerateClosure(PickMovement, TankMvmt);
+			style     = TankMvmt;
+			trial     = TankTrial;
+			preview   = PreviewMovement;
+			restore   = RestoreMovement;
 			init      = function(self)
 				local icon = self:AcquireTexture();
 				icon:SetPoint('CENTER', 0, 14)
@@ -968,9 +1001,11 @@ local SchemeContent = {}; do
 			recommend = true;
 			subscribe = GetMovementSubs();
 			predicate = GenerateClosure(HasMovement, BlncMvmt);
-			execute   = GenerateClosure(SetMovement, BlncMvmt);
-			enable    = GenerateClosure(EnableMovementTrial, BlncMvmt);
-			disable   = DisableMovementTrial;
+			execute   = GenerateClosure(PickMovement, BlncMvmt);
+			style     = BlncMvmt;
+			trial     = BlncMvmt;
+			preview   = PreviewMovement;
+			restore   = RestoreMovement;
 			init      = function(self)
 				local icon = self:AcquireTexture();
 				icon:SetPoint('CENTER', 0, 14)
@@ -984,9 +1019,11 @@ local SchemeContent = {}; do
 			stick     = 'Movement';
 			subscribe = GetMovementSubs();
 			predicate = GenerateClosure(HasMovement, FollowMvmt);
-			execute   = GenerateClosure(SetMovement, FollowMvmt);
-			enable    = GenerateClosure(EnableMovementTrial, FollowMvmt);
-			disable   = DisableMovementTrial;
+			execute   = GenerateClosure(PickMovement, FollowMvmt);
+			style     = FollowMvmt;
+			trial     = FollowMvmt;
+			preview   = PreviewMovement;
+			restore   = RestoreMovement;
 			init      = function(self)
 				local icon = self:AcquireTexture();
 				icon:SetPoint('CENTER', 0, 14)
@@ -1131,12 +1168,12 @@ local SchemeContent = {}; do
 		};
 		Sets = {
 			icon  = BOUND_ICON;
-			brief = L'ConsolePort bindings for your gamepad. Every bar pages as a set.';
+			brief = L'Customizable bindings for your gamepad. Every bar pages as a set.';
 			desc  = L'Your bars come in three sets. Changing the bar page swaps every button to the next set.';
 		};
 		Legacy = {
 			icon  = BOUND_ICON;
-			brief = L'ConsolePort bindings for your gamepad. Only the main bar pages.';
+			brief = L'Customizable bindings for your gamepad. Only the main bar pages.';
 			desc  = BASIC_PAGING;
 		};
 		Blank = {
@@ -1410,7 +1447,10 @@ function Controls:OnLoad()
 		header.Text:SetText(dataRows.text)
 		self.headers[row] = header;
 
-		local numColumns = dataRows.columns or #dataRows;
+		local numColumns, custom = dataRows.columns or #dataRows, dataRows.custom;
+		if custom then
+			custom.dials, custom.controls = dataRows.dials, dataRows.controls;
+		end
 		for col, data in ipairs(dataRows) do
 			local button, newObj;
 			if dataRows.acquire then
@@ -1493,17 +1533,61 @@ function Controls:GetRowFocus(row)
 	return recommended or first or self.Continue;
 end
 
-function Controls:OnPicked(button)
-	self.ColInfo:SetData(button, self.InfoAnchor, true)
+---------------------------------------------------------------
+-- @return chosen : card of the row whose choice is in effect
+-- @return custom : data of the row for settings that match no card
+function Controls:GetChosen(row)
+	local dataRows = SchemeContent[row];
+	for _, data in ipairs(dataRows) do
+		if isAvailable(data) and data.predicate and data.predicate() then
+			return data.object, dataRows.custom;
+		end
+	end
+	return nil, dataRows.custom;
+end
+
+---------------------------------------------------------------
+-- @param data : card in focus, nil for the continue button
+function Controls:UpdateHints(data)
+	local info = Steps[self.step];
+	local isChosen = data and not data.editor and data.predicate and data.predicate();
+	Guide:SetHints('PAD1', ( not data or isChosen ) and CONTINUE or info.select or L'Select', 'PAD2', L'Back')
+end
+
+function Controls:OnPicked(button, wasChosen)
+	if not wasChosen then
+		self:UpdateHints(button)
+		return self.ColInfo:SetData(button, self.InfoAnchor, true)
+	end
+	local rows = Steps[self.step].rows;
+	local nextRow = rows[tIndexOf(rows, button.row) + 1];
+	if nextRow then
+		return Guide.FocusNode(self:GetRowFocus(nextRow))
+	end
+	self:Advance()
 end
 
 function Controls:OnContinueFocus(hasFocus)
 	local info = Steps[self.step];
-	Guide:SetHints('PAD1', hasFocus and CONTINUE or info.select or L'Select', 'PAD2', L'Back')
-	if not hasFocus then return end;
-	local chosen = self:GetRowFocus(info.rows[1]);
-	if ( chosen ~= self.Continue ) then
-		self.ColInfo:SetData(chosen, self.InfoAnchor, true)
+	if info.test then return end;
+	if not hasFocus then
+		return Guide:SetHints('PAD1', info.select or L'Select', 'PAD2', L'Back')
+	end
+	self:UpdateHints(nil)
+	local row = info.rows[1];
+	local chosen, custom = self:GetChosen(row)
+	local data = chosen or custom or self:GetRowFocus(row);
+	if ( data ~= self.Continue ) then
+		self.ColInfo:SetData(data, self.InfoAnchor, true)
+	end
+end
+
+function Controls:ShowEffective()
+	if self.focusCard then return end;
+	local chosen, custom = self:GetChosen(Steps[self.step].rows[1])
+	if custom then
+		self.ColInfo:SetHeading(chosen or custom)
+		self.ColInfo:Layout()
 	end
 end
 
@@ -1511,8 +1595,7 @@ function Controls:Back()
 	if ( self.step > 1 ) then
 		return self:SetStep(self.step - 1)
 	end
-	CPAPI.SetTutorialComplete('GamepadGraphics', false)
-	Guide:AutoSelectContent()
+	Guide:StepContent(-1)
 end
 
 function Controls:ApplyUntouched()
@@ -1550,28 +1633,37 @@ function Controls:Advance()
 		return self:SetStep(self.step + 1)
 	end
 	CPAPI.SetTutorialComplete('ControlScheme')
-	Guide:AutoSelectContent()
+	Guide:StepContent(1)
 end
 
 function Controls:OnShow()
 	env:RegisterCallback('Controls.ShowInformation', self.ShowInformation, self)
 	env:RegisterCallback('Controls.ShowVariables', self.ShowVariables, self)
 	env:RegisterCallback('Controls.OnPicked', self.OnPicked, self)
-	self:SetStep(Guide.resumeLastStep and #Steps or 1)
-	Guide.resumeLastStep = nil;
+	env:RegisterCallback('Controls.OnDialsChanged', self.ShowEffective, self)
+	self:SetStep(Guide.contentStep or 1)
 end
 
 function Controls:OnHide()
 	env:UnregisterCallback('Controls.ShowInformation', self)
 	env:UnregisterCallback('Controls.ShowVariables', self)
 	env:UnregisterCallback('Controls.OnPicked', self)
+	env:UnregisterCallback('Controls.OnDialsChanged', self)
 end
 
 function Controls:ShowInformation(shouldShow, row, col)
 	if not tContains(Steps[self.step].rows, row) then return end;
 	local rowInfo = SchemeContent[row];
 	local colInfo = rowInfo and rowInfo[col];
+	self.focusCard = shouldShow and colInfo or nil;
+	if shouldShow then
+		self:UpdateHints(colInfo)
+	end
 	self.ColInfo:SetData(colInfo, self.InfoAnchor, shouldShow)
+	if not shouldShow then
+		Guide:SetHints('PAD1', L'Select', 'PAD2', L'Back')
+		self:ShowEffective()
+	end
 end
 
 function Controls:ShowVariables(variables, row)
@@ -1611,6 +1703,11 @@ do -- Add controls to guide content
 		end
 	end
 
-	Guide:AddContent('Controls',
+	local steps = {};
+	for i, info in ipairs(Steps) do
+		steps[i] = info.index;
+	end
+
+	Guide:AddContent('Controls', steps,
 		ShowControlsPredicate, Initialize, Reset, HasActiveDevice, OnDefaults)
 end

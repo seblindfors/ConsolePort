@@ -8,7 +8,6 @@ local DETAIL_GAP, DETAIL_WIDTH, DETAIL_SPACING = 52, 679, 14;
 local ENTRY_HEAD_WIDTH, ENTRY_IMAGE_SIZE, ENTRY_SPACING, ENTRY_PADDING, ENTRY_GUTTER = 130, 96, 6, 8, 48;
 local Custom = db.Bindings.Custom;
 local ENTRIES = {
-	Bar    = { Custom.Toolbar };
 	Menu   = { 'TOGGLEGAMEMENU', Custom.MenuRing };
 	Rings  = { Custom.UtilityRing, Custom.PetRing };
 	Target = { Custom.EasyMotion, Custom.RaidCursorToggle, Custom.TargetRing };
@@ -265,7 +264,7 @@ local Continue = {};
 function Continue:OnClick()
 	self:SetChecked(false)
 	CPAPI.SetTutorialComplete(TUTORIAL_ID)
-	Guide:AutoSelectContent()
+	Guide:StepContent(1)
 	local pending = Modules:GetPendingReload()
 	if ( #pending > 0 ) then
 		Modules:PromptReload(pending)
@@ -290,7 +289,7 @@ function Features:OnLoad()
 	self.Title:SetPoint('TOPLEFT', COLUMN_LEFT, -53)
 	self.Body = Guide.CreateText(scrollChild, TEXT_WIDTH)
 	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
-	self.Body:SetText(L'Everything you can use is on. Turn off what you do not want. Each one can be changed later in Settings.')
+	self.Body:SetText(L'Turn off the features you do not want. Each one can be changed later in Settings.')
 
 	local index = 0;
 	for _, entry in Modules:Enumerate() do
@@ -331,9 +330,7 @@ function Features:OnHide()
 end
 
 function Features:Back()
-	Guide.resumeLastStep = true;
-	CPAPI.SetTutorialComplete('ControlScheme', false)
-	Guide:AutoSelectContent()
+	Guide:StepContent(-1)
 end
 
 ---------------------------------------------------------------
@@ -345,7 +342,7 @@ do local TutorialIncomplete, HasActiveDevice = env.TutorialPredicate(TUTORIAL_ID
 		return HasActiveDevice() and TutorialIncomplete();
 	end
 
-	Guide:AddContent('Features', ShowFeaturesPredicate,
+	Guide:AddContent('Features', { 7 }, ShowFeaturesPredicate,
 	function(canvas, GetCanvas)
 		if not canvas.Features then
 			canvas.Features = CreateFrame('Frame', nil, canvas, 'CPFeaturesPanel')

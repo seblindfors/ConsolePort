@@ -57,6 +57,15 @@ function DeviceProfile:OnEnter()
 	env:TriggerEvent('Graphics.FocusDevice', device)
 end
 
+function DeviceProfile:OnActivate()
+	local device = self:GetDevice()
+	if device and device.Active and not IsModifierKeyDown() then
+		return env:TriggerEvent('Graphics.Continue')
+	end
+	env.Elements.DeviceProfile.OnActivate(self)
+	env:TriggerEvent('Graphics.FocusDevice', device)
+end
+
 function DeviceProfile:OnLeave()
 	env:TriggerEvent('Graphics.FocusDevice', nil)
 end
@@ -118,12 +127,7 @@ local Continue = {};
 
 function Continue:OnClick()
 	self:SetChecked(false)
-	if not db.Gamepad.Active and defaultDevice then
-		defaultDevice:Activate()
-	end
-	if not db.Gamepad.Active then return end;
-	CPAPI.SetTutorialComplete('GamepadGraphics')
-	Guide:AutoSelectContent()
+	self:GetParent():Advance()
 end
 
 function Continue:OnEnter()
@@ -146,6 +150,7 @@ function Graphics:OnLoad()
 	DeviceProfile = CreateFromMixins(env.Elements.DeviceProfile, DeviceProfile);
 
 	env:RegisterCallback('Graphics.FocusDevice', self.OnFocusDevice, self)
+	env:RegisterCallback('Graphics.Continue', self.Advance, self)
 
 	CPAPI.SpecializeOnce(self.Continue, Continue)
 	CPAPI.Specialize(self.Icons, Icons)
@@ -192,6 +197,15 @@ function Graphics:OnShow()
 	CPAPI.Next(self.FocusDefaultDevice, self)
 end
 
+function Graphics:Advance()
+	if not db.Gamepad.Active and defaultDevice then
+		defaultDevice:Activate()
+	end
+	if not db.Gamepad.Active then return end;
+	CPAPI.SetTutorialComplete('GamepadGraphics')
+	Guide:StepContent(1)
+end
+
 function Graphics:FocusDefaultDevice()
 	self.Settings:GetScrollView():ForEachFrame(function(frame)
 		if frame.GetDevice and frame:GetDevice() == defaultDevice then
@@ -202,9 +216,10 @@ end
 
 function Graphics:OnFocusDevice(device)
 	if not self:IsVisible() then return end;
+	local isPicked = device and device.Active;
 	device = device or db.Gamepad.Active or defaultDevice;
 	Guide:SetHintDevice(device)
-	Guide:SetHints('PAD1', L'Use this gamepad')
+	Guide:SetHints('PAD1', isPicked and CONTINUE or L'Use this gamepad')
 	if self.currentDevice == device and self.hasDrawnDevice then return end;
 	self.hasDrawnDevice = true;
 
@@ -233,7 +248,7 @@ do local TutorialIncomplete, HasActiveDevice = env.TutorialPredicate('GamepadGra
 		return not HasActiveDevice() or TutorialIncomplete();
 	end
 
-	Guide:AddContent('Graphics', ShowGraphicsPredicate,
+	Guide:AddContent('Graphics', { 1 }, ShowGraphicsPredicate,
 	function(canvas, GetCanvas)
 		if not canvas.Graphics then
 			canvas.Graphics = CreateFrame('Frame', nil, canvas, 'CPGraphicsPanel')

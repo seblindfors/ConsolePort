@@ -1067,6 +1067,6 @@ do -- Add overview to guide content
 
 	local Predicate = env.HasActiveDevice();
 
-	Guide:AddContent('Overview',
+	Guide:AddContent('Overview', { 8 },
 		Predicate, Initialize, Reset, Predicate, OnDefaults)
 end

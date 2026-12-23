@@ -1,4 +1,14 @@
 local env, db, _, L = CPAPI.GetEnv(...);
+local STEP_NAMES = {
+	L'Gamepad';
+	L'Test';
+	L'Layout';
+	L'Buttons';
+	L'Movement';
+	L'Settings';
+	L'Features';
+	L'Overview';
+};
 
 ---------------------------------------------------------------
 local MenuFlyout = {};
@@ -40,9 +50,11 @@ function MenuFlyout:Populate(content)
 	self:SetupMenu(function(dropdown, rootDescription)
 		for _, item in ipairs(content) do
 			if item.canShow() then
-				rootDescription:CreateButton(item.name, function()
-					dropdown:GetParent():SetContent(item)
-				end)
+				for step, index in ipairs(item.steps) do
+					rootDescription:CreateButton(('%d  %s'):format(index, STEP_NAMES[index]), function()
+						dropdown:GetParent():SetContent(item, step)
+					end)
+				end
 			end
 		end
 	end)
@@ -103,15 +115,34 @@ function Guide:AutoSelectContent()
 	return false;
 end
 
-function Guide:SetContent(content)
+---------------------------------------------------------------
+-- @param step : index into the steps of the content to open on
+function Guide:SetContent(content, step)
 	self:ClearContent()
-	self.resetter   = content.resetter;
-	self.onDefaults = content.onDefaults;
+	self.current     = content;
+	self.contentStep = step;
+	self.resetter    = content.resetter;
+	self.onDefaults  = content.onDefaults;
 	content.initializer(self.canvas, self.canvasGetter);
 	return true;
 end
 
+---------------------------------------------------------------
+-- @param delta : 1 for the content after the current, -1 for the one before
+function Guide:StepContent(delta)
+	local index   = tIndexOf(self.content, self.current);
+	local content = index and self.content[index + delta];
+	if content and content.canShow() then
+		return self:SetContent(content, delta < 0 and #content.steps or 1)
+	end
+	return self:AutoSelectContent()
+end
+
 function Guide:ClearContent()
+	if self.resetter then
+		self.resetter(self.canvas);
+		self.resetter = nil;
+	end
 	if self.Footer then
 		self.Footer:Hide()
 	end
@@ -122,10 +153,6 @@ function Guide:ClearContent()
 	self:SetBack(nil)
 	self:SetHintDevice(nil)
 	ConsolePort:SetCursorModalFrame(env.Frame, false)
-	if self.resetter then
-		self.resetter(self.canvas);
-		self.resetter = nil;
-	end
 end
 
 ---------------------------------------------------------------
@@ -135,16 +162,6 @@ local FOOTER_HEIGHT   = 52;
 local TITLE_FONT_SIZE = 30;
 local BACK_BUTTON     = 'PAD2';
 local HINT_SPACING    = '        ';
-local STEP_NAMES = {
-	L'Gamepad';
-	L'Test';
-	L'Layout';
-	L'Buttons';
-	L'Movement';
-	L'Settings';
-	L'Features';
-	L'Overview';
-};
 
 function Guide:SetStep(index)
 	local rail = self.StepRail;
@@ -241,9 +258,12 @@ function Guide:OnCursorShow()
 	end
 end
 
-function Guide:AddContent(name, predicate, initializer, resetter, canShow, onDefaults)
+---------------------------------------------------------------
+-- @param steps : step numbers the content covers, in order
+function Guide:AddContent(name, steps, predicate, initializer, resetter, canShow, onDefaults)
 	tinsert(self.content, {
 		name        = L(name);
+		steps       = steps;
 		initializer = initializer;
 		predicate   = predicate;
 		resetter    = resetter or nop;
