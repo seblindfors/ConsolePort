@@ -800,6 +800,12 @@ local NATIVE_FACE    = { 'PAD3', 'PAD4', 'PAD2', 'PAD1' };
 local NATIVE_BARS    = { ['SHIFT-'] = 1; ['CTRL-'] = 2; ['CTRL-SHIFT-'] = 3 };
 local MENU_BINDING   = 'TOGGLEGAMEMENU';
 
+local function GetHoldBindings()
+	return CPAPI.IsCamelotVersion and {
+		PADRSHOULDER = { ['SHIFT-'] = db.Bindings.Custom.Shortcuts };
+	} or nil;
+end
+
 local function GetDeviceBindings(self)
 	local generator = self.Generator;
 	assert(generator, ('Preset bindings missing from %s template.'):format(self.Name))
@@ -814,9 +820,9 @@ local function GetDeviceBindings(self)
 		generator.Face, generator.Center, -- a, b
 		(function(cmp, cur, lh, tr)       -- c
 			if cmp(cur, lh) then
-				return generator.LeftHand;
+				return generator.LeftHand, GetHoldBindings();
 			elseif cmp(cur, tr) then
-				return generator.Triggers;
+				return generator.Triggers, GetHoldBindings();
 			else
 				local active = GamepadAPI:GetBindings(true)
 				return {
