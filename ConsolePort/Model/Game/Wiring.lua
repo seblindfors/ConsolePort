@@ -107,19 +107,17 @@ end
 -- @param sets : every gamepad bar and the quick bar page with the set
 function Wiring:GetDefaults(sets)
 	local gp, rules = ActionBarAPI.Gamepad, {};
-	local function Pages(firstStance, numPages)
+	local function Stances(first)
 		local list = self:GetSpecialPages()
-		for page = 2, numPages or 1 do
-			list[#list + 1] = { condition = ('bar:%d'):format(page); bar = page };
-		end
 		for n = 1, STANCES do
-			list[#list + 1] = { condition = ('bonusbar:%d'):format(n); bar = firstStance + n - 1 };
+			list[#list + 1] = { condition = ('bonusbar:%d'):format(n); bar = first + n - 1 };
 		end
 		return list;
 	end
-	rules[KEYBOARD_MAIN] = Pages(NUM_ACTIONBAR_PAGES + 1, NUM_ACTIONBAR_PAGES)
+	rules[KEYBOARD_MAIN] = Stances(NUM_ACTIONBAR_PAGES + 1)
+	tinsert(rules[KEYBOARD_MAIN], { condition = 'bar:2'; bar = 2 })
 	if gp then
-		rules[gp.BarOffset + 1] = Pages(gp.BarOffset + gp.Stance.Bar)
+		rules[gp.BarOffset + 1] = Stances(gp.BarOffset + gp.Stance.Bar)
 	end
 	if gp and sets then
 		local quick  = gp.BarOffset + gp.Quick.Bar;

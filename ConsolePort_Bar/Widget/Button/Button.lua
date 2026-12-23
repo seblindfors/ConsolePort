@@ -326,8 +326,7 @@ end
 
 function ProxyButton:RefreshBinding(state, binding)
 	local actionID = binding and db('Actionbar/Binding/'..binding)
-	local barID  = actionID and db.Actionbar:GetFormattedIDs(actionID)
-	local isPage = barID and db.Actionbar:IsGamepadBar(barID) and db.Wiring:IsPage(barID)
+	local isPage = actionID and db.Wiring:IsPage(( db.Actionbar:GetFormattedIDs(actionID) ))
 	local stateType, stateAction;
 	if isPage then
 		stateType, stateAction = self:SetEligbleForRebind(state)
