@@ -25,8 +25,6 @@ local SWING_BURST_DURATION  = env.ClusterBurstDuration;
 local LOCKOUT_EDGE_TEXTURE  = CPAPI.IsModernVersion and [[Interface\Cooldown\UI-HUD-ActionBar-LoC]]
 	or [[Interface\Cooldown\edge-LoC]];
 local CHARGE_EDGE_TEXTURE   = env.Const.Cluster.Assets.ChargeEdge;
-local NATIVE_CHARGE_EDGE    = [[Interface\Cooldown\UI-HUD-ActionBar-SecondaryCooldown]];
-local TAGGED_SECRETS        = hassecrettag ~= nil;
 local SWING_EDGE_TEXTURE    = env.Const.Cluster.Assets.SwingEdge;
 local COOLDOWN_SHADOW_PATH  = env.Const.Cluster.AssetFormats.CooldownShadow;
 
@@ -48,6 +46,22 @@ local EvaluateColorFromBoolean  = C_CurveUtil and C_CurveUtil.EvaluateColorFromB
 local GetActionLockoutInfo      = C_ActionBar and C_ActionBar.GetActionLossOfControlCooldownInfo;
 local HAS_FOREVER_LOCKOUT       = CPAPI.IsCamelotVersion and GetActionLockoutInfo
 	and C_ActionBar.GetActionLossOfControlCooldownDuration;
+
+local HasAllSecretCaps          = hasallsecretcaps;
+local HasSecretTag              = hassecrettag;
+local SCALAR_CAPABILITY         = Enum.SecretCapability and Enum.SecretCapability.Scalar;
+local QUANTITY_TAG              = Enum.SecretTag and Enum.SecretTag.Quantity;
+
+local isRotationRestricted = nop;
+if ( HasAllSecretCaps and SCALAR_CAPABILITY ) then
+	function isRotationRestricted(rotation)
+		return IsSecret(rotation) and not HasAllSecretCaps(rotation, SCALAR_CAPABILITY);
+	end
+elseif ( HasSecretTag and QUANTITY_TAG ) then
+	function isRotationRestricted(rotation)
+		return IsSecret(rotation) and not HasSecretTag(rotation, QUANTITY_TAG);
+	end
+end
 
 local getGlobalCooldownTimes = nop;
 if ( C_Spell and C_Spell.GetSpellCooldown ) then
@@ -333,25 +347,16 @@ local function isEdgeHidden(cooldown)
 		or ( cooldown.clusterCasting and not isClassicLockout(cooldown) );
 end
 
-local function setNativeEdge(cooldown, enabled)
-	if ( cooldown.clusterNativeEdge == enabled ) then return end;
-	cooldown.clusterNativeEdge = enabled;
-	Index(cooldown).SetDrawEdge(cooldown, enabled)
-end
-
 local function updateCooldownEdge(cooldown)
 	local edge, duration = cooldown.clusterEdge, cooldown.clusterEdgeDuration;
 	if isEdgeHidden(cooldown) then
 		edge:Hide()
-		return setNativeEdge(cooldown, false);
+		return;
 	end
 	local rotation;
 	if duration then
 		rotation = duration:EvaluateElapsedPercent(EDGE_ROTATION);
-		if ( TAGGED_SECRETS and IsSecret(rotation) ) then
-			edge:Hide()
-			return setNativeEdge(cooldown, true);
-		end
+		if isRotationRestricted(rotation) then return edge:Hide() end;
 	else
 		local start, total;
 		if cooldown.swing then
@@ -364,7 +369,6 @@ local function updateCooldownEdge(cooldown)
 		end
 		rotation = -FULL_ROTATION * max(0, min(1, (GetTime() * MS_PER_SECOND - start) / total));
 	end
-	setNativeEdge(cooldown, false)
 	edge:SetRotation(rotation)
 	edge:Show()
 end
@@ -373,7 +377,7 @@ local function hideCooldownEdge(cooldown)
 	cooldown.clusterEdge:Hide()
 end
 
-local function maskCooldownEdge(cooldown, parent, mask, texture, nativeTexture)
+local function maskCooldownEdge(cooldown, parent, mask, texture)
 	local edge = parent:CreateTexture(nil, parent == cooldown and 'OVERLAY' or 'ARTWORK', nil, 1);
 	edge:SetAllPoints(mask)
 	edge:SetTexture(texture)
@@ -383,9 +387,6 @@ local function maskCooldownEdge(cooldown, parent, mask, texture, nativeTexture)
 
 	cooldown:SetDrawEdge(false)
 	cooldown:SetDrawBling(false)
-	if ( TAGGED_SECRETS and nativeTexture ) then
-		cooldown:SetEdgeTexture(nativeTexture)
-	end
 	env.HookCooldownScript(cooldown, 'OnUpdate', updateCooldownEdge)
 	env.HookCooldownScript(cooldown, 'OnHide', hideCooldownEdge)
 end
@@ -400,12 +401,12 @@ local function extendCooldownEdge(cooldown, mask, scale)
 end
 
 local function maskCooldownEdges(button, mask)
-	maskCooldownEdge(button.chargeCooldown, button, mask, CHARGE_EDGE_TEXTURE, NATIVE_CHARGE_EDGE)
+	maskCooldownEdge(button.chargeCooldown, button, mask, CHARGE_EDGE_TEXTURE)
 	maskCooldownEdge(button.cooldown, button.cooldown, mask, nil)
 
 	local lockout = button.lossOfControlCooldown;
 	if lockout then
-		maskCooldownEdge(lockout, lockout, mask, LOCKOUT_EDGE_TEXTURE, LOCKOUT_EDGE_TEXTURE)
+		maskCooldownEdge(lockout, lockout, mask, LOCKOUT_EDGE_TEXTURE)
 	end
 end
 
