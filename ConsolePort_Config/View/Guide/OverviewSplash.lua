@@ -10,6 +10,7 @@ local ANI_DURATION     = 0.15;
 local LINE_ALPHA       = 0.25;
 local DIM_ALPHA        = 0.35;
 local HEADER_WIDTH     = 300;
+local MAX_COLUMNS      = 4;
 local PAGE_MATCH       = '^bar:(%d+)$';
 local RULE_TEST        = '[%s] 1';
 local View = EnumUtil.MakeEnum('Hold', 'Layer', 'Shortcuts')
@@ -45,7 +46,7 @@ end
 -- @return glyphs : the buttons standing in for them
 local function GetModifierGlyphs(prefix, large)
 	local device, index, glyphs = db.Gamepad.Active, db.Gamepad.Index.Modifier, {};
-	local inPressOrder = index.Layered[prefix];
+	local inPressOrder = index.Layered[prefix] or db('layersOrdered');
 	for token in prefix:gmatch('%u+%-') do
 		local button = index.Prefix[token];
 		if ( device and button ) then
@@ -508,7 +509,7 @@ function Chord:SetChord(modifierID, buttonID, isAlt)
 		self.altModifier = modifierID;
 		return;
 	end
-	self.baseModifier = modifierID;
+	self.baseModifier, self.altModifier = modifierID, nil;
 	self:SetBaseBinding(buttonID)
 	self:UpdateModifier(modifierID)
 end
@@ -516,6 +517,14 @@ end
 function Chord:UpdateModifier(modifier)
 	self:SetModifier(modifier)
 	self:UpdateCurrentInfo()
+	self:UpdateNote()
+end
+
+function Chord:UpdateNote()
+	local modifier = self:GetModifier()
+	local crowded  = select(2, modifier:gsub('%-', '')) > 2;
+	local visible  = self.showNote and ( self.isActive or not crowded );
+	self.Note:SetText(visible and GetModifierGlyphs(modifier) or nil)
 end
 
 function Chord:UpdateCurrentInfo()
@@ -532,6 +541,7 @@ function Chord:SetCurrentModifier(modifier, isAlt)
 		end
 	end
 	self.Border:SetShown(self.isActive);
+	self:UpdateNote()
 end
 
 function Chord:IsActive()
@@ -733,12 +743,12 @@ function ComboButton:RenderChords(data, isLeft, columns, showNotes)
 
 	for index, column in ipairs(columns) do
 		local chord = self:AcquireChord(relAnchor)
+		chord.showNote = showNotes;
 		chord:SetLent(columns.lent)
 		chord:SetChord(column.mod, data.button)
 		if column.alt then
 			chord:SetChord(column.alt, data.button, true)
 		end
-		chord.Note:SetText(showNotes and column.note or nil)
 		chord:SetPoint(anchor, self, relAnchor, ((index - 1) * 40 * delta) + (delta * 12), 0)
 		chord:Show()
 	end
@@ -925,8 +935,9 @@ function Overview:OnShow()
 	db:RegisterCallback('OnShortcutsChanged', self.RefreshBindings, self)
 	self:CatchModifiers()
 	self:SetDevice(env:GetActiveDevice())
+	self.layerStates = {};
 	self:UpdateStrip()
-	self:SetState(self.states[1])
+	self:SetState(self:GetLayerState(''))
 	ConsolePort:SetCursorNodeIfActive(Guide.MenuFlyout)
 end
 
@@ -938,7 +949,8 @@ function Overview:OnHide()
 	self.Splash:SetTexture(nil)
 	self.Device = nil;
 	self.baseColor = nil;
-	self.state, self.states, self.sequence = nil, nil, nil;
+	self.state, self.sequence, self.columnsKey = nil, nil, nil;
+	self.layerStates, self.shortcutsState = nil, nil;
 	previewPage = nil;
 	if self.modClosures then
 		for buttonID, closure in pairs(self.modClosures) do
@@ -1037,7 +1049,8 @@ function Overview:CatchModifiers()
 end
 
 function Overview:OnModifierPressed(prefix)
-	local sequence = self.sequence or {};
+	local state = self.state;
+	local sequence = ( state.view == View.Shortcuts or state.doubled ) and {} or self.sequence;
 	local index = tIndexOf(sequence, prefix)
 	if index then
 		tremove(sequence, index)
@@ -1045,79 +1058,88 @@ function Overview:OnModifierPressed(prefix)
 		sequence[#sequence + 1] = prefix;
 	end
 	local layer = db.Layers:ComposeLayer(sequence)
-	for _, state in ipairs(self.states) do
-		if ( state.view ~= View.Shortcuts and state.mod == layer ) then
-			return self:SetState(state, sequence)
-		end
+	if layer then
+		return self:SetState(self:GetLayerState(layer), sequence)
 	end
-	self:SetState(self.states[1])
+	self:SetState(self:GetLayerState(''))
 end
 
 ---------------------------------------------------------------
 -- States
 ---------------------------------------------------------------
-function Overview:GetStates()
-	local states  = {};
-	local layered = db.Gamepad.Index.Modifier.Layered;
-	for mod in db.table.mpairs(env:GetActiveModifiers()) do
-		if ( mod == '' ) then
-			states[#states + 1] = {
-				view  = View.Hold;
-				mod   = mod;
-				text  = L'Nothing held';
-				title = L'Nothing held';
-				desc  = L'What each button does on its own.';
-			};
-		elseif not layered[mod] then
-			local glyphs = GetModifierGlyphs(mod, true)
-			states[#states + 1] = {
-				view  = View.Hold;
-				mod   = mod;
-				text  = glyphs;
-				title = L('Holding %s', glyphs);
-				desc  = L'What each button does while this is held.';
-			};
-		end
+-- @param layer : resolved prefix, '' for nothing held
+function Overview:GetLayerState(layer)
+	local state = self.layerStates[layer];
+	if state then return state end;
+
+	local sequence = GetModifierSequence(layer)
+	local glyphs   = GetModifierGlyphs(layer, true)
+	local layered  = db.Gamepad.Index.Modifier.Layered[layer];
+	local doubled  = ( #sequence == 2 and sequence[1] == sequence[2] );
+	local ordered  = not doubled and #sequence > 1 and ( layered or db('layersOrdered') );
+	state = {
+		mod     = layer;
+		view    = layered and View.Layer or View.Hold;
+		doubled = doubled;
+		text    = glyphs;
+	};
+	if ( layer == '' ) then
+		state.text  = L'Nothing held';
+		state.title = state.text;
+		state.desc  = L'What each button does on its own.';
+	elseif doubled then
+		state.title = L('Doubled bar of %s', GetModifierGlyphs(sequence[1], true))
+		state.desc  = L'The bar this modifier has to itself. It combines with nothing else.';
+	elseif ordered then
+		state.title = L('%s in that order', glyphs)
+		state.desc  = L'What each button does when the modifiers are pressed in this order.';
+	else
+		state.title = L('Holding %s', glyphs)
+		state.desc  = L'What each button does while this is held.';
 	end
-	for mod in db.table.spairs(layered) do
-		local glyphs   = GetModifierGlyphs(mod, true)
-		local sequence = GetModifierSequence(mod)
-		local doubled  = ( #sequence == 2 and sequence[1] == sequence[2] );
-		states[#states + 1] = {
-			view  = View.Layer;
-			mod   = mod;
-			text  = glyphs;
-			title = doubled and L('Doubled bar of %s', GetModifierGlyphs(sequence[1], true))
-				or  L('%s in that order', glyphs);
-			desc  = doubled and L'The bar this modifier has to itself. It combines with nothing else.'
-				or  L'What each button does when the modifiers are pressed in this order.';
-		};
-	end
-	local trigger = db.Shortcuts:GetTriggerSlug(true, ' ')
-	if trigger then
-		local zoom = db('shortcutsZoomStick')
-		local desc = db('shortcutsToggle')
-			and L('After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.', trigger)
-			or  L('While %s is held, the bright buttons do something else. The rest keep their binding.', trigger);
-		states[#states + 1] = {
-			view  = View.Shortcuts;
-			mod   = '';
-			text  = ('%s %s'):format(trigger, L'Shortcuts');
-			title = L'Shortcuts';
-			desc  = ( zoom ~= OFF ) and ('%s %s'):format(desc, L('The %s stick zooms.', L(zoom))) or desc;
-		};
-	end
-	return states;
+	self.layerStates[layer] = state;
+	return state;
 end
 
-function Overview:GetColumns(view)
+function Overview:GetShortcutsState()
+	local trigger = db.Shortcuts:GetTriggerSlug(true, ' ')
+	if not trigger then return end;
+	local zoom = db('shortcutsZoomStick')
+	local desc = db('shortcutsToggle')
+		and L('After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.', trigger)
+		or  L('While %s is held, the bright buttons do something else. The rest keep their binding.', trigger);
+	return {
+		mod   = '';
+		view  = View.Shortcuts;
+		text  = ('%s %s'):format(trigger, L'Shortcuts');
+		title = L'Shortcuts';
+		desc  = ( zoom ~= OFF ) and ('%s %s'):format(desc, L('The %s stick zooms.', L(zoom))) or desc;
+	};
+end
+
+-- @return columns : the chord slots each button shows for the state
+function Overview:GetColumns(state)
 	local columns, layered = {}, db.Gamepad.Index.Modifier.Layered;
-	if ( view == View.Shortcuts ) then
+	if ( state.view == View.Shortcuts ) then
 		columns.lent = true;
 		columns[1] = { mod = '' };
-	elseif ( view == View.Layer ) then
+	elseif ( state.view == View.Layer ) then
+		local function GetGroup(layer)
+			local sequence = GetModifierSequence(layer)
+			if ( #sequence == 2 and sequence[1] == sequence[2] ) then return 'doubled' end;
+			table.sort(sequence)
+			return table.concat(sequence);
+		end
+		local group, selected = GetGroup(state.mod), 1;
 		for mod in db.table.spairs(layered) do
-			columns[#columns + 1] = { mod = mod; note = GetModifierGlyphs(mod) };
+			if ( GetGroup(mod) == group ) then
+				columns[#columns + 1] = { mod = mod };
+				selected = ( mod == state.mod ) and #columns or selected;
+			end
+		end
+		local first = math.min(selected - 1, math.max(0, #columns - MAX_COLUMNS));
+		for index = 1, #columns do
+			columns[index] = ( index <= MAX_COLUMNS ) and columns[first + index] or nil;
 		end
 	else
 		local bases = {};
@@ -1127,28 +1149,69 @@ function Overview:GetColumns(view)
 				if ( base ~= mod and bases[base] ) then
 					bases[base].alt = mod;
 				else
-					bases[mod] = { mod = mod; note = GetModifierGlyphs(mod) };
+					bases[mod] = { mod = mod };
 					columns[#columns + 1] = bases[mod];
 				end
 			end
 		end
 	end
+	local key = { tostring(columns.lent) };
+	for index, column in ipairs(columns) do
+		key[index + 1] = column.mod;
+	end
+	columns.key = table.concat(key, '|');
 	return columns;
 end
 
 function Overview:UpdateStrip()
-	local current = self.state;
-	self.states = self:GetStates()
-	self.Strip:ReleaseAll()
-	for _, state in ipairs(self.states) do
-		self.Strip:AddControl(state, GenerateClosure(self.SetState, self, state, nil))
-		if ( current and current.view == state.view and current.mod == state.mod ) then
-			self.state = state;
+	local index  = db.Gamepad.Index.Modifier;
+	local strip  = self.Strip;
+	local wasShortcuts = self.state and self.state == self.shortcutsState;
+
+	strip:ReleaseAll()
+	local none = self:GetLayerState('')
+	strip:AddControl({
+		state = none;
+		text  = none.text;
+		title = none.title;
+		desc  = none.desc;
+	}, GenerateClosure(self.SetState, self, none, nil))
+
+	for prefix in db.table.mpairs(index.Prefix) do
+		local glyphs = GetModifierGlyphs(prefix, true)
+		strip:AddControl({
+			toggle = prefix;
+			text   = glyphs;
+			title  = glyphs;
+			desc   = L'Add this modifier to the ones held, or take it away.';
+		}, GenerateClosure(self.OnModifierPressed, self, prefix))
+	end
+	for prefix in db.table.mpairs(index.Prefix) do
+		if index.Layered[prefix..prefix] then
+			local state = self:GetLayerState(prefix..prefix)
+			strip:AddControl({
+				state = state;
+				text  = state.text;
+				title = state.title;
+				desc  = state.desc;
+			}, GenerateClosure(self.SetState, self, state, nil))
 		end
 	end
+
+	local shortcuts = self:GetShortcutsState()
+	self.shortcutsState = shortcuts;
+	if shortcuts then
+		strip:AddControl({
+			state = shortcuts;
+			text  = shortcuts.text;
+			title = shortcuts.title;
+			desc  = shortcuts.desc;
+		}, GenerateClosure(self.SetState, self, shortcuts, nil))
+	end
+
 	for page = 1, db('pageSwapCount') do
 		local name = PAGE_NUMBER:format(page)
-		self.Strip:AddControl({
+		strip:AddControl({
 			page  = page;
 			gap   = ( page == 1 ) and 24 or nil;
 			text  = name;
@@ -1156,28 +1219,38 @@ function Overview:UpdateStrip()
 			desc  = L'Show what the action buttons hold on this bar page. The bars stay on the page they are on.';
 		}, GenerateClosure(self.SetPage, self, page))
 	end
+
+	strip:SetScale(1)
+	strip:Layout()
+	strip:SetScale(math.min(1, ( self:GetWidth() - 16 ) / strip:GetWidth()))
+
+	if wasShortcuts then
+		return self:SetState(shortcuts or none)
+	end
 	self:UpdateSelection()
 end
 
 function Overview:UpdateSelection()
 	local state, page = self.state, previewPage or GetActionBarPage();
+	if not state then return end;
+	local held = ( state.view ~= View.Shortcuts and not state.doubled ) and self.sequence;
 	for button in self.Strip:EnumerateControls() do
 		local entry = button.entry;
-		button:SetSelected(( entry == state ) or ( entry.page == page ))
+		button:SetSelected(( entry.state == state ) or ( entry.page == page )
+			or ( held and entry.toggle and tContains(held, entry.toggle) ))
 	end
-	if state then
-		self.Title:SetText(state.title)
-		self.Text:SetText(state.desc)
-	end
+	self.Title:SetText(state.title)
+	self.Text:SetText(state.desc)
 end
 
 -- @param sequence : modifier presses that led to the state, if any
 function Overview:SetState(state, sequence)
-	local redraw = not self.state or self.state.view ~= state.view;
+	local columns = self:GetColumns(state)
 	self.state, self.mod = state, state.mod;
 	self.sequence = sequence or GetModifierSequence(state.mod);
-	if redraw then
-		self:DrawDevice()
+	if ( columns.key ~= self.columnsKey ) then
+		self.columnsKey = columns.key;
+		self:DrawDevice(columns)
 	end
 	self:UpdateModifier(state.mod)
 end
@@ -1238,8 +1311,7 @@ function Overview:SetDevice(device)
 	self.left, self.right = left, right;
 end
 
-function Overview:DrawDevice()
-	local columns = self:GetColumns(self.state.view)
+function Overview:DrawDevice(columns)
 	self.buttonPool:ReleaseAll()
 	self:DrawButtons(self.left, true, columns)
 	self:DrawButtons(self.right, false, columns)
