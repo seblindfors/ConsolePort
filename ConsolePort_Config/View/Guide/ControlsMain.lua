@@ -1314,7 +1314,7 @@ local function GetPageTurnHint()
 		hold = friendly and hostile and ( friendly .. hostile );
 	end
 	previous, forward = nil, nil;
-	for button, binding in pairs(device and db.Shortcuts:GetSet() or {}) do
+	for button, binding in pairs(device and db.Shortcuts:GetActiveSet() or {}) do
 		if ( binding == custom.PagePrevious ) then
 			previous = hotkeys:GetButtonSlug(device, button, '', nil, true);
 		elseif ( binding == custom.PageNext ) then

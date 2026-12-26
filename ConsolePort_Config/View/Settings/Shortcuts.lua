@@ -153,8 +153,10 @@ end
 local function GetButtons()
 	local device, buttons = db.Gamepad.Active, {};
 	if not device then return buttons end;
+	local triggers = Shortcuts:GetTriggerButtons()
 	for button, index in db:For('Gamepad/Index/Button/Binding') do
 		if ( not button:match('^PAD.STICK%w+')
+		and not triggers[button]
 		and not db.Gamepad:GetActiveModifier(button)
 		and device:IsButtonValidForBinding(button) ) then
 			buttons[#buttons + 1] = { button = button; index = index };

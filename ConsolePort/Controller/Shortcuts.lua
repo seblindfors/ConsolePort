@@ -242,6 +242,44 @@ function Shortcuts:GetTriggerSlug(large, separator)
 	return ( friendly and hostile ) and ( friendly .. ( separator or '' ) .. hostile ) or nil;
 end
 
+local function AddButtons(buttons, keys)
+	for _, key in ipairs(keys) do
+		buttons[key:match('[^%-]+$')] = true;
+	end
+end
+
+local function GetSignature(buttons)
+	local names = {};
+	for button in db.table.spairs(buttons) do
+		names[#names + 1] = button;
+	end
+	return table.concat(names, ' ')
+end
+
+-- @return buttons : every button that holds the shortcuts open
+function Shortcuts:GetTriggerButtons()
+	local custom, gamepad, buttons = db.Bindings.Custom, db.Gamepad, {};
+	AddButtons(buttons, gamepad:GetBindingKey(custom.Shortcuts, true))
+	if ( custom.TargetFriendly and db('shortcutsChord') ) then
+		local friendly = gamepad:GetBindingKey(custom.TargetFriendly, true)
+		local hostile  = gamepad:GetBindingKey(custom.TargetHostile, true)
+		if ( #friendly > 0 and #hostile > 0 ) then
+			AddButtons(buttons, friendly)
+			AddButtons(buttons, hostile)
+		end
+	end
+	return buttons;
+end
+
+-- @return set : the buttons lent while held, without the ones holding it open
+function Shortcuts:GetActiveSet()
+	local set = self:GetSet()
+	for button in pairs(self:GetTriggerButtons()) do
+		set[button] = nil;
+	end
+	return set;
+end
+
 ---------------------------------------------------------------
 -- Callbacks
 ---------------------------------------------------------------
@@ -253,8 +291,10 @@ end
 
 function Shortcuts:OnSetChanged()
 	local body = { 'self::SetHeld(false) wipe(CLAIMS)' };
+	local triggers = self:GetTriggerButtons()
+	self.triggers = GetSignature(triggers)
 	for button, binding in pairs(self:GetSet()) do
-		if IsBindingForGamePad(button) then
+		if ( IsBindingForGamePad(button) and not triggers[button] ) then
 			for _, prefix in ipairs(PREFIXES) do
 				body[#body + 1] = ('CLAIMS[%q] = %q;'):format(prefix .. button, binding)
 			end
@@ -262,6 +302,12 @@ function Shortcuts:OnSetChanged()
 	end
 	self:Execute(CPAPI.ConvertSecureBody(table.concat(body, '\n')))
 	db:TriggerEvent('OnShortcutsChanged')
+end
+
+function Shortcuts:OnNewBindings()
+	if ( self.triggers and self.triggers ~= GetSignature(self:GetTriggerButtons()) ) then
+		self:OnSetChanged()
+	end
 end
 
 function Shortcuts:OnDataLoaded()
@@ -274,6 +320,7 @@ function Shortcuts:OnDataLoaded()
 end
 
 db:RegisterSafeCallback('Settings/'..SETTING, Shortcuts.OnSetChanged, Shortcuts)
+db:RegisterSafeCallback('OnNewBindings', Shortcuts.OnNewBindings, Shortcuts)
 db:RegisterSafeCallbacks(Shortcuts.OnDataLoaded, Shortcuts,
 	'OnDataLoaded',
 	'Settings/shortcutsToggle',

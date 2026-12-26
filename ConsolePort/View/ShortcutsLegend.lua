@@ -150,7 +150,7 @@ function Legend:UpdatePips()
 end
 
 function Legend:Update()
-	local set = Shortcuts:GetSet()
+	local set = Shortcuts:GetActiveSet()
 	self.pageCross = nil;
 	for _, entry in ipairs(self.Entries) do
 		local binding = set[entry.button];

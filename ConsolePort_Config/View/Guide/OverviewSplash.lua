@@ -717,9 +717,10 @@ end
 function ComboButton:SetData(index, numButtons, data, isLeft, columns)
 	self.index = index;
 	self.data  = data;
-	self.lends = columns.lent;
+	self.lends   = columns.lent;
+	self.canLend = columns.lent and not ( columns.excluded[data.button] or env:GetActiveModifier(data.button) );
 	self:ReleaseAll()
-	if not ( columns.lent and env:GetActiveModifier(data.button) ) then
+	if ( self.canLend or not columns.lent ) then
 		self:RenderChords(data, isLeft, columns, index == numButtons)
 	end
 	self:RenderPositionAndLines(numButtons, isLeft)
@@ -803,7 +804,7 @@ end
 
 function ComboButton:UpdateState(currentModifier)
 	local isAlt = currentModifier:match(ALT_MATCH);
-	self:SetLent(self.lends and db.Shortcuts:GetBinding(self:GetBaseBinding()) ~= nil)
+	self:SetLent(self.canLend and db.Shortcuts:GetBinding(self:GetBaseBinding()) ~= nil)
 	self:SetAlpha(( self.lends and not self.lent ) and DIM_ALPHA or 1)
 	Button.UpdateState(self, currentModifier)
 	for action in self:EnumerateActions() do
@@ -932,7 +933,7 @@ end
 function Overview:OnShow()
 	env:RegisterCallback('Settings.OnCharacterBindingsChanged', self.RefreshBindings, self)
 	env:RegisterCallback('OnBindingChanged', self.OnBindingChanged, self)
-	db:RegisterCallback('OnShortcutsChanged', self.RefreshBindings, self)
+	db:RegisterCallback('OnShortcutsChanged', self.OnShortcutsChanged, self)
 	self:CatchModifiers()
 	self:SetDevice(env:GetActiveDevice())
 	self.layerStates = {};
@@ -1030,6 +1031,11 @@ function Overview:RefreshBindings()
 	end
 end
 
+function Overview:OnShortcutsChanged()
+	self:UpdateStrip()
+	self:RefreshBindings()
+end
+
 function Overview:OnBindingChanged(_, bindingID)
 	local custom = db.Bindings.Custom;
 	if ( bindingID == nil or bindingID == custom.Shortcuts
@@ -1121,7 +1127,8 @@ end
 function Overview:GetColumns(state)
 	local columns, layered = {}, db.Gamepad.Index.Modifier.Layered;
 	if ( state.view == View.Shortcuts ) then
-		columns.lent = true;
+		columns.lent     = true;
+		columns.excluded = db.Shortcuts:GetTriggerButtons()
 		columns[1] = { mod = '' };
 	elseif ( state.view == View.Layer ) then
 		local function GetGroup(layer)
@@ -1158,6 +1165,11 @@ function Overview:GetColumns(state)
 	local key = { tostring(columns.lent) };
 	for index, column in ipairs(columns) do
 		key[index + 1] = column.mod;
+	end
+	if columns.excluded then
+		for button in db.table.spairs(columns.excluded) do
+			key[#key + 1] = button;
+		end
 	end
 	columns.key = table.concat(key, '|');
 	return columns;
