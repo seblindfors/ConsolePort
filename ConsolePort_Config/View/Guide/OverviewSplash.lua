@@ -10,7 +10,8 @@ local ANI_DURATION     = 0.15;
 local LINE_ALPHA       = 0.25;
 local DIM_ALPHA        = 0.35;
 local HEADER_WIDTH     = 300;
-local PAGE_CONDITION   = 'bar:%d';
+local PAGE_MATCH       = '^bar:(%d+)$';
+local RULE_TEST        = '[%s] 1';
 local View = EnumUtil.MakeEnum('Hold', 'Layer', 'Shortcuts')
 local ButtonLayout = {
 	LEFT = {
@@ -73,16 +74,19 @@ local function GetPagedSlot(binding, page)
 	local slot = env.BindingInfo:GetActionButtonID(binding)
 	if not slot then return end;
 	local barID, index = db.Actionbar:GetFormattedIDs(slot)
-	if ( page > 1 ) then
-		local condition = PAGE_CONDITION:format(page)
-		for _, rule in ipairs(db.Wiring:GetRules(barID)) do
-			if ( rule.condition == condition ) then
-				return db.Actionbar:GetSlotID(rule.bar, index)
-			end
+	for _, rule in ipairs(db.Wiring:GetRules(barID)) do
+		local rulePage = tonumber(rule.condition:match(PAGE_MATCH))
+		local applies  = ( rulePage == page );
+		if not ( rulePage or applies ) then
+			applies = SecureCmdOptionParse(CPAPI.ConvertDriver(RULE_TEST:format(rule.condition)))
+			if ( applies and db.Wiring:IsSpecialPage(rule.bar) ) then return end;
 		end
-		if ( barID == db.Wiring:GetKeyboardMain() ) then
-			return db.Actionbar:GetSlotID(page, index)
+		if applies then
+			return db.Actionbar:GetSlotID(rule.bar, index)
 		end
+	end
+	if ( page > 1 and barID == db.Wiring:GetKeyboardMain() ) then
+		return db.Actionbar:GetSlotID(page, index)
 	end
 	return slot;
 end
