@@ -106,14 +106,7 @@ local function GetSlug(button)
 end
 
 function Legend:GetTitleSlug()
-	local custom = db.Bindings.Custom;
-	local slug = db.Hotkeys:GetButtonSlugForBinding(custom.Shortcuts)
-	if slug or not db('shortcutsChord') then
-		return slug or '';
-	end
-	local friendly = db.Hotkeys:GetButtonSlugForBinding(custom.TargetFriendly)
-	local hostile  = db.Hotkeys:GetButtonSlugForBinding(custom.TargetHostile)
-	return ( friendly and hostile ) and ( friendly .. hostile ) or '';
+	return Shortcuts:GetTriggerSlug() or '';
 end
 
 function Legend:GetExtras(set)

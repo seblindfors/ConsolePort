@@ -230,6 +230,18 @@ function Shortcuts:IsHeld()
 	return not not self.held;
 end
 
+-- @return slug : glyphs of what holds the shortcuts, nil when nothing does
+function Shortcuts:GetTriggerSlug(large, separator)
+	local custom, hotkeys = db.Bindings.Custom, db.Hotkeys;
+	local slug = hotkeys:GetButtonSlugForBinding(custom.Shortcuts, false, large, separator)
+	if ( slug or not db('shortcutsChord') ) then
+		return slug;
+	end
+	local friendly = hotkeys:GetButtonSlugForBinding(custom.TargetFriendly, false, large, separator)
+	local hostile  = hotkeys:GetButtonSlugForBinding(custom.TargetHostile, false, large, separator)
+	return ( friendly and hostile ) and ( friendly .. ( separator or '' ) .. hostile ) or nil;
+end
+
 ---------------------------------------------------------------
 -- Callbacks
 ---------------------------------------------------------------

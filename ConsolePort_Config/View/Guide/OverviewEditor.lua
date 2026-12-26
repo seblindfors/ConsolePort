@@ -219,7 +219,7 @@ function Editor:EditBinding(data)
 			text  = REMOVE;
 			atlas = 'common-icon-redx';
 			callback = function()
-				env:SetBinding(data.chord, nil)
+				self.chord:SetBinding(nil)
 				self:EditBinding(self.chord:GetData())
 			end;
 		});
