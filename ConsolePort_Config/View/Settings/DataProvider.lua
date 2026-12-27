@@ -45,6 +45,27 @@ Settings:AddProvider(function(AddSetting)
 end)
 
 -----------------------------------------------------------
+-- Character settings / binding set mismatch warning
+-----------------------------------------------------------
+Settings:AddProvider(function(AddSetting, GetSortIndex)
+	local main, head = SETTING_GROUP_SYSTEM, GENERAL;
+	if not db('Settings/useCharacterSettings') then return end;
+	if GetCurrentBindingSet() == Enum.BindingSet.Character then return end;
+
+	AddSetting(main, head, {
+		sort  = GetSortIndex(main, head) + 1;
+		type  = env.Elements.Subtitle;
+		text  = RED_FONT_COLOR:WrapTextInColorCode(
+			L'Warning: Character Specific Keybindings is disabled in Options > Keybindings. Rings and bindings will be shared across characters.'
+		);
+		field = { list = 'ConsolePort' };
+	})
+
+	return 'Settings/useCharacterSettings', 'Settings.OnCharacterBindingsChanged';
+end)
+
+
+-----------------------------------------------------------
 -- Modules
 -----------------------------------------------------------
 Settings:AddProvider(function(AddSetting, GetSortIndex)
