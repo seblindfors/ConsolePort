@@ -287,7 +287,7 @@ function CPClusterBar:OnDriverChanged()
 	self:RegisterModifierDriver(db('Gamepad/Index/Modifier/LayeredDriver')..driver, [[
 		self:SetAttribute('state', newstate)
 		control:ChildUpdate('state', newstate)
-		cursor::OwnerChanged(self:GetName())
+		if cursor then cursor::OwnerChanged(self:GetName()) end
 	]], db.Layers:GetActiveLayer())
 end
 
