@@ -24,6 +24,7 @@ local C_GamePad, GamepadMixin, GamepadAPI = C_GamePad, {}, CPAPI.CreateEventHand
 			Owner   = {}; -- button -> modifier string
 			Blocked = {}; -- combos that are blocked by their own buttons
 			Layered = {}; -- combos only the input layer controller resolves
+			Kind    = {}; -- combo -> how its press order is read
 			Cvars   = {}; -- modsim -> cvar name
 			Driver  = NM; -- state driver for all active modifiers
 			LayeredDriver = NM; -- clauses for the layered combos, to lead a driver
@@ -48,6 +49,8 @@ local C_GamePad, GamepadMixin, GamepadAPI = C_GamePad, {}, CPAPI.CreateEventHand
 	};
 });
 ---------------------------------------------------------------
+local LayerKind = EnumUtil.MakeEnum('Doubled', 'Ordered');
+GamepadAPI.LayerKind = LayerKind;
 db:Register('Icons', {})
 db:Register('Gamepad', GamepadAPI)
 db:Save('Gamepad/Template/Gamepads', 'ConsolePortDevices')
@@ -413,7 +416,7 @@ end
 
 function GamepadAPI:ReindexModifiers()
 	local map = self.Index.Modifier;
-	wipe(map.Key); wipe(map.Prefix); wipe(map.Owner); wipe(map.Blocked); wipe(map.Layered);
+	wipe(map.Key); wipe(map.Prefix); wipe(map.Owner); wipe(map.Blocked); wipe(map.Layered); wipe(map.Kind);
 
 	for _, mod in ipairs(self.Modsims) do
 		local btn = GetCVar('GamePadEmulate'..mod)
@@ -463,6 +466,16 @@ end
 -- they join Active only after the driver has been built from it.
 -- @param map : the modifier index, mid rebuild
 -- @return driver : clauses for the added layers, most specific first
+-- @return key : the modifiers of a layer, whatever order they are pressed in
+local function GetLayerKey(layer)
+	local tokens = {};
+	for token in layer:gmatch('%u+%-') do
+		tokens[#tokens + 1] = token;
+	end
+	table.sort(tokens)
+	return table.concat(tokens);
+end
+
 function GamepadAPI:ReindexLayers(map)
 	local ordered, doubled = db('layersOrdered'), db('layersDoubleBar');
 	if not ( ordered or doubled ) then return NM end;
@@ -484,8 +497,9 @@ function GamepadAPI:ReindexLayers(map)
 		return inputs;
 	end
 
-	local function Add(layer)
-		if ( layer ~= NM and not map.Active[layer] ) then
+	local function Add(layer, kind)
+		map.Kind[layer] = kind or nil;
+		if not map.Active[layer] then
 			map.Active[layer]  = Inputs(layer);
 			map.Layered[layer] = true;
 		end
@@ -493,7 +507,7 @@ function GamepadAPI:ReindexLayers(map)
 
 	if doubled then
 		for _, prefix in ipairs(prefixes) do
-			Add(prefix..prefix)
+			Add(prefix..prefix, LayerKind.Doubled)
 		end
 	end
 
@@ -504,7 +518,7 @@ function GamepadAPI:ReindexLayers(map)
 				if not used[i] then
 					used[i] = true;
 					local layer = current..prefixes[i];
-					Add(layer)
+					Add(layer, current ~= NM and LayerKind.Ordered)
 					Permute(layer)
 					used[i] = nil;
 				end
@@ -527,6 +541,23 @@ function GamepadAPI:ReindexLayers(map)
 		driver[i] = ('[mod:%s] %s; '):format(layer, layer);
 	end
 	return table.concat(driver);
+end
+
+-- @return kind : entry of LayerKind, nil for a layer of modifiers held together
+function GamepadAPI:GetLayerKind(layer)
+	return self.Index.Modifier.Kind[layer];
+end
+
+-- @return group : the layers shown side by side with the given one, sorted
+function GamepadAPI:GetLayerGroup(layer)
+	local kinds, group = self.Index.Modifier.Kind, {};
+	local kind, key = kinds[layer], GetLayerKey(layer)
+	for other, otherKind in db.table.spairs(kinds) do
+		if ( otherKind == kind and ( kind == LayerKind.Doubled or GetLayerKey(other) == key ) ) then
+			group[#group + 1] = other;
+		end
+	end
+	return group;
 end
 
 function GamepadAPI:GetActiveModifiers()
@@ -725,21 +756,61 @@ function GamepadMixin:Activate()
 	GamepadAPI:SetActiveDevice(self.Name)
 end
 
-function GamepadMixin:ApplyPresetVars(activateOnFinish)
+-- @return vars : what the device preset sets, nil without a preset. Each has
+--   id, value, current and default, the variable's metadata and head, and
+--   console set for a console variable.
+function GamepadMixin:GetPresetVars()
 	local environment = self.Environment;
-	if not environment then
-		return false;
+	if not environment then return end;
+	local vars, spairs = {}, db.table.spairs;
+	for id, value in spairs(environment.Console or {}) do
+		local metadata, head = db.Console:GetMetadata(id)
+		vars[#vars + 1] = {
+			id       = id;
+			value    = value;
+			console  = true;
+			current  = db:GetCVar(id, value);
+			default  = GetCVarDefault(id);
+			metadata = ( GetCVar(id) ~= nil ) and metadata or nil;
+			head     = head;
+		};
 	end
-	local console = environment.Console;
-	if console then
-		for var, val in pairs(console) do
-			db:SetCVar(var, val)
+	for id, value in spairs(environment.Settings or {}) do
+		local metadata = db.Variables[id];
+		vars[#vars + 1] = {
+			id       = id;
+			value    = value;
+			current  = db('Settings/'..id);
+			default  = metadata and metadata[1]:GetDefault();
+			metadata = metadata;
+			head     = metadata and metadata.head;
+		};
+	end
+	return vars;
+end
+
+-- @return active : true when every variable of the preset holds its value
+function GamepadMixin:HasPresetVars()
+	local vars = self:GetPresetVars()
+	if not vars then return false end;
+	for _, var in ipairs(vars) do
+		if ( var.current ~= var.value ) then
+			return false;
 		end
 	end
-	local settings = environment.Settings;
-	if settings then
-		for var, val in pairs(settings) do
-			db('Settings/'..var, val)
+	return true;
+end
+
+function GamepadMixin:ApplyPresetVars(activateOnFinish)
+	local vars = self:GetPresetVars()
+	if not vars then
+		return false;
+	end
+	for _, var in ipairs(vars) do
+		if var.console then
+			db:SetCVar(var.id, var.value)
+		else
+			db('Settings/'..var.id, var.value)
 		end
 	end
 	if activateOnFinish then
@@ -787,30 +858,39 @@ function GamepadMixin:ApplyConfig(bluetooth)
 	C_GamePad.ApplyConfigs()
 end
 
-function GamepadMixin:GetPresetBindings()
+---------------------------------------------------------------
+-- Layouts
+---------------------------------------------------------------
+local L = db.Locale;
+local NATIVE_MODS    = { SHIFT = 'PADLTRIGGER'; CTRL = 'PADRTRIGGER'; ALT = 'none' };
+local NATIVE_DPAD    = { 'PADDLEFT', 'PADDUP', 'PADDRIGHT', 'PADDDOWN' };
+local NATIVE_FACE    = { 'PAD3', 'PAD4', 'PAD2', 'PAD1' };
+local NATIVE_BARS    = { ['SHIFT-'] = 1; ['CTRL-'] = 2; ['CTRL-SHIFT-'] = 3 };
+local MENU_BINDING   = 'TOGGLEGAMEMENU';
+
+local function GetHoldBindings()
+	return CPAPI.IsCamelotVersion and {
+		PADRSHOULDER = { ['SHIFT-'] = db.Bindings.Custom.Shortcuts };
+	} or nil;
+end
+
+local function GetDeviceBindings(self)
 	local generator = self.Generator;
 	assert(generator, ('Preset bindings missing from %s template.'):format(self.Name))
 
-	-- Steps:
-	-- (1) merge an empty bindings template (has all combinations) with
+	-- Merge an empty bindings template (has all combinations) with
 	--  a. face buttons, these are likely to be the same for all devices
 	--  b. center buttons, these will differ between devices
 	--  c. left hand OR trigger based modifiers, OR if no match then pull in
 	--     active bindings, resulting in a noop if we're not in safe terrirtory.
-	-- (2) iterate over the merged bindings and convert them to a flat table.
-	-- (3) merge mouse bindings, when they match emulations, to match the functions
-	--     of an actual mouse, i.e. left click, right click on both UI and world.
-	-- (4) remove blocked combinations, e.g. SHIFT-PAD1 when SHIFT == PAD1,
-	--     since they are impossible to use.
-
-	local preset = db.table.merge(
-		GamepadAPI:GetBindingsTemplate(), -- (1)
-		generator.Face, generator.Center, -- (1) a, b
-		(function(cmp, cur, lh, tr)       -- (1) c
+	return db.table.merge(
+		GamepadAPI:GetBindingsTemplate(),
+		generator.Face, generator.Center, -- a, b
+		(function(cmp, cur, lh, tr)       -- c
 			if cmp(cur, lh) then
-				return generator.LeftHand;
+				return generator.LeftHand, GetHoldBindings();
 			elseif cmp(cur, tr) then
-				return generator.Triggers;
+				return generator.Triggers, GetHoldBindings();
 			else
 				local active = GamepadAPI:GetBindings(true)
 				return {
@@ -824,41 +904,154 @@ function GamepadMixin:GetPresetBindings()
 			{ SHIFT = 'PADLSHOULDER', CTRL = 'PADLTRIGGER' }, -- LeftHand
 			{ SHIFT = 'PADLTRIGGER',  CTRL = 'PADRTRIGGER' }) -- Triggers
 		)
+end
 
-	local bindings = GamepadAPI:FlattenBindings(preset) -- (2)
+local function GetNativeBindings(self)
+	local gp, custom = db.Actionbar.Gamepad, db.Bindings.Custom;
+	local bindings = db.table.merge(GamepadAPI:GetBindingsTemplate(), self.Generator.Center)
+	local function Bind(button, modifier, binding)
+		bindings[button] = bindings[button] or {};
+		bindings[button][modifier] = binding;
+	end
+	for index, button in ipairs(NATIVE_DPAD) do
+		Bind(button, NM, gp.Format:format(gp.Quick.Bar, index))
+	end
+	for modifier, bar in pairs(NATIVE_BARS) do
+		for index, button in ipairs(NATIVE_DPAD) do
+			Bind(button, modifier, gp.Format:format(bar, index))
+		end
+		for index, button in ipairs(NATIVE_FACE) do
+			Bind(button, modifier, gp.Format:format(bar, index + #NATIVE_DPAD))
+		end
+	end
+	Bind('PAD1', NM, 'JUMP')
+	Bind('PAD2', NM, 'STOPCASTING')
+	Bind('PAD3', NM, custom.Interact)
+	Bind('PAD4', NM, custom.Inspect)
+	Bind('PADLSHOULDER', NM, custom.TargetFriendly)
+	Bind('PADRSHOULDER', NM, custom.TargetHostile)
+	return bindings;
+end
+
+local function GetBlankBindings(self)
+	local bindings = GamepadAPI:GetBindingsTemplate()
+	for button, set in pairs(self.Generator.Center) do
+		for modifier, binding in pairs(set) do
+			if ( binding == MENU_BINDING ) then
+				bindings[button] = bindings[button] or {};
+				bindings[button][modifier] = binding;
+			end
+		end
+	end
+	return bindings;
+end
+
+local BASIC_PAGING = L'One set of bars. Only the main bar changes, for stances, vehicles and possession.';
+
+GamepadAPI.Layouts = {};
+for _, layout in ipairs({
+	CPAPI.IsCamelotVersion and {
+		id        = 'Native';
+		name      = L'Native';
+		brief     = L"Same buttons as the game's own gamepad mode. LT and RT hold your spell bars.";
+		desc      = L'LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar. LB and RB target friends and enemies, and held together they open the shortcuts.';
+		sets      = true;
+		bindings  = GetNativeBindings;
+		modifiers = NATIVE_MODS;
+	} or false;
+	CPAPI.IsCamelotVersion and {
+		id        = 'Sets';
+		name      = L'Sets';
+		brief     = L'Customizable bindings for your gamepad. Every bar pages as a set.';
+		desc      = L'Your bars come in three sets. Changing the bar page swaps every button to the next set.';
+		sets      = true;
+		bindings  = GetDeviceBindings;
+		recommend = true;
+	} or false;
+	{	id        = 'Legacy';
+		name      = CPAPI.IsCamelotVersion and L'Legacy' or L'ConsolePort';
+		brief     = L'Customizable bindings for your gamepad. Only the main bar pages.';
+		desc      = BASIC_PAGING;
+		sets      = false;
+		bindings  = GetDeviceBindings;
+		recommend = not CPAPI.IsCamelotVersion;
+	};
+	{	id        = 'Blank';
+		name      = L'Blank';
+		brief     = L'No buttons bound. Build your own from scratch.';
+		desc      = ('%s\n\n%s'):format(L'Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.', BASIC_PAGING);
+		sets      = false;
+		bindings  = GetBlankBindings;
+		blank     = true;
+	};
+}) do
+	if layout then
+		GamepadAPI.Layouts[#GamepadAPI.Layouts + 1] = layout;
+	end
+end
+
+function GamepadAPI:GetLayouts()
+	return self.Layouts;
+end
+
+-- @param layout : entry of GetLayouts, the device preset without one
+function GamepadMixin:GetPresetBindings(layout)
+	local generate = layout and layout.bindings or GetDeviceBindings;
+	local bindings = GamepadAPI:FlattenBindings(generate(self))
 	if db.Actionbar.Gamepad then
 		for combination, binding in pairs(bindings) do
 			bindings[combination] = db.Actionbar:GetGamepadBinding(binding) or binding;
 		end
 	end
-	local mouse = GamepadAPI.Mouse; -- (3)
+	-- Mouse bindings follow the emulated buttons, so they match the
+	-- functions of an actual mouse on both the interface and the world.
+	local mouse = GamepadAPI.Mouse;
 	for key, cvar in pairs(mouse.Cvars) do
 		local buttonID = db:GetCVar(cvar, NM):match('^PAD.*')
 		if buttonID then
 			bindings[buttonID] = mouse.Binding[key];
 		end
 	end
+	-- Combinations such as SHIFT-PAD1 when SHIFT is PAD1 cannot be used.
 	for combination in pairs(GamepadAPI.Index.Modifier.Blocked) do
-		bindings[combination] = NM; -- (4)
+		bindings[combination] = NM;
 	end
 	return bindings;
 end
 
-function GamepadMixin:ApplyPresetBindings(setID)
-	local clearOverlap, map = not db('bindingOverlapEnable'), db.table.map;
-	local result = {};
-	for combination, binding in pairs(self:GetPresetBindings()) do
-		if clearOverlap then
-			map(SetBinding, GamepadAPI:GetBindingKey(binding))
-		end
-		if SetBinding(combination, binding) then
-			result[combination] = binding;
-		end
+function GamepadMixin:IsLayoutActive(layout)
+	return db.Wiring:IsDefault(layout.sets) and db.table.compare(
+		GamepadAPI:FlattenBindings(GamepadAPI:GetBindings(true)),
+		self:GetPresetBindings(layout))
+end
+
+-- @param bindings  : combination to binding
+-- @param setID     : binding set to save to, the active set without one
+-- @return bindings : the same table, once written
+function GamepadAPI:ApplyBindings(bindings, setID)
+	for combination, binding in pairs(bindings) do
+		CPAPI.SetBinding(combination, binding)
 	end
-	if setID then
-		CPAPI.SaveBindings(setID)
+	CPAPI.SaveBindings(setID)
+	return bindings;
+end
+
+-- @param layout        : entry of GetLayouts. Without one the device preset
+--                        is applied and bar paging is left as it is.
+-- @param keepModifiers : leave the modifier buttons as the user set them
+-- @return bindings     : combination to binding, as written
+function GamepadMixin:ApplyLayout(layout, setID, keepModifiers)
+	if layout and layout.modifiers and not keepModifiers then
+		for modifier, button in pairs(layout.modifiers) do
+			db:SetCVar(GamepadAPI.Index.Modifier.Cvars[modifier], button)
+		end
+		GamepadAPI:ReindexModifiers()
 	end
-	return result;
+	local bindings = GamepadAPI:ApplyBindings(self:GetPresetBindings(layout), setID)
+	if layout then
+		db.Wiring:ApplyDefaults(layout.sets)
+	end
+	return bindings;
 end
 
 function GamepadMixin:ApplyHotkeyStrings()

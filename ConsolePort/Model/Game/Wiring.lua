@@ -15,10 +15,14 @@ db:Register('Wiring', Wiring)
 
 local SETTING     = 'barWiring';
 local RANGES      = 'barWiringRanges';
+local SETS        = 'barWiringSets';
 local RULE_FORMAT = '[%s] %s';
 local LINE_FORMAT = '%d=%s';
 local FALL_FORMAT = '%s:%s';
 local OR_CLAUSE   = '][';
+local PAGE_TERM   = '^bar:(%d+)$';
+local PAGE_FIND   = 'bar:%d';
+local TERM_TEST   = '[%s] 1';
 local KEYBOARD_MAIN, STANCES = 1, 5;
 
 Wiring.Reason = {
@@ -104,7 +108,8 @@ end
 ---------------------------------------------------------------
 -- Defaults
 ---------------------------------------------------------------
-function Wiring:GetDefaults()
+-- @param sets : every gamepad bar and the quick bar page with the set
+function Wiring:GetDefaults(sets)
 	local gp, rules = ActionBarAPI.Gamepad, {};
 	local function Stances(first)
 		local list = self:GetSpecialPages()
@@ -116,8 +121,10 @@ function Wiring:GetDefaults()
 	rules[KEYBOARD_MAIN] = Stances(NUM_ACTIONBAR_PAGES + 1)
 	tinsert(rules[KEYBOARD_MAIN], { condition = 'bar:2'; bar = 2 })
 	if gp then
-		local quick = gp.BarOffset + gp.Quick.Bar;
 		rules[gp.BarOffset + 1] = Stances(gp.BarOffset + gp.Stance.Bar)
+	end
+	if gp and sets then
+		local quick  = gp.BarOffset + gp.Quick.Bar;
 		local perSet = ( gp.Stance.Bar - 1 ) / gp.Sets.Count;
 		for index = 1, perSet do
 			local owner = gp.BarOffset + index;
@@ -135,6 +142,15 @@ function Wiring:GetDefaults()
 		};
 	end
 	return rules;
+end
+
+function Wiring:IsDefault(sets)
+	return self:Serialize(self:GetLoaded().Rules) == self:Serialize(self:GetDefaults(sets))
+end
+
+function Wiring:ApplyDefaults(sets)
+	db('Settings/'..SETS, sets and true or nil)
+	db('Settings/'..SETTING, self:Serialize(self:GetDefaults(sets)))
 end
 
 ---------------------------------------------------------------
@@ -214,7 +230,7 @@ end
 function Wiring:Reset()
 	self.Ranges = nil;
 	db('Settings/'..RANGES, nil)
-	db('Settings/'..SETTING, nil)
+	db('Settings/'..SETTING, db(SETS) and self:Serialize(self:GetDefaults(true)) or nil)
 end
 
 function Wiring:OnWiringChanged()
@@ -485,6 +501,45 @@ function Wiring:GetActiveBar(barID)
 	return tonumber(special) or self:GetLiveSpecialBar(special)
 		or tonumber(below) or ( below and self:GetLiveSpecialBar(below) )
 		or barID;
+end
+
+-- @return page : action bar page the condition asks for, nil for any other
+function Wiring:GetConditionPage(condition)
+	return tonumber(condition:match(PAGE_TERM));
+end
+
+-- @return matches : true when the term holds on that page and layer
+local function MatchPageTerm(term, page, layer)
+	local termPage = Wiring:GetConditionPage(term)
+	if termPage then
+		return termPage == page;
+	elseif ( term:find('^mod:') or term:find('^nomod') ) then
+		return db.Layers:MatchTerm(term, layer)
+	end
+	return SecureCmdOptionParse(TERM_TEST:format(term)) ~= nil;
+end
+
+-- @param page   : action bar page to read the owner on
+-- @param layer  : layer prefix held on that page
+-- @return barID : bar the owner shows there, nil when a special page is in effect
+function Wiring:GetBarForPage(barID, page, layer)
+	for _, rule in ipairs(self:GetRules(barID)) do
+		local condition = CPAPI.ConvertDriver(rule.condition)
+		for _, clause in ipairs(SplitClauses(condition)) do
+			local matches = true;
+			for term in clause:gmatch('[^,]+') do
+				matches = matches and MatchPageTerm(term, page, layer or '')
+			end
+			if matches then
+				local live = self:IsSpecialPage(rule.bar) and not condition:find(PAGE_FIND)
+				return not live and rule.bar or nil;
+			end
+		end
+	end
+	if ( page > 1 and barID == self:GetKeyboardMain() ) then
+		return page;
+	end
+	return barID;
 end
 
 -- @return shown : true if the bar's slots are on a button right now

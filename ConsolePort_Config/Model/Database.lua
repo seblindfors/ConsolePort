@@ -22,12 +22,13 @@ end
 
 -- Glyphs rather than prefixes: 'CTRL-SHIFT-' names nothing visible.
 -- @param buttons : button IDs to draw
-function env:GetButtonGlyphs(buttons, separator)
+-- @param small   : draw the glyphs at text size
+function env:GetButtonGlyphs(buttons, separator, small)
 	local device = db('Gamepad/Active');
 	local glyphs = {};
 	for i, button in ipairs(buttons) do
 		glyphs[#glyphs + 1] = device
-			and db.Hotkeys:GetButtonSlug(device, button, '', false, true, '')
+			and db.Hotkeys:GetButtonSlug(device, button, '', false, not small, '')
 			or  button;
 	end
 	return ( #glyphs > 0 ) and table.concat(glyphs, separator or ' ') or nil;
@@ -44,6 +45,31 @@ function env:GetModifierGlyphs(chord, sequence)
 		buttons[#buttons + 1] = index[prefix];
 	end
 	return self:GetButtonGlyphs(buttons)
+end
+
+-- @param layout : entry of db.Gamepad:GetLayouts, the device preset without one
+-- @return applied : false without an active device
+function env:ApplyLayout(layout, keepModifiers)
+	local device = self:GetActiveDevice()
+	if not device then return false end;
+	for combination, binding in pairs(device:ApplyLayout(layout, nil, keepModifiers)) do
+		self:TriggerEvent('OnBindingChanged', combination, binding)
+	end
+	return true;
+end
+
+function env:PromptLayout(layout)
+	CPAPI.Popup('ConsolePort_Apply_Layout', {
+		text = env.L('Replace your gamepad bindings and action bar paging with %s?', layout.name);
+		button1   = YES;
+		button2   = NO;
+		timeout   = 0;
+		whileDead = 1;
+		showAlert = 1;
+		OnAccept  = function()
+			self:ApplyLayout(layout)
+		end;
+	})
 end
 
 function env:ClearBindingsForID(bindingID, saveAfter)
@@ -95,15 +121,7 @@ function env:GetBindings()
 end
 
 function env:GetBindingName(bindingID)
-	local info = db.Bindings:GetCustomBindingInfo(bindingID)
-	if info and info.name then
-		return info.name;
-	end
-	info = db.Bindings:ConvertRingBindingToDisplayName(bindingID)
-	if info then
-		return info;
-	end
-	return GetBindingName(bindingID);
+	return db.Bindings:GetBindingName(bindingID)
 end
 
 function env:GetEmulationForButton(buttonID)

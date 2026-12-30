@@ -382,7 +382,7 @@ function DeviceProfile:OnActivate()
 				showAlert = 1;
 				fullScreenCover = 1;
 				OnAccept = function()
-					device:ApplyPresetBindings(GetCurrentBindingSet())
+					device:ApplyLayout(nil, GetCurrentBindingSet())
 				end;
 				OnHide = function()
 					if device:ConfigHasBluetoothHandling() then
@@ -724,6 +724,9 @@ end
 
 function BindingPreset:Apply()
 	local data = self:GetElementData():GetData()
+	if data.layout then
+		return env:PromptLayout(data.layout)
+	end
 	CPAPI.Popup('ConsolePort_Apply_Binding_Preset', {
 		text = YELLOW_FONT_COLOR:WrapTextInColorCode(APPLY..': '..CHARACTER_KEY_BINDINGS:lower())
 			.. ('\n\n')
@@ -735,17 +738,9 @@ function BindingPreset:Apply()
 		showAlert = 1;
 		fullScreenCover = 1;
 		OnAccept = function(_, data)
-			if data.device then
-				for combination, binding in pairs(data.device:ApplyPresetBindings(GetCurrentBindingSet())) do
-					env:TriggerEvent('OnBindingChanged', combination, binding)
-				end
-			else
-				for button, set in pairs(data.preset) do
-					for modifier, binding in pairs(set) do
-						env:SetBinding(modifier..button, binding, true)
-					end
-				end
-				CPAPI.SaveBindings()
+			local bindings = db.Gamepad:FlattenBindings(data.preset)
+			for combination, binding in pairs(db.Gamepad:ApplyBindings(bindings)) do
+				env:TriggerEvent('OnBindingChanged', combination, binding)
 			end
 			CPAPI.Log('Preset %s has been applied.', data.meta.Name)
 		end;
@@ -759,7 +754,7 @@ function BindingPreset:Data(datapoint)
 		preset   = datapoint.preset;
 		readonly = datapoint.readonly;
 		store    = datapoint.store;
-		device   = datapoint.device;
+		layout   = datapoint.layout;
 	};
 end
 

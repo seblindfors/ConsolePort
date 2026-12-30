@@ -118,17 +118,12 @@ function Bindings:LoadPreset(name)
 	if preset then
 		local merge, copy = db.table.merge, db.table.copy;
 		local bindings = merge(db.Gamepad:GetBindingsTemplate(), copy(preset))
-		for button, set in pairs(bindings) do
-			for modifier, binding in pairs(set) do
-				CPAPI.SetBinding(modifier..button, binding, false)
-			end
-		end
-		CPAPI.SaveBindings(setID)
+		db.Gamepad:ApplyBindings(db.Gamepad:FlattenBindings(bindings), setID)
 		return CPAPI.Log('Loaded binding preset %s.', name)
 	end
 	local device = self:GetDeviceByName(name)
 	if device then
-		device:ApplyPresetBindings(setID)
+		device:ApplyLayout(nil, setID)
 		return CPAPI.Log('Loaded binding preset %s.', name)
 	end
 	CPAPI.Log('No binding preset named %s exists.', name)

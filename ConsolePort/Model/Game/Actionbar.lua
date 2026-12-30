@@ -242,7 +242,15 @@ function ActionBarAPI:GetGamepadBarID(bar)
 	return gp and gp.BarOffset + bar;
 end
 
-function ActionBarAPI:GetTransposedSlot(id)
+-- @param page  : action bar page to read the slot on, the live page without one
+-- @param layer : layer prefix held on that page
+-- @return slot : slot the button shows, nil under a special page
+function ActionBarAPI:GetTransposedSlot(id, page, layer)
+	if page then
+		local barID, index = self:GetFormattedIDs(id)
+		local target = db.Wiring:GetBarForPage(barID, page, layer)
+		return target and self:GetSlotID(target, index);
+	end
 	if ( id <= NUM_ACTIONBAR_BUTTONS ) then
 		return id + ((db.Pager:GetCurrentPage() - 1) * NUM_ACTIONBAR_BUTTONS);
 	end

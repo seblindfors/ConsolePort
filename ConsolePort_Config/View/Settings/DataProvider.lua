@@ -172,7 +172,7 @@ Settings:AddProvider(function(AddSetting, GetSortIndex)
 	})
 
 	-- Presets
-	local function AddPreset(meta, preset, readonly, key, device)
+	local function AddPreset(meta, preset, readonly, key, layout)
 		sort = GetSortIndex(main, head);
 		local datapoint = {
 			sort     = sort + 1;
@@ -181,7 +181,7 @@ Settings:AddProvider(function(AddSetting, GetSortIndex)
 			preset   = preset;
 			readonly = readonly;
 			key      = key;
-			device   = device;
+			layout   = layout;
 			field    = {
 				name = meta.Name;
 				list = list;
@@ -212,20 +212,16 @@ Settings:AddProvider(function(AddSetting, GetSortIndex)
 		};
 	})
 
-	-- Add the empty preset
-	AddPreset({
-		Name = EMPTY;
-		Icon = CPAPI.GetAsset([[Icons\64\xbox_c_options]]);
-	}, emptyPreset, true);
-
-	-- Presets for each gamepad device
-	for name, device in db.Gamepad:EnumerateDevices() do
-		local asset = db('Gamepad/Index/Splash/'..name)
-		local icon = asset and CPAPI.GetAsset([[Splash\Gamepad\]]..asset)
+	-- Starting layouts of the active device
+	local device = env:GetActiveDevice()
+	local splash = device and db('Gamepad/Index/Splash/'..device.Name)
+	for _, layout in ipairs(db.Gamepad:GetLayouts()) do
 		AddPreset({
-			Name = name;
-			Icon = icon;
-		}, nil, true, name, device);
+			Name = layout.name;
+			Icon = ( splash and not layout.blank )
+				and CPAPI.GetAsset([[Splash\Gamepad\]]..splash)
+				or  CPAPI.GetAsset([[Icons\64\xbox_c_options]]);
+		}, nil, true, layout.id, layout);
 	end
 
 	-- Presets from saved character data
@@ -235,15 +231,54 @@ Settings:AddProvider(function(AddSetting, GetSortIndex)
 			datapoint.store = store;
 		end
 	end
+	return 'Gamepad/Active';
 end)
 
 -----------------------------------------------------------
 -- Bindings
 -----------------------------------------------------------
+-- @param options : how the rows behave
+--   head          : one head for every category, sorted by kind without one
+--   event, pair   : passed to each binding row
+--   current       : binding drawn as the one in use
+--   pickReadOnly  : read-only bindings are offered like the rest
+--   excludeSearch : rows stay out of search results
+env.BindingsProvider = function(options, AddSetting, GetSortIndex)
+	local main, info = SETTING_GROUP_GAMEPLAY, env.BindingInfo;
+	local bindings = info:RefreshDictionary()
+	for category, set in env.table.spairs(bindings) do
+		local list = category:trim();
+		local head = options.head
+			or ( info:IsActionbarCategory(list) and ACTIONBARS_LABEL or KEY_BINDINGS_MAC );
+		local sort = GetSortIndex(main, head);
+		for i, binding in ipairs(set) do
+			local isPreface = binding.name:match('^PREFACE');
+			local name = not isPreface and binding.name or nil;
+			if ( name and binding.binding == options.current ) then
+				name = GREEN_FONT_COLOR:WrapTextInColorCode(name)
+			end
+			AddSetting(main, head, {
+				sort     = sort + i;
+				type     = isPreface and env.Elements.Subtitle or env.Elements.Binding;
+				text     = isPreface and ( _G[binding.name] or binding.name ) or nil;
+				binding  = binding.binding;
+				readonly = not options.pickReadOnly and binding.readonly or nil;
+				pair     = options.pair;
+				event    = options.event;
+				field = {
+					name = name;
+					list = list;
+					xtra = true;
+					excludeSearch = options.excludeSearch;
+				};
+			})
+		end
+	end
+end
+
 Settings:AddProvider(function(AddSetting, GetSortIndex)
 	local main, head = SETTING_GROUP_GAMEPLAY, KEY_BINDINGS_MAC;
 	local sort = GetSortIndex(main, head);
-	local bindings = env.BindingInfo:RefreshDictionary()
 
 	AddSetting(main, head, {
 		sort  = sort + 1;
@@ -252,36 +287,7 @@ Settings:AddProvider(function(AddSetting, GetSortIndex)
 		field = { after = true };
 	})
 
-	for category, set in env.table.spairs(bindings) do
-		local list = category:trim();
-		head = env.BindingInfo:IsActionbarCategory(list) and ACTIONBARS_LABEL or KEY_BINDINGS_MAC;
-		sort = GetSortIndex(main, head);
-		for i, info in ipairs(set) do
-			if info.name:match('^PREFACE') then
-				AddSetting(main, head, {
-					sort  = sort + i;
-					type  = env.Elements.Subtitle;
-					text  = _G[info.name] or info.name;
-					field = {
-						list = list;
-						xtra = true;
-					};
-				})
-			else
-				AddSetting(main, head, {
-					sort     = sort + i;
-					type     = env.Elements.Binding;
-					binding  = info.binding;
-					readonly = info.readonly;
-					field = {
-						name = info.name;
-						list = list;
-						xtra = true;
-					};
-				})
-			end
-		end
-	end
+	env.BindingsProvider({}, AddSetting, GetSortIndex)
 end)
 
 -----------------------------------------------------------
