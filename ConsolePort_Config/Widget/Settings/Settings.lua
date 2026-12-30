@@ -194,6 +194,7 @@ end
 --   self.tooltipImage            : If set, shows an image in a secondary tooltip.
 --   self.metaData.link           : If set, draws a QR code for the URL under the text.
 --   self.tooltipAnchor           : Custom anchor for tooltip.
+--   self.tooltipPoint            : Point of the tooltip, with the anchor 'ANCHOR_NONE'.
 --   self.disableTooltipInit      : If set, omits default tooltip handling.
 --   self.disableTooltipHints     : If true, disables automatic hint generation.
 --   self.useDefaultTooltipAnchor : If true, uses default anchor for tooltip.
@@ -240,6 +241,9 @@ function Widget:UpdateTooltip(text, note, hints, dbls)
 		if not self.disableTooltipInit then
 			local setOwner = self.useDefaultTooltipAnchor and GameTooltip_SetDefaultAnchor or GameTooltip.SetOwner;
 			setOwner(GameTooltip, self, self.tooltipAnchor or 'ANCHOR_TOP');
+			if self.tooltipPoint then
+				GameTooltip:SetPoint(unpack(self.tooltipPoint))
+			end
 			GameTooltip:SetText(self:GetText())
 		end
 		if text then
