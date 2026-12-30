@@ -127,10 +127,16 @@ end
 -- slice shrinks through texture coordinates while a static hole
 -- mask clips the inner spill. The rim of the art extends beyond
 -- the ring frame, hence the separate rim calibration.
-local function GetZoomForFraction(fraction)
+local CELL_BOUNDS = {
+	[false] = { HOLE_FRACTION, RIM_FRACTION };
+	[true]  = { CPPieMenuMixin:GetThemeCellBounds() };
+};
+
+local function GetZoomForFraction(fraction, isThemed)
+	local hole, rim = unpack(CELL_BOUNDS[isThemed])
 	fraction = math.max(fraction, MIN_HEALTH_FRACTION);
-	local outer = HOLE_FRACTION + (RIM_FRACTION - HOLE_FRACTION) * fraction;
-	return 0.5 * RIM_FRACTION / outer;
+	local outer = hole + (rim - hole) * fraction;
+	return 0.5 * rim / outer;
 end
 
 if CPAPI.IsModernVersion then
@@ -153,19 +159,22 @@ if CPAPI.IsModernVersion then
 		return UnitHealthPercent(unit, false, drainCurve)
 	end
 
-	local coordMin = C_CurveUtil.CreateCurve();
-	local coordMax = C_CurveUtil.CreateCurve();
-	coordMin:SetType(Enum.LuaCurveType.Linear);
-	coordMax:SetType(Enum.LuaCurveType.Linear);
-	for _, fraction in ipairs(HEALTH_CURVE_SAMPLES) do
-		local zoom = GetZoomForFraction(fraction)
-		coordMin:AddPoint(fraction, 0.5 - zoom)
-		coordMax:AddPoint(fraction, 0.5 + zoom)
+	local coordMin, coordMax = {}, {};
+	for isThemed in pairs(CELL_BOUNDS) do
+		local min, max = C_CurveUtil.CreateCurve(), C_CurveUtil.CreateCurve();
+		min:SetType(Enum.LuaCurveType.Linear);
+		max:SetType(Enum.LuaCurveType.Linear);
+		for _, fraction in ipairs(HEALTH_CURVE_SAMPLES) do
+			local zoom = GetZoomForFraction(fraction, isThemed)
+			min:AddPoint(fraction, 0.5 - zoom)
+			max:AddPoint(fraction, 0.5 + zoom)
+		end
+		coordMin[isThemed], coordMax[isThemed] = min, max;
 	end
 
-	function UpdateSliceHealth(slice, unit)
-		local min = UnitHealthPercent(unit, false, coordMin)
-		local max = UnitHealthPercent(unit, false, coordMax)
+	function UpdateSliceHealth(slice, unit, isThemed)
+		local min = UnitHealthPercent(unit, false, coordMin[isThemed])
+		local max = UnitHealthPercent(unit, false, coordMax[isThemed])
 		slice.Slice:SetTexCoord(min, max, min, max)
 	end
 else
@@ -191,8 +200,8 @@ else
 		);
 	end
 
-	function UpdateSliceHealth(slice, unit)
-		local zoom = GetZoomForFraction(GetHealthFraction(unit))
+	function UpdateSliceHealth(slice, unit, isThemed)
+		local zoom = GetZoomForFraction(GetHealthFraction(unit), isThemed)
 		slice.Slice:SetTexCoord(0.5 - zoom, 0.5 + zoom, 0.5 - zoom, 0.5 + zoom)
 	end
 end
@@ -298,21 +307,14 @@ end
 ---------------------------------------------------------------
 -- Ring management
 ---------------------------------------------------------------
-local function AddHoleMask(slice)
-	slice.HoleMask = slice:CreateMaskTexture()
-	slice.HoleMask:SetTexture(CPAPI.GetAsset([[Textures\Pie\Pie_RingMask]]), 'CLAMPTOWHITE', 'CLAMPTOWHITE')
-	slice.HoleMask:SetPoint('CENTER')
-	slice.Slice:AddMaskTexture(slice.HoleMask)
-end
+local ACTIVE_LEVEL, ACTIVE_LEVEL_THEMED = 2, 4;
 
 function Ring:LayoutSlice(slice)
 	local width, height = self:GetSize()
 	slice:SetPoint('CENTER')
+	slice:SetTheme(self:IsThemed())
 	slice:UpdateSize(width, height)
 	slice:SynchronizeAnimation(self.ActiveSlice)
-	if slice.HoleMask then
-		slice.HoleMask:SetSize(width * HOLE_FRACTION, height * HOLE_FRACTION)
-	end
 end
 
 function Ring:OnUnitsChanged(list)
@@ -330,12 +332,13 @@ function Ring:UpdateButtons()
 	wipe(self.Slices)
 
 	local num = #self.Units;
-	local buttonSize = self:GetItemSizeForCount(num, 56)
+	local radius, buttonSize = self:GetItemRadiusForCount(num, 56), self:GetItemSizeForCount(num, 56)
+	self.ActiveSlice:SetFrameLevel(self:IsThemed() and ACTIVE_LEVEL_THEMED or ACTIVE_LEVEL)
 	self:LayoutSlice(self.CastSlice)
 	self:LayoutSlice(self.FlashSlice)
 	for i, unit in ipairs(self.Units) do
 		local button = self:Acquire(i)
-		local p, x, y = self:GetPointForIndex(i, num)
+		local p, x, y = self:GetPointForIndex(i, num, radius)
 		button:OnAcquire()
 		button:SetButtonSize(buttonSize)
 		button:SetPoint(p, x, self.axisInversion * y)
@@ -345,8 +348,8 @@ function Ring:UpdateButtons()
 
 		local slice = self.HealthPool:Acquire()
 		slice:SetFrameLevel(2)
-		if not slice.HoleMask then
-			AddHoleMask(slice)
+		if not slice.CellMask then
+			slice:SetCellFill(HOLE_FRACTION)
 		end
 		self:LayoutSlice(slice)
 		slice:SetIndex(i, num)
@@ -385,7 +388,7 @@ function Ring:UpdateHealthSlice(index)
 	local slice, unit = self.Slices[index], self.Units[index];
 	if not ( slice and unit ) then return end;
 
-	UpdateSliceHealth(slice, unit)
+	UpdateSliceHealth(slice, unit, self:IsThemed())
 
 	local color = self:GetHealthBarColor(unit)
 	if color then
@@ -416,7 +419,7 @@ Ring:HookScript('OnUpdate', function(self, elapsed)
 	local cast = self.castInfo;
 	if cast then
 		local progress = Clamp((GetTime() - cast.start) / cast.duration, 0, 1)
-		local zoom = GetZoomForFraction(cast.channel and 1 - progress or progress)
+		local zoom = GetZoomForFraction(cast.channel and 1 - progress or progress, self:IsThemed())
 		self.CastSlice.Slice:SetTexCoord(0.5 - zoom, 0.5 + zoom, 0.5 - zoom, 0.5 + zoom)
 	end
 	self.refreshTimer = (self.refreshTimer or 0) + elapsed;
@@ -434,6 +437,7 @@ function Ring:CreateCastSlice()
 	slice:SetFrameLevel(3)
 	slice:SetVertexColor(1, 1, 1)
 	slice.Slice:SetBlendMode('ADD')
+	slice:SetCellFill(HOLE_FRACTION)
 	slice:Hide()
 	return slice;
 end
@@ -453,7 +457,7 @@ function Ring:BeginCast(isChannel)
 	startTimeMS, endTimeMS = CPAPI.Scrub(startTimeMS), CPAPI.Scrub(endTimeMS)
 	if not ( name and startTimeMS and endTimeMS and endTimeMS > startTimeMS ) then return end;
 
-	local zoom = GetZoomForFraction(isChannel and 1 or 0)
+	local zoom = GetZoomForFraction(isChannel and 1 or 0, self:IsThemed())
 	self.CastSlice.Slice:SetTexCoord(0.5 - zoom, 0.5 + zoom, 0.5 - zoom, 0.5 + zoom)
 	self:SeatCastSlice(self.CastSlice, index, CAST_SLICE_ALPHA)
 	self.castInfo = {
@@ -598,7 +602,6 @@ function Ring:UpdateActiveState()
 			self.CastSlice  = self:CreateCastSlice()
 			self.FlashSlice = self:CreateCastSlice()
 			self.Unitframe  = self:CreateUnitframe()
-			AddHoleMask(self.CastSlice)
 			self:OnAxisInversionChanged()
 			self:OnPressAndHoldChanged()
 			self:OnAcceptButtonChanged()
