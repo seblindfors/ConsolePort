@@ -9,6 +9,11 @@ function Ring:OnSizeChanged()
 	self.StickySlice:UpdateSize(width, height)
 end
 
+function Ring:UpdateTheme()
+	CPPieMenuMixin.UpdateTheme(self)
+	self.BgRunes:SetShown(not self:IsThemed())
+end
+
 function Ring:OnDisplay()
 	self.maxInputLen = 0;
 	self:OnStickyIndexChanged()

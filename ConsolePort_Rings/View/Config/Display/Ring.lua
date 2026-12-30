@@ -4,7 +4,7 @@ local MockRing, MockRingButton = env.MockRingMixins.MockRing, env.MockRingMixins
 ---------------------------------------------------------------
 local RingButton = CreateFromMixins(MockRingButton)
 ---------------------------------------------------------------
-local BASE_FRAME_LEVEL = 5;
+local BASE_FRAME_LEVEL, PREVIEW_SIZE = 5, 390;
 
 function RingButton:OnLoad()
 	MockRingButton.OnLoad(self)
@@ -175,9 +175,18 @@ end
 function Ring:Mock(data)
 	MockRing.Mock(self, data)
 	self.currentData = data;
-	self:SetScale(390 / self:GetWidth())
+	self:UpdateScale()
 	self.EmptyText:SetShown(not data or #data == 0)
 	self:ClearManagementControls()
+end
+
+function Ring:UpdateScale()
+	self:SetScale(PREVIEW_SIZE / self:GetWidth() * self:GetThemeFit())
+end
+
+function Ring:UpdateTheme()
+	CPPieMenuMixin.UpdateTheme(self)
+	self:UpdateScale()
 end
 
 function Ring:GetCurrentRadius()
