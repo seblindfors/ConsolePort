@@ -17,6 +17,8 @@ L.FORMAT_RING_NUMERICAL       = 'Ring |cFF00FFFF%s|r'; -- en:68d18518
 L.NAME_EASY_MOTION            = 'Einheitenfenster anvisieren (Halten)'; -- en:e6f0c131
 L.NAME_INSPECT                = 'Betrachten'; -- en:18ca87af
 L.NAME_INTERACT               = 'Intelligentes Interagieren'; -- en:482c925f
+L.NAME_PAGE_NEXT              = 'Nächste Seite'; -- en:5e92f5f1
+L.NAME_PAGE_PREVIOUS          = 'Vorherige Seite'; -- en:27e16676
 L.NAME_QUICK_MENU             = 'Schnellmenü'; -- en:ed9a0668
 L.NAME_RAID_CURSOR_FOCUS      = 'Schlachtzugscursor (Fokus)'; -- en:d350d370
 L.NAME_RAID_CURSOR_TARGET     = 'Schlachtzugscursor (Ziel)'; -- en:8182d5d5
@@ -25,6 +27,7 @@ L.NAME_RING_MENU              = 'Menü-Ring'; -- en:8d7e5939
 L.NAME_RING_PET               = 'Begleiter-Ring'; -- en:8dab5a0e
 L.NAME_RING_TARGET            = 'Ziel-Ring (Halten)'; -- en:59e8a9cb
 L.NAME_RING_UTILITY           = 'Werkzeug-Ring'; -- en:96bc880d
+L.NAME_SHORTCUTS              = 'Kurzbefehle (Halten)'; -- en:6a063f5e
 L.NAME_TARGET_ANY             = 'Beliebiges Ziel (Halten)'; -- en:a8e90f6e
 L.NAME_TARGET_FRIENDLY        = 'Freundliches Ziel (Halten)'; -- en:02e85141
 L.NAME_TARGET_HOSTILE         = 'Feindliches Ziel (Halten)'; -- en:bc8d3927
@@ -52,179 +55,11 @@ Kehrst du in den Normalzustand zurück, erscheinen deine üblichen Fähigkeiten 
 L.ACTIONBAR_PAGE_MISMATCH_DESC = [[Die tatsächliche Seitenzahl einer Aktionsleiste stimmt nicht immer mit dem angezeigten Namen überein – ein Erbe des ursprünglichen Designs des Aktionsleistensystems.
 
 Diese Abweichung kann ignoriert werden, wenn du keine eigene Aktionsseiten-Lösung verwendest. Beide werden zur Referenz angezeigt.]]; -- en:9fd917fd
-L.ADD_NEW_RING_TEXT = [[|cFFFFFF00Neuen Ring erstellen|r
-Bitte wähle einen Namen für deinen neuen Ring:]]; -- en:00af872a
 L.CLEAR_RING_TEXT = [[|cFFFFFF00%s leeren|r
 Bist du sicher, dass du den Ring leeren möchtest?]]; -- en:ebc807d8
-L.CONTROLS_GAMEPAD_TESTER_ACTION = [[
-	Die Tests laufen nach wenigen Sekunden ab, wenn keine Eingabe erkannt wird.
-]]; -- en:0f591dc7
-L.CONTROLS_GAMEPAD_TESTER_DESC = [[
-	Nutze das Test-Werkzeug, um zu prüfen, ob dein Gamepad korrekt funktioniert.
-
-	Der Test fordert dich auf, Tasten zu drücken und Achsen an deinem Gamepad zu bewegen,
-	um sicherzustellen, dass alle Tasten und Sensoren wie erwartet funktionieren.
-
-	Fehlerbehebung:
-
-	- Stelle sicher, dass dein Gamepad angeschlossen und vom Betriebssystem erkannt ist.
-
-	- Prüfe, ob andere Software stört, die mit deinem Gerät interagiert,
-	z. B. Steam, das unter Windows im Hintergrund läuft.
-
-	- Bei Handheld-PCs stelle sicher, dass das Gerät im Spielmodus läuft
-	(im Kontrollzentrum). Der Desktop-Modus funktioniert nicht korrekt.
-
-	- Aktualisiere Treiber und installiere alle nötigen Programme für dein Gamepad.
-]]; -- en:fd1ed2f5
-L.CONTROLS_GENERAL_INFO = [[
-	Wähle dein bevorzugtes Steuerungsschema.
-]]; -- en:3f779845
-L.CONTROLS_MODIFIERS_CUSTOM = [[
-	Verwende benutzerdefinierte Modifikator-Einstellungen.
-
-	Es empfiehlt sich, Modifikatoren auf die Schultertasten oder Trigger zu legen, da diese am leichtesten erreichbar sind.
-]]; -- en:964cdf45
-L.CONTROLS_MODIFIERS_DESC = [[
-	Modifikatoren wechseln zwischen Belegungssätzen und emulieren außerdem die Steuertasten der Tastatur (Umschalt, Strg, Alt).
-
-	Das Halten eines Modifikators tauscht deine Belegungen vorübergehend gegen einen alternativen Satz aus und erweitert deine verfügbaren Aktionen.
-
-	Modifikatoren können angetippt werden – kurz gedrückt und losgelassen – um reguläre Belegungen auszuführen.
-
-	Sie können auch miteinander kombiniert werden; zwei Modifikatoren ergeben insgesamt vier Belegungssätze,
-	und drei Modifikatoren ergeben acht Belegungssätze.
-
-	Zwei Modifikatoren reichen den meisten Spielern für einen komfortablen Belegungsumfang,
-	ohne zu viel Komplexität.
-]]; -- en:b083ec08
-L.CONTROLS_MODIFIERS_LEFT = [[
-	Verwende linkshändige Modifikatoren, um Bewegung und Belegungssatzwechsel auf der linken Gamepad-Seite zu halten.
-
-	Separate Rollen für linke und rechte Hand können bei Ergonomie und Koordination helfen.
-]]; -- en:507e5d94
-L.CONTROLS_MODIFIERS_TRIGGERS = [[
-	Verwende beide Trigger als Modifikatoren, um deine Belegungen zwischen linker und rechter Seite aufzuteilen.
-
-	Dies kann hilfreich sein, wenn du von FFXIV umsteigst oder das Crossbar-Konzept bevorzugst.
-]]; -- en:70401fbd
-L.CONTROLS_MOUSE_BUTTONS_DESC = [[
-	Maustasten können emuliert werden, um mausähnliche Funktionen bereitzustellen.
-
-	Diese Belegungen sind in einigen Fällen entscheidend, z. B. zum Bestätigen von Zauberplatzierungen am Boden,
-	präzises Zielen in Menschenmengen und Nischenaktionen im Interface.
-
-	Sie können mit Modifikatoren kombiniert werden, um die Funktion einer Maus weiter zu replizieren.
-
-	Diese Tasten werden auch zum Umschalten des Cursors verwendet, der drei verschiedene Zustände haben kann:
-
-	- Frei; du kannst dein Gamepad zum Bewegen des Cursors auf dem Bildschirm verwenden.
-
-	- Zentriert; der Cursor ist mittig fixiert, um auf Objekte und Charaktere zu zielen
-	und Zauber am Boden zu platzieren.
-
-	- Versteckt; der Cursor ist weiterhin zentriert, aber nicht sichtbar. Seine Position wird durch ein Fadenkreuz angezeigt.
-]]; -- en:e088d19f
-L.CONTROLS_MOUSE_CUSTOM = [[
-	Verwende benutzerdefinierte Maustasten-Einstellungen.
-
-	World of Warcraft behandelt Maustasten in zwei separaten, größtenteils verborgenen Wegen.
-
-	- Wenn du auf das Spiel-Interface (wie Tasten oder Menüs) klickst, reagiert das Interface nur
-	auf Mausklicks, die ein Gamepad emulieren kann.
-
-	- Wenn du auf Dinge in der Spielwelt klickst (z. B. Zielen oder Interagieren), werden reguläre Belegungen verwendet.
-
-	Es wird dringend empfohlen, diese Aktionen zusammen zu halten, damit sie dieselbe Rolle wie eine Maus erfüllen.
-]]; -- en:3e862670
-L.CONTROLS_MOUSE_INVERTED = [[
-	Verwende invertierte Maustasten-Belegungen.
-
-	Nutze den linken Stick, um zwischen zentriertem und verstecktem Cursor-Modus zu wechseln und für Rechtsklick.
-
-	Nutze den rechten Stick, um den freien Cursor-Modus umzuschalten und für Linksklick.
-]]; -- en:16d3d6d2
-L.CONTROLS_MOUSE_REGULAR = [[
-	Verwende reguläre Maustasten-Belegungen.
-
-	Nutze den linken Stick, um den freien Cursor-Modus umzuschalten und für Linksklick.
-
-	Nutze den rechten Stick, um zwischen zentriertem und verstecktem Cursor-Modus zu wechseln und für Rechtsklick.
-]]; -- en:75e9f21b
-L.CONTROLS_MOVEMENT_BALANCED_DESC = [[
-	Die ausgewogene Bewegung ist ein Kompromiss zwischen Tank- und Folge-Bewegung.
-
-	Sowohl im Kampf als auch unterwegs strafft diese Konfiguration bis zu 115 Grad in jede Richtung,
-	d. h. du blickst noch nach vorne, während du dich seitwärts bewegst.
-
-	Bewegst du den Stick weiter nach unten, wechselt dein Charakter dazu, deiner Bewegungsrichtung zu folgen.
-	Schau auf den Kopf deines Charakters, um die Blickrichtung zu erkennen.
-
-	115 Grad sind der ideale Mittelweg für maximale Abdeckung ohne Bewegungstempoverlust.
-]]; -- en:3355743a
-L.CONTROLS_MOVEMENT_DESC = [[
-	Die Bewegungssteuerung lässt sich an deinen Spielstil anpassen.
-
-	Gamepads nutzen analoge Bewegung, du kannst also in jede Richtung laufen
-	und durch Variieren des Stick-Drucks gehen.
-
-	Das Spiel setzt stark auf Strafing als Mechanik,
-	bei dem du dich seitwärts bewegst, während du in eine andere Richtung blickst.
-
-	Du kannst anpassen, wann dein Charakter zwischen
-	Strafing und Drehen in die Bewegungsrichtung wechselt.
-
-	Wähle eine der Konfigurationen aus und bewege deinen linken Stick,
-	um sie auszuprobieren.
-]]; -- en:9d22c4f0
-L.CONTROLS_MOVEMENT_FOLLOW_DESC = [[
-	Die Folge-Bewegung konzentriert sich darauf, der Richtung zu folgen, in die du dich bewegst.
-
-	Sowohl im Kampf als auch unterwegs strafft diese Konfiguration nie
-	und läuft nie rückwärts.
-
-	Dies kann für Spieler nützlich sein, die oft oder immer mit einer Single-Stick-Konfiguration spielen.
-]]; -- en:45773d56
-L.CONTROLS_MOVEMENT_TANK_DESC = [[
-	Die Tank-Bewegung konzentriert sich darauf, eine vorwärtsgerichtete Position im Kampf zu halten.
-
-	Im Kampf wird diese Konfiguration immer straffen und rückwärts laufen, um die Front zu halten.
-
-	Unterwegs folgt diese Konfiguration immer der Bewegungsrichtung.
-]]; -- en:9fcbcaaf
-L.DEFAULTS_BINDINGS_EMPTY_DESC = [[
-	Fange bei null an.
-
-	Diese Aktion löscht alle deine aktuellen Gamepad-Belegungen, einschließlich der Blizzard-Standards,
-	damit du deine Belegungen von Grund auf einrichten kannst.
-
-	Diese Aktion überschreibt oder beeinflusst keine vorhandenen Tastaturbelegungen,
-	beachte aber, dass Aktionsleisten zwischen beiden geteilt werden.
-
-	Wenn du zwischen Tastatur und Gamepad wechseln möchtest, ist es empfehlenswert, deine
-	Gamepad-Belegungen zu ändern, statt Fähigkeiten auf den Aktionsleisten zu verschieben.
-]]; -- en:51053386
-L.DEFAULTS_BINDINGS_PRESET_DESC = [[
-	Wende empfohlene Belegungen an.
-
-	Diese Belegungen basieren auf deinen vorherigen Entscheidungen und sollten dir einen guten Ausgangspunkt
-	für deine Gamepad-Einrichtung bieten. Du kannst sie jederzeit ändern.
-
-	Diese Aktion überschreibt oder beeinflusst keine vorhandenen Tastaturbelegungen,
-	beachte aber, dass Aktionsleisten zwischen beiden geteilt werden.
-
-	Wenn du zwischen Tastatur und Gamepad wechseln möchtest, ist es empfehlenswert, deine
-	Gamepad-Belegungen zu ändern, statt Fähigkeiten auf den Aktionsleisten zu verschieben.
-]]; -- en:6ac789b1
-L.DEFAULTS_GENERAL_INFO = [[
-	Schließe die Einrichtung ab, indem du empfohlene Einstellungen und Belegungen für dein Gamepad anwendest.
-]]; -- en:c436023e
 L.DEFAULTS_SETTINGS_APPLIED = [[
 	Empfohlene Einstellungen für deinen Gamepad-Typ (%s) wurden angewendet.
 ]]; -- en:16be45b5
-L.DEFAULTS_SETTINGS_DESC = [[
-	Wende empfohlene Einstellungen für deinen Gamepad-Typ (%s) an:
-]]; -- en:15a4050f
 L.DEFAULTS_SETTINGS_NOTWEAK = [[
 	Für deinen Gamepad-Typ (%s) gibt es keine empfohlenen Einstellungen.
 ]]; -- en:067a8a20
@@ -371,8 +206,10 @@ L.DESC_TARGETSCANENEMY = [[
 	Empfohlen als primäre Ziel-Belegung für die meisten Spieler.
 ]]; -- en:2de05bb9
 L.DESC_TARGET_ANY = [[Halten, um mit dem Fadenkreuz auf eine beliebige Einheit zu zielen, freundlich oder feindlich. Loslassen wählt die Einheit, die das Fadenkreuz erfasst hat.]]; -- en:80342d8d
-L.DESC_TARGET_FRIENDLY = [[Halten, um mit dem Fadenkreuz auf freundliche Einheiten zu zielen. Loslassen ohne Auswahl wählt den nächsten Verbündeten, wenn die Spieloption dafür aktiv ist.]]; -- en:a07c46a4
-L.DESC_TARGET_HOSTILE = [[Halten, um mit dem Fadenkreuz auf feindliche Einheiten zu zielen. Loslassen ohne Auswahl wählt den nächsten Feind, wenn die Spieloption dafür aktiv ist.]]; -- en:0772559e
+L.DESC_SHORTCUTS = [[Solange gehalten, trägt ein Satz von Tasten andere Belegungen, etwa vorherige und nächste Aktionsleistenseite, und ein Stick zoomt die Kamera. Der Satz wird in den Einstellungen gewählt.]]; -- en:96e70726
+L.DESC_TARGETNEARESTFRIEND = [[Wechselt zwischen den freundlichen Spielern und Charakteren in deiner Nähe.]]; -- en:fe545284
+L.DESC_TARGET_FRIENDLY = [[Halten, um mit dem Fadenkreuz auf freundliche Einheiten zu zielen. Kurzes Drücken wählt den nächsten Verbündeten. Zusammen mit „Feindliches Ziel“ gehalten, öffnet es die Kurzbefehle.]]; -- en:2a10707f
+L.DESC_TARGET_HOSTILE = [[Halten, um mit dem Fadenkreuz auf feindliche Einheiten zu zielen. Kurzes Drücken wählt den nächsten Feind. Zusammen mit „Freundliches Ziel“ gehalten, öffnet es die Kurzbefehle.]]; -- en:a0bc0385
 L.DESC_TOGGLEAUTORUN = [[
 	Autolauf führt dazu, dass dein Charakter sich weiterhin
 	in die Richtung bewegt, in die er schaut, ohne weitere Eingaben.
@@ -456,15 +293,6 @@ Wähle die Daten aus, die du exportieren möchtest. Unten wird eine Zeichenkette
 
 Verwende %s, um die Zeichenkette zu kopieren.
 ]]; -- en:1741e6a6
-L.GFX_GENERAL_INFO = [[
-	Wähle die Gamepad-Grafik, die deinem Gamepad am ähnlichsten sieht.
-
-	Die Wahl der Grafik ändert nicht, wie dein Gamepad funktioniert, sondern nur das Erscheinungsbild des Interface.
-
-	Grafiken zeigen dir, welche Tasten aktuell mit welchen Aktionen belegt sind, und dienen als visuelle Referenz für das Layout deines Gamepads.
-
-	Basierend auf deiner Wahl werden einige optionale Einstellungsempfehlungen angeboten.
-]]; -- en:54457360
 L.IMPORT_DATA_TEXT = [[
 
 |cFFFFFF00Importieren|r
@@ -521,16 +349,6 @@ Halte zur Verwendung die ausgewählte Belegung gedrückt, neige deinen Stick in 
 Der Standardring – der |CFF00FF00Werkzeugring|r – hat besondere Eigenschaften, die Questen und Welt-Interaktion erleichtern, und ist nicht statisch. Er fügt Einträge automatisch hinzu und entfernt sie wieder, wenn nötig.
 
 Wenn du einen Ring für deine Rotation und nicht nur für Hilfsmittel erstellen willst, ist ein eigener Ring dafür sehr zu empfehlen.]]; -- en:39d4577b
-L.SELECTED_RING_TEXT = [[Dies ist dein derzeit ausgewählter Ring.
-Wenn du die Belegung gedrückt hältst, erscheinen alle ausgewählten Fähigkeiten als Ring auf dem Bildschirm.
-
-Neige deinen Stick in Richtung der Fähigkeit oder des Gegenstands, den du verwenden möchtest, und lasse die Belegung los, um zu bestätigen.]]; -- en:2cdfa5d3
-L.SET_RING_BINDING_TEXT = [[
-|cFFFFFF00Belegung festlegen|r
-
-Drücke eine Tastenkombination, um eine neue Belegung für diesen Ring auszuwählen.
-
-]]; -- en:1c0e03f4
 L.SLOT_NO_BINDING = [[
 |cFFFFFF00Belegung festlegen|r
 
@@ -2124,3 +1942,251 @@ L['Cooldown Swipe Color'] = 'Abklingzeit-Wischfarbe';
 L['Color and opacity of regular cooldown and swing timer shading.'] = 'Farbe und Deckkraft der Schattierung für normale Abklingzeiten und den Schlagtimer.';
 L['Global Cooldown Swipe Color'] = 'Wischfarbe der globalen Abklingzeit';
 L['Color and opacity of the global cooldown shading on cluster buttons.'] = 'Farbe und Deckkraft der Schattierung für die globale Abklingzeit auf Cluster-Tasten.';
+
+---------------------------------------------------------------
+-- Setup guide, shortcuts and paging
+---------------------------------------------------------------
+L['%d buttons'] = '%d Tasten';
+L['%d degrees'] = '%d Grad';
+L['%s held'] = '%s gehalten';
+L['%s in that order'] = '%s in dieser Reihenfolge';
+L['A button is one line: its name, x and y, then optional anchors and settings.'] = 'Eine Taste ist eine Zeile: ihr Name, x und y, danach optionale Anker und Einstellungen.';
+L['A button prompt appears on each unit frame.'] = 'Auf jedem Einheitenfenster erscheint ein Tastenprompt.';
+L['A classic keyboard. The d-pad moves between keys.'] = 'Eine klassische Tastatur. Das Steuerkreuz bewegt zwischen den Tasten.';
+L['A cursor appears on your unit frames.'] = 'Auf deinen Einheitenfenstern erscheint ein Cursor.';
+L['A good second targeting button, or the main one in relaxed play.'] = 'Eine gute zweite Anvisiertaste oder die Haupttaste beim entspannten Spielen.';
+L['A loot window you step through with the d-pad.'] = 'Ein Beutefenster, das du mit dem Steuerkreuz durchgehst.';
+L['A position is written as anchor, x and y. A second anchor before x is the anchor on the parent.'] = 'Eine Position wird als Anker, x und y geschrieben. Ein zweiter Anker vor x ist der Anker am übergeordneten Element.';
+L['A short briefing when you learn an ability.'] = 'Eine kurze Einweisung, wenn du eine Fähigkeit erlernst.';
+L['A short press of Target Friendly (Hold) or Target Hostile (Hold) selects the nearest friend or enemy. A longer hold only aims.'] = [[Kurzes Drücken von Freundliches Ziel (Halten) oder Feindliches Ziel (Halten) wählt den nächsten Verbündeten oder Feind. Längeres Halten zielt nur.]];
+L['A short press targets the nearest enemy.'] = 'Kurzes Drücken wählt den nächsten Feind.';
+L['A short press targets the nearest friend.'] = 'Kurzes Drücken wählt den nächsten Verbündeten.';
+L['Action Bar Paging Ranges'] = 'Aktionsleisten-Seitenwechsel-Bereiche';
+L['Action Bar Paging Sets'] = 'Aktionsleisten-Seitenwechsel-Sets';
+L['Action Page %d'] = 'Aktionsseite %d';
+L['Add this modifier to the ones held, or take it away.'] = 'Diesen Modifikator zu den gehaltenen hinzufügen oder wegnehmen.';
+L['After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.'] = [[Nachdem %s gedrückt wurde, tun die hellen Tasten etwas anderes, bis erneut gedrückt wird. Die übrigen behalten ihre Belegung.]];
+L['Aim'] = 'Zielen';
+L['Aim at enemies with the reticle. Release to target the one it picked.'] = 'Ziele mit dem Fadenkreuz auf Feinde. Loslassen wählt das erfasste Ziel.';
+L['Aim at friends with the reticle. Release to target the one it picked.'] = 'Ziele mit dem Fadenkreuz auf Verbündete. Loslassen wählt das erfasste Ziel.';
+L['An element starts with its type and name. Settings follow as name = value, and only those that differ from the default are listed.'] = [[Ein Element beginnt mit Typ und Name. Danach folgen Einstellungen als name = value, und nur die vom Standard abweichenden werden aufgeführt.]];
+L['and %d more'] = 'und %d weitere';
+L['Apply all'] = 'Alle anwenden';
+L['Backpedal Threshold'] = 'Rückwärtsgeh-Schwelle';
+L['Bar page'] = 'Leistenseite';
+L['Below this value, your character walks backwards and keeps facing ahead.\nWhen set to zero, always turn around.'] = [[Unterhalb dieses Werts geht dein Charakter rückwärts und schaut weiter nach vorn.
+Bei null drehst du dich immer um.]];
+L['Binding this button carries while the shortcuts binding is held.'] = 'Belegung, die diese Taste trägt, während die Kurzbefehl-Belegung gehalten wird.';
+L['Bindings the buttons carry while the shortcuts binding is held.'] = 'Belegungen, die die Tasten tragen, während die Kurzbefehl-Belegung gehalten wird.';
+L['Blank'] = 'Leer';
+L['Both hold buttons are on the left side. Your left hand swaps sets and your right hand presses.'] = 'Beide Haltetasten liegen links. Deine linke Hand wechselt die Sets, deine rechte drückt.';
+L['Both Target Holds Open Shortcuts'] = 'Beide Zielen-Halten öffnen Kurzbefehle';
+L['Bound to'] = 'Belegt mit';
+L['Choose Binding'] = 'Belegung wählen';
+L['Choose your features'] = 'Wähle deine Funktionen';
+L['Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.'] = [[Löscht alle Gamepad-Belegungen, auch die Spielstandards. Die Menütaste und deine Mausklicks bleiben, Tastaturbelegungen bleiben unverändert.]];
+L['Click'] = 'Klick';
+L['Click buttons'] = 'Klicktasten';
+L['Closes the menu or window.'] = 'Schließt das Menü oder Fenster.';
+L['ConsolePort has %d settings. Only these differ from the defaults on your gamepad.'] = 'ConsolePort hat %d Einstellungen. Nur diese weichen bei deinem Gamepad vom Standard ab.';
+L['ConsolePort has %d settings. Your gamepad uses the default for every one of them, so there is nothing to apply here.'] = 'ConsolePort hat %d Einstellungen. Dein Gamepad nutzt bei jeder den Standard, hier gibt es also nichts anzuwenden.';
+L['Context'] = 'Kontext';
+L['Controls when pulling the movement stick back turns your character around. Expressed as a fraction of your total movement stick radius.'] = [[Steuert, wann sich dein Charakter beim Zurückziehen des Bewegungs-Sticks umdreht. Als Bruchteil deines gesamten Bewegungs-Stick-Radius.]];
+L['Custom slot ranges used as paging targets.'] = 'Eigene Platzbereiche, die als Seitenwechsel-Ziele dienen.';
+L['Customizable bindings for your gamepad. Every bar pages as a set.'] = 'Anpassbare Belegungen für dein Gamepad. Jede Leiste wechselt die Seite als Set.';
+L['Customizable bindings for your gamepad. Only the main bar pages.'] = 'Anpassbare Belegungen für dein Gamepad. Nur die Hauptleiste wechselt die Seite.';
+L['Detected'] = 'Erkannt';
+L['Doubled bar of %s'] = 'Doppelte Leiste von %s';
+L['Enemies'] = 'Feinde';
+L['Every cable can be moved later in Settings, under Action Bar Paging.'] = 'Jedes Kabel kann später in den Einstellungen unter Aktionsleisten-Seitenwechsel verschoben werden.';
+L['Every element of the layout as text. Edit it, then save to rebuild the action bars from it.'] = 'Jedes Element des Layouts als Text. Bearbeite ihn und speichere, um die Aktionsleisten daraus neu aufzubauen.';
+L['Face the enemy you want. The one nearest the middle of the cone is picked.'] = 'Wende dich dem gewünschten Feind zu. Gewählt wird der, der der Mitte des Kegels am nächsten ist.';
+L['Fade out the action bars while the legend is shown.'] = 'Die Aktionsleisten ausblenden, während die Legende angezeigt wird.';
+L['First hold button'] = 'Erste Haltetaste';
+L['For your %s'] = 'Für dein %s';
+L['Gamepad Backend'] = 'Gamepad-Backend';
+L['Give every button the binding it carries by default.'] = 'Jeder Taste wieder ihre Standardbelegung geben.';
+L['Held together with Target Friendly, it opens the shortcuts.'] = 'Zusammen mit Freundliches Ziel gehalten, öffnet es die Kurzbefehle.';
+L['Held together with Target Hostile, it opens the shortcuts.'] = 'Zusammen mit Feindliches Ziel gehalten, öffnet es die Kurzbefehle.';
+L['Hide Action Bars Behind Legend'] = 'Aktionsleisten hinter Legende ausblenden';
+L['Highlights the pick. Release to change your target.'] = 'Hebt die Auswahl hervor. Loslassen wechselt dein Ziel.';
+L['Hold'] = 'Halten';
+L['Hold %s and press %s or %s to change the bar page.'] = 'Halte %s und drücke %s oder %s, um die Leistenseite zu wechseln.';
+L['Hold %s and press up or down to scroll a list.'] = 'Halte %s und drücke hoch oder runter, um eine Liste zu scrollen.';
+L['Hold %s and use the d-pad to shift the pointer slightly.'] = 'Halte %s und nutze das Steuerkreuz, um den Zeiger leicht zu verschieben.';
+L['Hold and click'] = 'Halten und klicken';
+L['Hold buttons'] = 'Haltetasten';
+L['Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks. Pick a preset, or set each button yourself on the right.'] = [[Haltetasten sind deine Modifikatoren: Halte eine, und jede Taste wechselt zu einem anderen Set. Klicktasten sind deine Mausklicks. Wähle eine Voreinstellung oder lege rechts jede Taste selbst fest.]];
+L['Hold one and the bar shows the spells of that set.'] = 'Halte eine, und die Leiste zeigt die Zauber dieses Sets.';
+L['Hold the button of a ring to show it.'] = 'Halte die Taste eines Rings, um ihn anzuzeigen.';
+L['Hold to continue'] = 'Halten zum Fortfahren';
+L['Hold to go back'] = 'Halten zum Zurückgehen';
+L['Holding %s'] = '%s halten';
+L['Holding Target Friendly and Target Hostile at the same time counts as holding the shortcuts binding.'] = 'Freundliches und Feindliches Ziel gleichzeitig zu halten, zählt wie das Halten der Kurzbefehl-Belegung.';
+L['How fast the stick zooms the camera, in yards per second at full tilt.'] = 'Wie schnell der Stick die Kamera zoomt, in Metern pro Sekunde bei vollem Ausschlag.';
+L['How it works'] = 'So funktioniert’s';
+L['How you target'] = 'So visierst du an';
+L['How your bars change'] = 'So wechseln deine Leisten';
+L['If a line cannot be read, nothing is applied and the line is selected.'] = 'Kann eine Zeile nicht gelesen werden, wird nichts angewendet und die Zeile ausgewählt.';
+L['In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.'] = [[Im Kampf strafst du immer und gehst rückwärts, du schaust also weiter nach vorn. Außerhalb des Kampfes läufst du dorthin, wohin der Stick zeigt.]];
+L['Keep the binding this button carries now.'] = 'Die aktuelle Belegung dieser Taste behalten.';
+L['Keyboard keys'] = 'Tastaturtasten';
+L['Keys sent by paddles or remapping software show up here.'] = 'Tasten, die von Paddles oder Remapping-Software gesendet werden, erscheinen hier.';
+L['Layout Text'] = 'Layout-Text';
+L['Left click'] = 'Linksklick';
+L['Left stick'] = 'Linker Stick';
+L['Left stick click is your left click. Right stick click is your right click.'] = 'Klick des linken Sticks ist dein Linksklick. Klick des rechten Sticks ist dein Rechtsklick.';
+L['Legend Delay'] = 'Legenden-Verzögerung';
+L['Line %d: %s'] = 'Zeile %d: %s';
+L['LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar. LB and RB target friends and enemies, and held together they open the shortcuts.'] = [[LT, RT und beide zusammen halten je eine Leiste mit acht Tasten. Das Steuerkreuz allein ist eine Schnellleiste. LB und RB visieren Verbündete und Feinde an, zusammen gehalten öffnen sie die Kurzbefehle.]];
+L['Most gamepads play well on the default settings. Some work better with a few of them changed. Continue without applying to keep your own.'] = [[Die meisten Gamepads spielen sich mit den Standardeinstellungen gut. Manche funktionieren mit ein paar Änderungen besser. Fahre ohne Anwenden fort, um deine zu behalten.]];
+L['Move both sticks and press each button. Everything the game receives lights up here.'] = 'Bewege beide Sticks und drücke jede Taste. Alles, was beim Spiel ankommt, leuchtet hier auf.';
+L['Native'] = 'Nativ';
+L['Never strafes or walks backwards. You always run where the stick points.'] = 'Kein Strafen oder Rückwärtsgehen. Du läufst immer dorthin, wohin der Stick zeigt.';
+L['New abilities'] = 'Neue Fähigkeiten';
+L['No button changes the bar page yet. Bind %s to change it.'] = 'Noch wechselt keine Taste die Leistenseite. Belege %s, um sie zu wechseln.';
+L['No buttons bound. Build your own from scratch.'] = 'Keine Tasten belegt. Baue dein eigenes von Grund auf.';
+L['No free macro slot for %s.'] = 'Kein freier Makroplatz für %s.';
+L['none'] = 'keine';
+L['None of these has a button yet. Pick one to see how it works and to give it a button.'] = 'Keines davon hat bisher eine Taste. Wähle eines, um zu sehen, wie es funktioniert, und ihm eine Taste zu geben.';
+L['Not bound'] = 'Nicht belegt';
+L['Not installed'] = 'Nicht installiert';
+L['Not moved yet'] = 'Noch nicht bewegt';
+L['Nothing held'] = 'Nichts gehalten';
+L['Now'] = 'Jetzt';
+L['Nudge'] = 'Anstoßen';
+L['Number of action bar pages the previous and next page bindings step through, starting from the first.'] = [[Anzahl der Aktionsleistenseiten, die die Belegungen für vorherige und nächste Seite durchlaufen, beginnend bei der ersten.]];
+L['Off after reload'] = 'Aus nach Neuladen';
+L['On'] = 'An';
+L['One bar for each stance or form'] = 'Eine Leiste je Haltung oder Gestalt';
+L['One hold button under each index finger. Your bumpers stay free for other bindings.'] = 'Eine Haltetaste unter jedem Zeigefinger. Deine Bumper bleiben für andere Belegungen frei.';
+L['One set of bars. Only the main bar changes, for stances, vehicles and possession.'] = 'Ein Set von Leisten. Nur die Hauptleiste wechselt, für Haltungen, Fahrzeuge und Besessenheit.';
+L['Open a menu'] = 'Menü öffnen';
+L['Opens the menu of an item or spell.'] = 'Öffnet das Menü eines Gegenstands oder Zaubers.';
+L['Paddles %d to %d as keys'] = 'Paddles %d bis %d als Tasten';
+L['Pages'] = 'Seiten';
+L['Paging rules of action bars.'] = 'Seitenwechsel-Regeln der Aktionsleisten.';
+L['Pick a starting layout'] = 'Wähle ein Start-Layout';
+L['Pick a style or set the two angles yourself. Highlight a style and move the left stick to try it.'] = [[Wähle einen Stil oder stelle die beiden Winkel selbst ein. Markiere einen Stil und bewege den linken Stick, um ihn auszuprobieren.]];
+L['Pick your gamepad'] = 'Wähle dein Gamepad';
+L['Picks a friend near you, then the next one along.'] = 'Wählt einen Verbündeten in deiner Nähe, dann den nächsten.';
+L['Picks the enemy nearest the middle of your view, then the next one along.'] = 'Wählt den Feind, der der Mitte deiner Sicht am nächsten ist, dann den nächsten.';
+L['Pings, your buffs, loot rolls and items, on one button.'] = 'Pings, deine Buffs, Beutewürfe und Gegenstände auf einer Taste.';
+L['Place a spell'] = 'Zauber platzieren';
+L['Press'] = 'Drücken';
+L['Press %s or %s to change the bar page.'] = 'Drücke %s oder %s, um die Leistenseite zu wechseln.';
+L['Press it with the cursor on a spell or item, then choose Place on action bar.'] = 'Drücke sie mit dem Cursor auf einem Zauber oder Gegenstand und wähle dann Auf Aktionsleiste platzieren.';
+L['Press it with the cursor on an item or spell to put it on a ring.'] = 'Drücke sie mit dem Cursor auf einem Gegenstand oder Zauber, um ihn in einen Ring zu legen.';
+L['Press it with the cursor on an item or spell to see what you can do with it.'] = 'Drücke sie mit dem Cursor auf einem Gegenstand oder Zauber, um zu sehen, was du damit tun kannst.';
+L['Press the buttons shown on your target.'] = 'Drücke die auf deinem Ziel angezeigten Tasten.';
+L['Press the shortcuts binding once to turn shortcuts on and again to turn them off, in place of holding it.'] = [[Drücke die Kurzbefehl-Belegung einmal, um Kurzbefehle einzuschalten, und erneut, um sie auszuschalten, statt sie zu halten.]];
+L['Quick menu'] = 'Schnellmenü';
+L['Range'] = 'Reichweite';
+L['Recommended as the main targeting button for most players.'] = 'Für die meisten Spieler als Haupt-Anvisiertaste empfohlen.';
+L['Recommended settings'] = 'Empfohlene Einstellungen';
+L['Replace your gamepad bindings and action bar paging with %s?'] = 'Deine Gamepad-Belegungen und den Aktionsleisten-Seitenwechsel durch %s ersetzen?';
+L['Right click'] = 'Rechtsklick';
+L['Right stick'] = 'Rechter Stick';
+L['Right stick click is your left click. Left stick click is your right click.'] = 'Klick des rechten Sticks ist dein Linksklick. Klick des linken Sticks ist dein Rechtsklick.';
+L["Same buttons as the game's own gamepad mode. LT and RT hold your spell bars."] = 'Dieselben Tasten wie im Gamepad-Modus des Spiels. LT und RT halten deine Zauberleisten.';
+L['Scroll'] = 'Scrollen';
+L['Second hold button'] = 'Zweite Haltetaste';
+L['Seconds the shortcuts are held before the legend appears. A quick press shows nothing.'] = 'Sekunden, die die Kurzbefehle gehalten werden, bevor die Legende erscheint. Kurzes Drücken zeigt nichts.';
+L['Set button'] = 'Taste festlegen';
+L['Sets every line on the right at once.'] = 'Setzt alle Zeilen rechts auf einmal.';
+L['Settings of features that are off are set as well.'] = 'Einstellungen ausgeschalteter Funktionen werden ebenfalls gesetzt.';
+L['Shortcut on %s'] = 'Kurzbefehl auf %s';
+L['Shortcuts'] = 'Kurzbefehle';
+L['Show Legend'] = 'Legende anzeigen';
+L['Show what each button does while shortcuts are held.'] = 'Anzeigen, was jede Taste tut, während Kurzbefehle gehalten werden.';
+L['Show what the action buttons hold on this bar page. The bars stay on the page they are on.'] = 'Zeigt, was die Aktionstasten auf dieser Leistenseite enthalten. Die Leisten bleiben auf ihrer Seite.';
+L['Shows the units of your group in a ring.'] = 'Zeigt die Einheiten deiner Gruppe in einem Ring.';
+L['Spells and items go on the other buttons. Each hold button gives you another set.'] = 'Zauber und Gegenstände kommen auf die übrigen Tasten. Jede Haltetaste gibt dir ein weiteres Set.';
+L['Spells go to the unit under the cursor while your target stays.'] = 'Zauber gehen auf die Einheit unter dem Cursor, während dein Ziel bleibt.';
+L['Squared'] = 'Quadratisch';
+L['Stance bars'] = 'Haltungsleisten';
+L['Stance or form'] = 'Haltung oder Gestalt';
+L['Stays as it is'] = 'Bleibt wie es ist';
+L['Step from the last page to the first, and from the first page to the last.'] = 'Von der letzten Seite zur ersten und von der ersten zur letzten springen.';
+L['Steps between the buttons of every open window. The cursor appears when a window opens.'] = 'Springt zwischen den Schaltflächen aller offenen Fenster. Der Cursor erscheint, wenn sich ein Fenster öffnet.';
+L['Stick in green: you keep facing ahead and strafe.'] = 'Stick im Grünen: Du schaust weiter nach vorn und strafst.';
+L['Stick in red: you turn and run that way.'] = 'Stick im Roten: Du drehst dich und läufst in diese Richtung.';
+L['Stick pulled back a little, in blue: you back up.'] = 'Stick leicht zurückgezogen, im Blauen: Du gehst rückwärts.';
+L['Stick that zooms the camera in and out while shortcuts are held.'] = 'Stick, der die Kamera heran- und herauszoomt, während Kurzbefehle gehalten werden.';
+L['Strafes up to 115 degrees to each side, then turns to run where the stick points.'] = 'Strafst bis zu 115 Grad zu jeder Seite, dann drehst du dich und läufst dorthin, wohin der Stick zeigt.';
+L['Suggestions'] = 'Vorschläge';
+L['Suited to healing in a party of five.'] = 'Geeignet zum Heilen in einer Fünfergruppe.';
+L['Suited to healing in a raid.'] = 'Geeignet zum Heilen im Schlachtzug.';
+L['Talks to, loots or uses what you are facing, without aiming at it.'] = 'Spricht an, plündert oder benutzt, was vor dir ist, ohne darauf zu zielen.';
+L['Tap'] = 'Tippen';
+L['Tap Target Hold to Cycle'] = 'Zielen-Halten antippen zum Durchschalten';
+L['Test your gamepad'] = 'Teste dein Gamepad';
+L['The %s stick zooms.'] = 'Der %s-Stick zoomt.';
+L['The bar shows other buttons while this holds.'] = 'Die Leiste zeigt andere Tasten, solange das gilt.';
+L['The bar shows the buttons of the vehicle.'] = 'Die Leiste zeigt die Tasten des Fahrzeugs.';
+L['The bar shows the spells of that stance or form.'] = 'Die Leiste zeigt die Zauber dieser Haltung oder Gestalt.';
+L['The bar swaps to its buttons on that page.'] = 'Die Leiste wechselt zu ihren Tasten auf dieser Seite.';
+L['The bar this modifier has to itself. It combines with nothing else.'] = 'Die Leiste, die dieser Modifikator für sich allein hat. Er wird mit nichts kombiniert.';
+L['The d-pad moves it from frame to frame.'] = 'Das Steuerkreuz bewegt ihn von Fenster zu Fenster.';
+L["The game's own gamepad targeting: a reticle for enemies on one button."] = 'Das Gamepad-Anvisieren des Spiels: ein Fadenkreuz für Feinde auf einer Taste.';
+L["The game's own gamepad targeting: a reticle for friends on one button."] = 'Das Gamepad-Anvisieren des Spiels: ein Fadenkreuz für Verbündete auf einer Taste.';
+L['The layout cannot be rebuilt in combat.'] = 'Das Layout kann im Kampf nicht neu aufgebaut werden.';
+L['The main action of what the cursor is on.'] = 'Die Hauptaktion dessen, worauf der Cursor liegt.';
+L['The paging rules of the starting layout page every gamepad bar with the set.'] = 'Die Seitenwechsel-Regeln des Start-Layouts wechseln jede Gamepad-Leiste mit dem Set.';
+L['The rest stay on their defaults. Every setting is in the Settings tab, where it can be changed at any time.'] = 'Der Rest bleibt auf Standard. Jede Einstellung findest du im Reiter Einstellungen, wo du sie jederzeit ändern kannst.';
+L['The second action, such as using an item.'] = 'Die zweite Aktion, etwa einen Gegenstand benutzen.';
+L['These arrive as keyboard keys. Bind them as keys, or map them to gamepad buttons outside the game.'] = 'Diese kommen als Tastaturtasten an. Belege sie als Tasten oder ordne sie außerhalb des Spiels Gamepad-Tasten zu.';
+L['This binds your buttons. Every button can be changed later.'] = 'Dies belegt deine Tasten. Jede Taste kann später geändert werden.';
+L['This button keeps its own binding while shortcuts are held.'] = 'Diese Taste behält ihre eigene Belegung, während Kurzbefehle gehalten werden.';
+L['This sets the button icons on screen. It does not change how your gamepad works.'] = 'Dies legt die Tastensymbole auf dem Bildschirm fest. Die Funktionsweise deines Gamepads ändert sich nicht.';
+L['Tilt the stick toward a slot, then release the button to use it.'] = 'Neige den Stick zu einem Platz und lass dann die Taste los, um ihn zu benutzen.';
+L['Tilt the stick toward a unit, then release to target it.'] = 'Neige den Stick zu einer Einheit und lass los, um sie anzuvisieren.';
+L['Toggle'] = 'Umschalten';
+L['Toggle Shortcuts'] = 'Kurzbefehle umschalten';
+L['Try another backend if buttons on your device are missing or merged, such as the halves of a touchpad. Reconnect the device or restart the game if the change does not take effect.'] = [[Probiere ein anderes Backend, wenn Tasten deines Geräts fehlen oder zusammengelegt sind, etwa die Hälften eines Touchpads. Verbinde das Gerät neu oder starte das Spiel neu, falls die Änderung nicht wirkt.]];
+L['Turn off the features you do not want. Each one can be changed later in Settings.'] = 'Schalte die Funktionen aus, die du nicht willst. Jede kann später in den Einstellungen geändert werden.';
+L['Turn on or off'] = 'Ein- oder ausschalten';
+L['Type with the sticks and the face buttons.'] = 'Tippe mit den Sticks und den Aktionstasten.';
+L['Unit frames'] = 'Einheitenfenster';
+L['Use this gamepad'] = 'Dieses Gamepad verwenden';
+L['Use this layout'] = 'Dieses Layout verwenden';
+L['Use this look'] = 'Diesen Look verwenden';
+L['Use this preset'] = 'Diese Voreinstellung verwenden';
+L['Use this style'] = 'Diesen Stil verwenden';
+L['Vehicle bar'] = 'Fahrzeugleiste';
+L['What each button does on its own.'] = 'Was jede Taste allein tut.';
+L['What each button does when the modifiers are pressed in this order.'] = 'Was jede Taste tut, wenn die Modifikatoren in dieser Reihenfolge gedrückt werden.';
+L['What each button does while this is held.'] = 'Was jede Taste tut, während dies gehalten wird.';
+L['What you can interact with is highlighted when in range.'] = 'Womit du interagieren kannst, wird in Reichweite hervorgehoben.';
+L['Which input backend the game reads your gamepad through.'] = 'Über welches Eingabe-Backend das Spiel dein Gamepad liest.';
+L['While %s is held, the bright buttons do something else. The rest keep their binding.'] = 'Während %s gehalten wird, tun die hellen Tasten etwas anderes. Die übrigen behalten ihre Belegung.';
+L['With %s'] = 'Mit %s';
+L['Words appear as you type. Pick one to finish the word.'] = 'Beim Tippen erscheinen Wörter. Wähle eines, um das Wort zu vervollständigen.';
+L['Wrap Around Pages'] = 'Seiten umlaufen';
+L['Your bars come in three sets. Changing the bar page swaps every button to the next set.'] = 'Deine Leisten gibt es in drei Sets. Ein Wechsel der Leistenseite tauscht jede Taste zum nächsten Set.';
+L['Your bars on the left, what they change to on the right.'] = 'Links deine Leisten, rechts, wozu sie wechseln.';
+L['Your buttons can show other spells without any rebinding. A cable runs from a bar to what it shows instead, and its label says when.'] = [[Deine Tasten können andere Zauber zeigen, ganz ohne Neubelegung. Ein Kabel führt von einer Leiste zu dem, was sie stattdessen zeigt, und seine Beschriftung sagt, wann.]];
+L['Your buttons will look like this'] = 'So werden deine Tasten aussehen';
+L['Your layout put %d of these on a button. Pick one to see how it works and to give it a button.'] = [[Dein Layout hat %d davon auf eine Taste gelegt. Wähle eines, um zu sehen, wie es funktioniert, und ihm eine Taste zu geben.]];
+L['Your own angles. They match none of the three styles.'] = 'Deine eigenen Winkel. Sie entsprechen keinem der drei Stile.';
+L['Your own click buttons. They match neither preset.'] = 'Deine eigenen Klicktasten. Sie entsprechen keiner Voreinstellung.';
+L['Your own hold buttons. They match neither preset.'] = 'Deine eigenen Haltetasten. Sie entsprechen keiner Voreinstellung.';
+L['Your target changes.'] = 'Dein Ziel wechselt.';
+L['Zoom Speed'] = 'Zoom-Geschwindigkeit';
+L['Zoom Stick'] = 'Zoom-Stick';
+L['%s to %s'] = '%s bis %s';
+L['Add'] = 'Hinzufügen';
+L['Apply'] = 'Anwenden';
+L['Back'] = 'Zurück';
+L['Both'] = 'Beide';
+L['Cast'] = 'Wirken';
+L['Combat'] = 'Kampf';
+L['Friends'] = 'Freunde';
+L['Look'] = 'Aussehen';
+L['Loot'] = 'Beute';
+L['Overview'] = 'Übersicht';
+L['Page %d'] = 'Seite %d';
+L['Release'] = 'Loslassen';
+L['Select'] = 'Auswählen';
+L['Settings'] = 'Einstellungen';
+L['Travel'] = 'Reisen';

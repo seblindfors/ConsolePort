@@ -54,7 +54,7 @@
 -- bare chord is routed to a proxy button whose OnClick latches and
 -- OnDoubleClick doubles. A double tap followed by a hold is armed
 -- for a few pulses of the layerpulse state driver, the only timer
--- that runs in combat.
+-- that runs in combat. SetTimer and HasTimer lend it to other frames.
 ---------------------------------------------------------------
 
 local Layers, _, db = CPAPI.DataHandler(ConsolePortLayers), ...;
@@ -338,20 +338,39 @@ Layers.Env = {
 	-----------------------------------------------------------
 	-- @param mod : modifier prefix that was tapped
 	ArmDoubleHold = [[
-		ARMED  = ...;
-		PULSES = ARM_PULSES;
+		ARMED = ...;
+		self::SetTimer(ARM_TIMER, ARM_PULSES)
+	]];
+	-----------------------------------------------------------
+	-- @param key   : name of the timer, one per owner
+	-- @param count : pulses it runs for
+	SetTimer = [[
+		local key, count = ...;
+		TIMERS[key] = count;
 		self:SetAttribute('state-layerpulse', 0)
+	]];
+	-----------------------------------------------------------
+	-- @param key : name of the timer
+	-- @return running : true until its pulses have passed
+	HasTimer = [[
+		return TIMERS[...] ~= nil;
 	]];
 	-----------------------------------------------------------
 	-- @param newstate : 1 after a state driver pass
 	OnPulse = [[
 		local newstate = ...;
 		if ( newstate ~= 1 ) then return end;
-		PULSES = PULSES - 1;
-		if ( PULSES > 0 ) then
-			return self:SetAttribute('state-layerpulse', 0);
+		local running;
+		for key, count in pairs(TIMERS) do
+			TIMERS[key] = ( count > 1 ) and ( count - 1 ) or nil;
+			running = running or count > 1;
 		end
-		ARMED = nil;
+		if not TIMERS[ARM_TIMER] then
+			ARMED = nil;
+		end
+		if running then
+			self:SetAttribute('state-layerpulse', 0)
+		end
 	]];
 	-----------------------------------------------------------
 	-- First match wins, as the macro conditional itself does.
@@ -481,11 +500,12 @@ function Layers:OnEnvironmentChanged()
 		ROW      = ROW      or newtable();
 		STATES   = STATES   or newtable();
 		STORED   = STORED   or newtable();
-		PULSES   = PULSES   or 0;
+		TIMERS   = TIMERS   or newtable();
 
 		LEVEL_BASE, LEVEL_OVERRIDE, LEVEL_NAV, LEVEL_MODAL = 1, 2, 3, 4;
 		LEVELS.BASE, LEVELS.OVERRIDE, LEVELS.NAV, LEVELS.MODAL = 1, 2, 3, 4;
 		ARM_PULSES = 3;
+		ARM_TIMER  = 'arm';
 		ROWOWNER   = 'row';
 		VOID       = 'ConsolePortVoid';
 		STRICT     = false;

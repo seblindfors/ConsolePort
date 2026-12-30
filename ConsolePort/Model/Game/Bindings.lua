@@ -1,5 +1,7 @@
 local Bindings, _, db, L = CPAPI.EventHandler(ConsolePortBindings), ...; L = db.Locale; db:Register('Bindings', Bindings)
 local function client(id) return [[Interface\Icons\]]..id end;
+local function square(id) return { file = CPAPI.GetAsset([[Tutorial\]]..id); width = 256; height = 256 } end;
+local function wide(id) return { file = CPAPI.GetAsset([[Tutorial\]]..id); width = 512 * 0.65; height = 256 * 0.65 } end;
 ---------------------------------------------------------------
 -- Binding handler
 ---------------------------------------------------------------
@@ -12,6 +14,9 @@ do local function click(id, btn) return ('CLICK %s%s:%s'):format(_, id, btn or '
 		Page4             = click('Pager', 4);
 		Page5             = click('Pager', 5);
 		Page6             = click('Pager', 6);
+		Shortcuts         = click 'Shortcuts';
+		PagePrevious      = click('PageTurn', 'Previous');
+		PageNext          = click('PageTurn', 'Next');
 		PetRing           = click 'PetRing';
 		RaidCursorFocus   = click 'RaidCursorFocus';
 		RaidCursorTarget  = click 'RaidCursorTarget';
@@ -122,6 +127,18 @@ do local function hold(binding) return L.FORMAT_HOLD_BINDING:format(binding) end
 			paging  = true;
 			name    = hold(BINDING_NAME_ACTIONPAGE6);
 		};
+		{	binding = Bindings.Custom.Shortcuts;
+			name    = L.NAME_SHORTCUTS;
+			desc    = L.DESC_SHORTCUTS;
+		};
+		{	binding = Bindings.Custom.PagePrevious;
+			paging  = true;
+			name    = L.NAME_PAGE_PREVIOUS;
+		};
+		{	binding = Bindings.Custom.PageNext;
+			paging  = true;
+			name    = L.NAME_PAGE_NEXT;
+		};
 	};
 end
 
@@ -208,20 +225,12 @@ Bindings.Targeting = {
 	{	binding = Bindings.Custom.EasyMotion;
 		name    = L.NAME_EASY_MOTION;
 		desc    = L.DESC_EASY_MOTION;
-		image = {
-			file  = CPAPI.GetAsset([[Tutorial\UnitHotkey]]);
-			width = 256;
-			height = 256;
-		};
+		image   = square 'UnitHotkey';
 	};
 	{	binding = Bindings.Custom.RaidCursorToggle;
 		name    = L.NAME_RAID_CURSOR_TOGGLE;
 		desc    = L.DESC_RAID_CURSOR;
-		image = {
-			file  = CPAPI.GetAsset([[Tutorial\RaidCursor]]);
-			width = 256;
-			height = 256;
-		};
+		image   = square 'RaidCursor';
 	};
 	{	binding = Bindings.Custom.RaidCursorFocus;
 		name    = L.NAME_RAID_CURSOR_FOCUS;
@@ -232,6 +241,7 @@ Bindings.Targeting = {
 	{	binding = Bindings.Custom.TargetRing;
 		name    = L.NAME_RING_TARGET;
 		desc    = L.DESC_RING_TARGET;
+		image   = square 'TargetRing';
 	};
 	---------------------------------------------------------------
 	-- Native
@@ -241,22 +251,14 @@ Bindings.Targeting = {
 	};
 	{	binding = Bindings.Proxied.TargetScan;
 		desc    = L.DESC_TARGETSCANENEMY;
-		image = {
-			file  = CPAPI.GetAsset([[Tutorial\TargetScan]]);
-			width = 512 * 0.65;
-			height = 256 * 0.65;
-		};
+		image   = wide 'TargetScan';
 	};
 	{	binding = Bindings.Proxied.TargetNearest;
 		desc    = L.DESC_TARGETNEARESTENEMY;
-		image = {
-			file  = CPAPI.GetAsset([[Tutorial\TargetNearest]]);
-			width = 512 * 0.65;
-			height = 256 * 0.65;
-		};
+		image   = wide 'TargetNearest';
 	};
 	{ binding = Bindings.Proxied.TargetPrevious };
-	{ binding = 'TARGETNEARESTFRIEND' };
+	{ binding = 'TARGETNEARESTFRIEND'; desc = L.DESC_TARGETNEARESTFRIEND };
 	{ binding = 'TARGETPREVIOUSFRIEND' };
 	{ binding = 'TARGETNEAREST' };
 	{ binding = 'TARGETPREVIOUS' };
@@ -285,8 +287,8 @@ if CPAPI.IsCamelotVersion then
 
 	Bindings.Custom.Interact       = reserved(1);
 	Bindings.Custom.Inspect        = reserved(2);
-	Bindings.Custom.TargetFriendly = 'GAMEPADLEFTTARGETMODIFIER';
-	Bindings.Custom.TargetHostile  = 'GAMEPADRIGHTTARGETMODIFIER';
+	Bindings.Custom.TargetFriendly = ('CLICK %sTargetFriendly:LeftButton'):format(_);
+	Bindings.Custom.TargetHostile  = ('CLICK %sTargetHostile:LeftButton'):format(_);
 	Bindings.Custom.TargetAny      = ('CLICK %sTargetAny:LeftButton'):format(_);
 	Bindings.Macroable.Interact    = true;
 	Bindings.Macroable.Inspect     = true;
@@ -377,6 +379,14 @@ do -- Handle custom rings
 			or FindBindingInCollection(binding, self.Primary)
 			or FindBindingInCollection(binding, self.Targeting)
 			or FindBindingInCollection(binding, self.Dynamic)
+	end
+
+	-- @return name : display name of a binding, custom, ring or the game's own
+	function Bindings:GetBindingName(binding)
+		local info = self:GetCustomBindingInfo(binding)
+		return info and info.name
+			or self:ConvertRingBindingToDisplayName(binding)
+			or GetBindingName(binding)
 	end
 
 	function Bindings:IsReadOnlyBinding(binding)

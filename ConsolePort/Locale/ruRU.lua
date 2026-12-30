@@ -17,6 +17,8 @@ L.FORMAT_RING_NUMERICAL       = 'Круг |cFF00FFFF%s|r'; -- en:68d18518
 L.NAME_EASY_MOTION            = 'Выбор рамок персонажей (удерживать)'; -- en:e6f0c131
 L.NAME_INSPECT                = 'Осмотр'; -- en:18ca87af
 L.NAME_INTERACT               = 'Умное взаимодействие'; -- en:482c925f
+L.NAME_PAGE_NEXT              = 'Следующая страница'; -- en:5e92f5f1
+L.NAME_PAGE_PREVIOUS          = 'Предыдущая страница'; -- en:27e16676
 L.NAME_QUICK_MENU             = 'Меню быстрого доступа'; -- en:ed9a0668
 L.NAME_RAID_CURSOR_FOCUS      = 'Курсор рейда (фокус)'; -- en:d350d370
 L.NAME_RAID_CURSOR_TARGET     = 'Курсор рейда (цель)'; -- en:8182d5d5
@@ -25,6 +27,7 @@ L.NAME_RING_MENU              = 'Круговое меню'; -- en:8d7e5939
 L.NAME_RING_PET               = 'Круговое меню питомца'; -- en:8dab5a0e
 L.NAME_RING_TARGET            = 'Круговое меню цели (удерживать)'; -- en:59e8a9cb
 L.NAME_RING_UTILITY           = 'Круговое меню утилит'; -- en:96bc880d
+L.NAME_SHORTCUTS              = 'Быстрые действия (удерживать)'; -- en:6a063f5e
 L.NAME_TARGET_ANY             = 'Любая цель (удерживать)'; -- en:a8e90f6e
 L.NAME_TARGET_FRIENDLY        = 'Дружественная цель (удерживать)'; -- en:02e85141
 L.NAME_TARGET_HOSTILE         = 'Враждебная цель (удерживать)'; -- en:bc8d3927
@@ -53,179 +56,11 @@ L.ACTIONBAR_MAIN_DESC = [[Основная панель действий — э�
 L.ACTIONBAR_PAGE_MISMATCH_DESC = [[Фактический номер страницы панели действий не всегда совпадает с отображаемым именем из-за изначальной разработки системы панели действий.
 
 Это несоответствие можно игнорировать, если вы не используете пользовательское решение страницы действий. Оба отображаются для справки.]]; -- en:9fd917fd
-L.ADD_NEW_RING_TEXT = [[|cFFFFFF00Создать новое круговое меню|r
-Выберите имя для нового кругового меню:]]; -- en:00af872a
 L.CLEAR_RING_TEXT = [[|cFFFFFF00Очистить %s|r
 Вы уверены, что хотите очистить круговое меню?]]; -- en:ebc807d8
-L.CONTROLS_GAMEPAD_TESTER_ACTION = [[
-	Тесты автоматически завершатся через несколько секунд, если не обнаружен ввод.
-]]; -- en:0f591dc7
-L.CONTROLS_GAMEPAD_TESTER_DESC = [[
-	Используйте инструмент тестирования, чтобы убедиться, что геймпад работает правильно.
-
-	Тест попросит вас нажать кнопки и подвигать оси геймпада,
-	чтобы убедиться, что все кнопки и датчики функционируют должным образом.
-
-	Устранение неполадок:
-
-	— Убедитесь, что геймпад подключён и распознан операционной системой.
-
-	— Проверьте наличие конфликтующего ПО, которое может мешать устройству,
-	например Steam, работающий в фоновом режиме на Windows.
-
-	— При использовании портативного компьютера убедитесь, что устройство в игровом режиме
-	в центре управления. Режим рабочего стола не будет работать корректно.
-
-	— Обновите драйверы и установите всё необходимое ПО для геймпада.
-]]; -- en:fd1ed2f5
-L.CONTROLS_GENERAL_INFO = [[
-	Выберите предпочитаемую схему управления.
-]]; -- en:3f779845
-L.CONTROLS_MODIFIERS_CUSTOM = [[
-	Используйте пользовательские настройки модификатора.
-
-	Рекомендуется устанавливать модификаторы на бамперы или триггеры, поскольку это самые доступные кнопки на геймпаде.
-]]; -- en:964cdf45
-L.CONTROLS_MODIFIERS_DESC = [[
-	Модификаторы переключают наборы привязок и также эмулируют управляющие клавиши клавиатуры (Shift, Ctrl, Alt).
-
-	Удерживание модификатора временно переключит привязки на альтернативный набор, расширяя доступные действия.
-
-	Модификаторы можно нажимать — нажать и быстро отпустить — для выполнения обычных привязок.
-
-	Их также можно комбинировать друг с другом; использование двух модификаторов даёт всего четыре набора привязок,
-	а три модификатора — восемь наборов.
-
-	Двух модификаторов достаточно для большинства игроков, чтобы иметь удобный набор привязок
-	без добавления излишней сложности.
-]]; -- en:b083ec08
-L.CONTROLS_MODIFIERS_LEFT = [[
-	Используйте левосторонние модификаторы, чтобы сохранить движение и переключение наборов привязок на левой стороне геймпада.
-
-	Разделение ролей для левой и правой руки может помочь с эргономикой и координацией.
-]]; -- en:507e5d94
-L.CONTROLS_MODIFIERS_TRIGGERS = [[
-	Используйте оба триггера в качестве модификаторов, чтобы разделить привязки между левой и правой стороной.
-
-	Это может быть полезно, если вы переходите с FFXIV или предпочитаете мысленную модель кроссбара.
-]]; -- en:70401fbd
-L.CONTROLS_MOUSE_BUTTONS_DESC = [[
-	Кнопки мыши можно эмулировать для предоставления функций, подобных мыши.
-
-	Эти привязки жизненно важны в некоторых случаях, например при подтверждении размещения заклинаний на земле,
-	точном прицеливании в толпе и специфических действиях интерфейса.
-
-	Их можно комбинировать с модификаторами для дальнейшей репликации функций мыши.
-
-	Эти кнопки также используются для переключения курсора, который может иметь три состояния:
-
-	— Свободный: вы можете использовать геймпад для перемещения курсора по экрану.
-
-	— Центрированный: курсор фиксирован в центре экрана для прицеливания в объекты и персонажей
-	и для размещения заклинаний на земле.
-
-	— Скрытый: курсор по-прежнему центрирован, но не виден на экране. Его положение обозначено прицелом.
-]]; -- en:e088d19f
-L.CONTROLS_MOUSE_CUSTOM = [[
-	Используйте пользовательские настройки кнопок мыши.
-
-	World of Warcraft обрабатывает кнопки мыши двумя отдельными, в основном скрытыми способами.
-
-	— Когда вы щёлкаете по игровому интерфейсу (например, по кнопкам или меню), интерфейс реагирует
-	только на клики мыши, которые можно эмулировать геймпадом.
-
-	— Когда вы щёлкаете по вещам в игровом мире (например, выбор цели или взаимодействие), используются обычные привязки.
-
-	Настоятельно рекомендуется держать эти действия вместе, чтобы выполнять ту же роль, что и мышь.
-]]; -- en:3e862670
-L.CONTROLS_MOUSE_INVERTED = [[
-	Используйте инвертированные привязки кнопок мыши.
-
-	Используйте левый стик для переключения между режимами центрированного и скрытого курсора и для правого клика.
-
-	Используйте правый стик для переключения режима свободного курсора и для левого клика.
-]]; -- en:16d3d6d2
-L.CONTROLS_MOUSE_REGULAR = [[
-	Используйте обычные привязки кнопок мыши.
-
-	Используйте левый стик для переключения режима свободного курсора и для левого клика.
-
-	Используйте правый стик для переключения между режимами центрированного и скрытого курсора и для правого клика.
-]]; -- en:75e9f21b
-L.CONTROLS_MOVEMENT_BALANCED_DESC = [[
-	Сбалансированное движение — это компромисс между танковым и движением со следованием.
-
-	Как в бою, так и в путешествии эта конфигурация будет двигаться боком до 115 градусов в каждом направлении,
-	то есть вы по-прежнему смотрите вперёд, двигаясь боком.
-
-	Если двинуть стик дальше вниз, ваш персонаж перейдёт к следованию направлению движения.
-	Посмотрите на голову персонажа, чтобы увидеть, в какую сторону он смотрит.
-
-	115 градусов — оптимальное значение для максимального покрытия без потери скорости движения.
-]]; -- en:3355743a
-L.CONTROLS_MOVEMENT_DESC = [[
-	Элементы управления движением можно настроить под ваш стиль игры.
-
-	Геймпады используют аналоговое движение, то есть вы можете бежать в любом направлении,
-	и ходить, изменяя нажим на стик.
-
-	Игра сильно полагается на движение боком как на механику,
-	когда вы двигаетесь боком, глядя в другом направлении.
-
-	Вы можете настроить момент перехода персонажа между
-	движением боком и поворотом в направлении движения.
-
-	Выделите одну из конфигураций и двиньте левый стик,
-	чтобы её попробовать.
-]]; -- en:9d22c4f0
-L.CONTROLS_MOVEMENT_FOLLOW_DESC = [[
-	Движение «со следованием» сосредоточено на следовании направлению вашего движения.
-
-	Как в бою, так и в путешествии эта конфигурация никогда не выполняет движение боком
-	и никогда не идёт назад.
-
-	Это может быть полезно для игроков, которые часто или всегда играют с конфигурацией одного стика.
-]]; -- en:45773d56
-L.CONTROLS_MOVEMENT_TANK_DESC = [[
-	Танковое движение сосредоточено на поддержании положения лицом вперёд во время движения в бою.
-
-	В бою эта конфигурация всегда будет двигаться боком и идти назад, чтобы оставаться лицом вперёд.
-
-	В путешествии эта конфигурация всегда будет следовать направлению движения.
-]]; -- en:9fcbcaaf
-L.DEFAULTS_BINDINGS_EMPTY_DESC = [[
-	Начать с чистого листа.
-
-	Это действие очистит все ваши текущие привязки геймпада, включая значения Blizzard по умолчанию,
-	чтобы вы могли настроить привязки с нуля.
-
-	Это действие не перезаписывает и не вмешивается в существующие клавиатурные привязки,
-	но помните, что панели действий совместно используются обоими.
-
-	Если вы планируете переключаться между клавиатурой и геймпадом, рекомендуется изменять
-	привязки геймпада, а не перемещать способности на панелях действий.
-]]; -- en:51053386
-L.DEFAULTS_BINDINGS_PRESET_DESC = [[
-	Применить рекомендуемые привязки.
-
-	Эти привязки основаны на ваших предыдущих выборах и должны стать хорошей отправной точкой
-	для настройки геймпада. Их всегда можно изменить позже.
-
-	Это действие не перезаписывает и не вмешивается в существующие клавиатурные привязки,
-	но помните, что панели действий совместно используются обоими.
-
-	Если вы планируете переключаться между клавиатурой и геймпадом, рекомендуется изменять
-	привязки геймпада, а не перемещать способности на панелях действий.
-]]; -- en:6ac789b1
-L.DEFAULTS_GENERAL_INFO = [[
-	Завершите настройку, применив рекомендуемые настройки и привязки для геймпада.
-]]; -- en:c436023e
 L.DEFAULTS_SETTINGS_APPLIED = [[
 	Рекомендуемые настройки для типа вашего геймпада (%s) применены.
 ]]; -- en:16be45b5
-L.DEFAULTS_SETTINGS_DESC = [[
-	Применить рекомендуемые настройки для типа вашего геймпада (%s):
-]]; -- en:15a4050f
 L.DEFAULTS_SETTINGS_NOTWEAK = [[
 	Для типа вашего геймпада (%s) нет рекомендуемых настроек для применения.
 ]]; -- en:067a8a20
@@ -375,8 +210,10 @@ L.DESC_TARGETSCANENEMY = [[
 	Рекомендуется как основная привязка выбора цели для большинства игроков.
 ]]; -- en:2de05bb9
 L.DESC_TARGET_ANY = [[Удерживайте, чтобы наводиться прицелом на любое существо, дружественное или враждебное. При отпускании выбирается существо, на которое навёлся прицел.]]; -- en:80342d8d
-L.DESC_TARGET_FRIENDLY = [[Удерживайте, чтобы наводиться на дружественных существ прицелом. Отпускание без выбора выбирает ближайшего союзника, если включена соответствующая настройка игры.]]; -- en:a07c46a4
-L.DESC_TARGET_HOSTILE = [[Удерживайте, чтобы наводиться на враждебных существ прицелом. Отпускание без выбора выбирает ближайшего врага, если включена соответствующая настройка игры.]]; -- en:0772559e
+L.DESC_SHORTCUTS = [[Пока кнопка удерживается, набор кнопок выполняет другие назначения, например предыдущую и следующую страницу панели команд, а стик приближает и отдаляет камеру. Набор выбирается в настройках.]]; -- en:96e70726
+L.DESC_TARGETNEARESTFRIEND = [[Переключайтесь между дружественными игроками и персонажами рядом с вами.]]; -- en:fe545284
+L.DESC_TARGET_FRIENDLY = [[Удерживайте, чтобы наводиться на дружественных существ прицелом. Короткое нажатие выбирает ближайшего союзника. При удержании вместе с «Враждебная цель» открывает быстрые действия.]]; -- en:2a10707f
+L.DESC_TARGET_HOSTILE = [[Удерживайте, чтобы наводиться на враждебных существ прицелом. Короткое нажатие выбирает ближайшего врага. При удержании вместе с «Дружественная цель» открывает быстрые действия.]]; -- en:a0bc0385
 L.DESC_TOGGLEAUTORUN = [[
 	Автобег заставит вашего персонажа продолжать двигаться
 	в направлении взгляда без какого-либо ввода с вашей стороны.
@@ -461,15 +298,6 @@ L.EXPORT_DATA_TEXT = [[
 
 Используйте %s, чтобы скопировать строку.
 ]]; -- en:1741e6a6
-L.GFX_GENERAL_INFO = [[
-	Выберите графику геймпада, наиболее близкую к внешнему виду вашего геймпада.
-
-	Выбор графики не меняет работу геймпада, он меняет только внешний вид интерфейса.
-
-	Графика используется для отображения того, какие кнопки в настоящее время привязаны к каким действиям, и для предоставления визуального ориентира для схемы геймпада.
-
-	На основе вашего выбора предоставляются некоторые необязательные рекомендации по настройкам.
-]]; -- en:54457360
 L.IMPORT_DATA_TEXT = [[
 
 |cFFFFFF00Импорт|r
@@ -525,16 +353,6 @@ L.RING_MENU_DESC = [[Создавайте собственные круговы�
 Круговое меню по умолчанию, |CFF00FF00Круговое меню утилит|r, имеет специальные свойства для облегчения выполнения заданий и взаимодействия с миром, и оно не статично. Оно будет автоматически добавлять и удалять предметы по мере необходимости.
 
 Если вы хотите создать круговое меню для использования в ротации, а не просто для утилит, настоятельно рекомендуется использовать пользовательское круговое меню для этой цели.]]; -- en:39d4577b
-L.SELECTED_RING_TEXT = [[Это ваше текущее выбранное круговое меню.
-Когда вы нажимаете и удерживаете привязку, все ваши выбранные способности появляются в круговом меню на экране.
-
-Наклоните радиальный стик в направлении способности или предмета, который хотите использовать, затем отпустите привязку для подтверждения.]]; -- en:2cdfa5d3
-L.SET_RING_BINDING_TEXT = [[
-|cFFFFFF00Назначить привязку|r
-
-Нажмите комбинацию кнопок, чтобы выбрать новую привязку для этого кругового меню.
-
-]]; -- en:1c0e03f4
 L.SLOT_NO_BINDING = [[
 |cFFFFFF00Назначить привязку|r
 
@@ -2135,3 +1953,254 @@ L['Cooldown Swipe Color'] = 'Цвет смахивания восстановл�
 L['Color and opacity of regular cooldown and swing timer shading.'] = 'Цвет и непрозрачность затенения обычного восстановления и таймера удара.';
 L['Global Cooldown Swipe Color'] = 'Цвет смахивания общего восстановления';
 L['Color and opacity of the global cooldown shading on cluster buttons.'] = 'Цвет и непрозрачность затенения общего времени восстановления на кнопках кластера.';
+
+---------------------------------------------------------------
+-- Setup guide, shortcuts and paging
+---------------------------------------------------------------
+L['%d buttons'] = 'Кнопок: %d';
+L['%d degrees'] = 'Градусов: %d';
+L['%s held'] = '%s удерживается';
+L['%s in that order'] = '%s в этом порядке';
+L['A button is one line: its name, x and y, then optional anchors and settings.'] = 'Кнопка занимает одну строку: имя, x и y, затем необязательные привязки положения и настройки.';
+L['A button prompt appears on each unit frame.'] = 'На каждой рамке персонажа появляется подсказка с кнопками.';
+L['A classic keyboard. The d-pad moves between keys.'] = 'Классическая клавиатура. Крестовина перемещает по клавишам.';
+L['A cursor appears on your unit frames.'] = 'На рамках персонажей появляется курсор.';
+L['A good second targeting button, or the main one in relaxed play.'] = 'Хорошая вторая кнопка выбора цели или основная при спокойной игре.';
+L['A loot window you step through with the d-pad.'] = 'Окно добычи, по которому вы перемещаетесь крестовиной.';
+L['A position is written as anchor, x and y. A second anchor before x is the anchor on the parent.'] = 'Положение записывается как точка привязки, x и y. Вторая точка перед x — это точка привязки у родителя.';
+L['A short briefing when you learn an ability.'] = 'Краткий инструктаж, когда вы изучаете способность.';
+L['A short press of Target Friendly (Hold) or Target Hostile (Hold) selects the nearest friend or enemy. A longer hold only aims.'] = [[Короткое нажатие «Дружественная цель» или «Враждебная цель» выбирает ближайшего союзника или врага. Долгое удержание только прицеливается.]];
+L['A short press targets the nearest enemy.'] = 'Короткое нажатие выбирает ближайшего врага.';
+L['A short press targets the nearest friend.'] = 'Короткое нажатие выбирает ближайшего союзника.';
+L['Action Bar Paging Ranges'] = 'Диапазоны переключения страниц панелей команд';
+L['Action Bar Paging Sets'] = 'Наборы переключения страниц панелей команд';
+L['Action Page %d'] = 'Страница действий %d';
+L['Add this modifier to the ones held, or take it away.'] = 'Добавляет этот модификатор к удерживаемым или убирает его.';
+L['After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.'] = 'После нажатия %s яркие кнопки выполняют другие действия, пока вы не нажмёте ещё раз. Остальные сохраняют свои привязки.';
+L['Aim'] = 'Прицел';
+L['Aim at enemies with the reticle. Release to target the one it picked.'] = 'Наведите визир на врагов. Отпустите, чтобы выбрать целью того, на кого он указал.';
+L['Aim at friends with the reticle. Release to target the one it picked.'] = 'Наведите визир на союзников. Отпустите, чтобы выбрать целью того, на кого он указал.';
+L['An element starts with its type and name. Settings follow as name = value, and only those that differ from the default are listed.'] = [[Элемент начинается с типа и имени. Далее идут настройки в виде имя = значение, и перечислены только отличающиеся от значений по умолчанию.]];
+L['and %d more'] = 'и ещё %d';
+L['Apply all'] = 'Применить все';
+L['Backpedal Threshold'] = 'Порог движения назад';
+L['Bar page'] = 'Страница панели';
+L['Below this value, your character walks backwards and keeps facing ahead.\nWhen set to zero, always turn around.'] = [[Ниже этого значения персонаж идёт назад и продолжает смотреть вперёд.
+Если задан ноль, он всегда разворачивается.]];
+L['Binding this button carries while the shortcuts binding is held.'] = 'Привязка этой кнопки, пока удерживается привязка «Быстрые действия».';
+L['Bindings the buttons carry while the shortcuts binding is held.'] = 'Привязки кнопок, пока удерживается привязка «Быстрые действия».';
+L['Blank'] = 'Пустая';
+L['Both hold buttons are on the left side. Your left hand swaps sets and your right hand presses.'] = 'Обе кнопки удержания находятся слева. Левая рука переключает наборы, а правая нажимает.';
+L['Both Target Holds Open Shortcuts'] = 'Удержание обеих целей открывает быстрые действия';
+L['Bound to'] = 'Назначено на';
+L['Choose Binding'] = 'Выбрать привязку';
+L['Choose your features'] = 'Выберите функции';
+L['Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.'] = [[Очищает все привязки геймпада, включая стандартные привязки игры. Кнопка меню и клики мыши остаются, а привязки клавиатуры не меняются.]];
+L['Click'] = 'Клик';
+L['Click buttons'] = 'Кнопки клика';
+L['Closes the menu or window.'] = 'Закрывает меню или окно.';
+L['ConsolePort has %d settings. Only these differ from the defaults on your gamepad.'] = 'Настроек в ConsolePort: %d. Только эти отличаются от значений по умолчанию на вашем геймпаде.';
+L['ConsolePort has %d settings. Your gamepad uses the default for every one of them, so there is nothing to apply here.'] = [[Настроек в ConsolePort: %d. Ваш геймпад использует значения по умолчанию для каждой из них, так что применять здесь нечего.]];
+L['Context'] = 'Контекст';
+L['Controls when pulling the movement stick back turns your character around. Expressed as a fraction of your total movement stick radius.'] = [[Определяет, когда отклонение стика движения назад разворачивает персонажа. Выражается как доля общего радиуса стика движения.]];
+L['Custom slot ranges used as paging targets.'] = 'Пользовательские диапазоны ячеек, используемые как цели переключения страниц.';
+L['Customizable bindings for your gamepad. Every bar pages as a set.'] = 'Настраиваемые привязки для геймпада. Страницы всех панелей переключаются вместе, набором.';
+L['Customizable bindings for your gamepad. Only the main bar pages.'] = 'Настраиваемые привязки для геймпада. Страницы переключает только основная панель.';
+L['Detected'] = 'Обнаружен';
+L['Doubled bar of %s'] = 'Двойная панель: %s';
+L['Enemies'] = 'Враги';
+L['Every cable can be moved later in Settings, under Action Bar Paging.'] = 'Любую линию можно изменить позже в настройках, в разделе «Переключение страниц панелей команд».';
+L['Every element of the layout as text. Edit it, then save to rebuild the action bars from it.'] = 'Все элементы раскладки в виде текста. Отредактируйте его и сохраните, чтобы перестроить по нему панели действий.';
+L['Face the enemy you want. The one nearest the middle of the cone is picked.'] = 'Повернитесь к нужному врагу. Выбирается ближайший к середине конуса.';
+L['Fade out the action bars while the legend is shown.'] = 'Затемнять панели действий, пока показана легенда.';
+L['First hold button'] = 'Первая кнопка удержания';
+L['For your %s'] = 'Для устройства %s';
+L['Gamepad Backend'] = 'Бэкенд геймпада';
+L['Give every button the binding it carries by default.'] = 'Вернуть каждой кнопке привязку по умолчанию.';
+L['Held together with Target Friendly, it opens the shortcuts.'] = 'Удерживаемая вместе с «Дружественная цель», открывает быстрые действия.';
+L['Held together with Target Hostile, it opens the shortcuts.'] = 'Удерживаемая вместе с «Враждебная цель», открывает быстрые действия.';
+L['Hide Action Bars Behind Legend'] = 'Скрывать панели действий за легендой';
+L['Highlights the pick. Release to change your target.'] = 'Подсвечивает выбор. Отпустите, чтобы сменить цель.';
+L['Hold'] = 'Удержание';
+L['Hold %s and press %s or %s to change the bar page.'] = 'Удерживайте %s и нажимайте %s или %s, чтобы менять страницу панели.';
+L['Hold %s and press up or down to scroll a list.'] = 'Удерживайте %s и нажимайте вверх или вниз, чтобы прокручивать список.';
+L['Hold %s and use the d-pad to shift the pointer slightly.'] = 'Удерживайте %s и крестовиной слегка сдвигайте указатель.';
+L['Hold and click'] = 'Удержание и клик';
+L['Hold buttons'] = 'Кнопки удержания';
+L['Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks. Pick a preset, or set each button yourself on the right.'] = [[Кнопки удержания — это ваши модификаторы: удерживайте одну, и все кнопки переключатся на другой набор. Кнопки клика — это клики мыши. Выберите предустановку или задайте каждую кнопку сами справа.]];
+L['Hold one and the bar shows the spells of that set.'] = 'Удерживайте одну из них, и панель покажет заклинания этого набора.';
+L['Hold the button of a ring to show it.'] = 'Удерживайте кнопку кругового меню, чтобы показать его.';
+L['Hold to continue'] = 'Удерживайте, чтобы продолжить';
+L['Hold to go back'] = 'Удерживайте, чтобы вернуться';
+L['Holding %s'] = 'Удерживается %s';
+L['Holding Target Friendly and Target Hostile at the same time counts as holding the shortcuts binding.'] = 'Одновременное удержание «Дружественная цель» и «Враждебная цель» считается удержанием привязки «Быстрые действия».';
+L['How fast the stick zooms the camera, in yards per second at full tilt.'] = 'Как быстро стик приближает и отдаляет камеру, в ярдах в секунду при полном отклонении.';
+L['How it works'] = 'Как это работает';
+L['How you target'] = 'Как вы выбираете цель';
+L['How your bars change'] = 'Как меняются ваши панели';
+L['If a line cannot be read, nothing is applied and the line is selected.'] = 'Если строку не удаётся прочитать, ничего не применяется, а строка выделяется.';
+L['In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.'] = 'В бою вы всегда двигаетесь боком и пятитесь, продолжая смотреть вперёд. Вне боя вы бежите туда, куда указывает стик.';
+L['Keep the binding this button carries now.'] = 'Оставить привязку, которая сейчас на этой кнопке.';
+L['Keyboard keys'] = 'Клавиши клавиатуры';
+L['Keys sent by paddles or remapping software show up here.'] = 'Здесь появляются клавиши, которые отправляют лопатки или программы переназначения.';
+L['Layout Text'] = 'Текст раскладки';
+L['Left click'] = 'Левый клик';
+L['Left stick'] = 'Левый стик';
+L['Left stick click is your left click. Right stick click is your right click.'] = 'Нажатие левого стика — это левый клик. Нажатие правого стика — это правый клик.';
+L['Legend Delay'] = 'Задержка легенды';
+L['Line %d: %s'] = 'Строка %d: %s';
+L['LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar. LB and RB target friends and enemies, and held together they open the shortcuts.'] = [[LT, RT и оба вместе держат по панели из восьми кнопок. Крестовина без модификаторов — это быстрая панель. LB и RB выбирают союзников и врагов, а при одновременном удержании открывают быстрые действия.]];
+L['Most gamepads play well on the default settings. Some work better with a few of them changed. Continue without applying to keep your own.'] = [[Большинство геймпадов хорошо работают с настройками по умолчанию. Некоторым лучше подходят несколько изменённых. Продолжите без применения, чтобы сохранить свои.]];
+L['Move both sticks and press each button. Everything the game receives lights up here.'] = 'Подвигайте оба стика и нажмите каждую кнопку. Всё, что получает игра, подсвечивается здесь.';
+L['Native'] = 'Встроенная';
+L['Never strafes or walks backwards. You always run where the stick points.'] = 'Вы никогда не двигаетесь боком и не пятитесь. Вы всегда бежите туда, куда указывает стик.';
+L['New abilities'] = 'Новые способности';
+L['No button changes the bar page yet. Bind %s to change it.'] = 'Пока ни одна кнопка не меняет страницу панели. Назначьте %s, чтобы менять её.';
+L['No buttons bound. Build your own from scratch.'] = 'Кнопки не назначены. Соберите свою раскладку с нуля.';
+L['No free macro slot for %s.'] = 'Нет свободной ячейки макроса для %s.';
+L['none'] = 'нет';
+L['None of these has a button yet. Pick one to see how it works and to give it a button.'] = 'Ни у одного из этих способов пока нет кнопки. Выберите один, чтобы узнать, как он работает, и назначить ему кнопку.';
+L['Not bound'] = 'Не назначено';
+L['Not installed'] = 'Не установлено';
+L['Not moved yet'] = 'Ещё не двигали';
+L['Nothing held'] = 'Ничего не удерживается';
+L['Now'] = 'Сейчас';
+L['Nudge'] = 'Сдвиг';
+L['Number of action bar pages the previous and next page bindings step through, starting from the first.'] = 'Сколько страниц панели действий, начиная с первой, перебирают привязки предыдущей и следующей страницы.';
+L['Off after reload'] = 'Откл. после перезагрузки';
+L['On'] = 'Вкл.';
+L['One bar for each stance or form'] = 'Своя панель для каждой стойки или облика';
+L['One hold button under each index finger. Your bumpers stay free for other bindings.'] = 'По одной кнопке удержания под каждым указательным пальцем. Бамперы остаются свободными для других привязок.';
+L['One set of bars. Only the main bar changes, for stances, vehicles and possession.'] = 'Один набор панелей. Меняется только основная панель — для стоек, транспорта и контроля.';
+L['Open a menu'] = 'Открыть меню';
+L['Opens the menu of an item or spell.'] = 'Открывает меню предмета или заклинания.';
+L['Original'] = 'Оригинальный';
+L['Paddles %d to %d as keys'] = 'Лопатки %d–%d как клавиши';
+L['Pages'] = 'Страницы';
+L['Paging rules of action bars.'] = 'Правила переключения страниц панелей действий.';
+L['Pick a starting layout'] = 'Выберите начальную раскладку';
+L['Pick a style or set the two angles yourself. Highlight a style and move the left stick to try it.'] = 'Выберите стиль или задайте оба угла сами. Выделите стиль и двигайте левым стиком, чтобы попробовать его.';
+L['Pick your gamepad'] = 'Выберите свой геймпад';
+L['Picks a friend near you, then the next one along.'] = 'Выбирает союзника рядом с вами, затем следующего.';
+L['Picks the enemy nearest the middle of your view, then the next one along.'] = 'Выбирает врага, ближайшего к центру обзора, затем следующего.';
+L['Pings, your buffs, loot rolls and items, on one button.'] = 'Сигналы, ваши положительные эффекты, розыгрыши добычи и предметы на одной кнопке.';
+L['Place a spell'] = 'Разместить заклинание';
+L['Press'] = 'Нажатие';
+L['Press %s or %s to change the bar page.'] = 'Нажимайте %s или %s, чтобы менять страницу панели.';
+L['Press it with the cursor on a spell or item, then choose Place on action bar.'] = 'Нажмите, наведя курсор на заклинание или предмет, и выберите «Поместить на панель действий».';
+L['Press it with the cursor on an item or spell to put it on a ring.'] = 'Нажмите, наведя курсор на предмет или заклинание, чтобы поместить его в круговое меню.';
+L['Press it with the cursor on an item or spell to see what you can do with it.'] = 'Нажмите, наведя курсор на предмет или заклинание, чтобы увидеть, что с ним можно сделать.';
+L['Press the buttons shown on your target.'] = 'Нажмите кнопки, показанные на нужной цели.';
+L['Press the shortcuts binding once to turn shortcuts on and again to turn them off, in place of holding it.'] = [[Нажмите привязку «Быстрые действия» один раз, чтобы включить быстрые действия, и ещё раз, чтобы выключить, вместо удержания.]];
+L['Quick menu'] = 'Меню быстрого доступа';
+L['Range'] = 'Дальность';
+L['Recommended as the main targeting button for most players.'] = 'Рекомендуется большинству игроков как основная кнопка выбора цели.';
+L['Recommended settings'] = 'Рекомендуемые настройки';
+L['Replace your gamepad bindings and action bar paging with %s?'] = 'Заменить привязки геймпада и переключение страниц панелей команд на %s?';
+L['Right click'] = 'Правый клик';
+L['Right stick'] = 'Правый стик';
+L['Right stick click is your left click. Left stick click is your right click.'] = 'Нажатие правого стика — это левый клик. Нажатие левого стика — это правый клик.';
+L["Same buttons as the game's own gamepad mode. LT and RT hold your spell bars."] = 'Те же кнопки, что и в собственном режиме геймпада игры. LT и RT держат панели заклинаний.';
+L['Scroll'] = 'Прокрутка';
+L['Second hold button'] = 'Вторая кнопка удержания';
+L['Seconds the shortcuts are held before the legend appears. A quick press shows nothing.'] = [[Сколько секунд нужно удерживать быстрые действия, прежде чем появится легенда. При коротком нажатии ничего не показывается.]];
+L['Set button'] = 'Назначить кнопку';
+L['Sets every line on the right at once.'] = 'Задаёт все строки справа сразу.';
+L['Settings of features that are off are set as well.'] = 'Настройки выключенных функций тоже задаются.';
+L['Shortcut on %s'] = 'Быстрое действие на %s';
+L['Shortcuts'] = 'Быстрые действия';
+L['Show Legend'] = 'Показывать легенду';
+L['Show what each button does while shortcuts are held.'] = 'Показывает, что делает каждая кнопка, пока удерживаются быстрые действия.';
+L['Show what the action buttons hold on this bar page. The bars stay on the page they are on.'] = 'Показывает, что лежит на кнопках действий на этой странице панели. Сами панели остаются на своей странице.';
+L['Shows the units of your group in a ring.'] = 'Показывает участников вашей группы в круговом меню.';
+L['Spells and items go on the other buttons. Each hold button gives you another set.'] = 'Заклинания и предметы размещаются на остальных кнопках. Каждая кнопка удержания даёт ещё один набор.';
+L['Spells go to the unit under the cursor while your target stays.'] = 'Заклинания летят в персонажа под курсором, а ваша цель не меняется.';
+L['Squared'] = 'Квадратный';
+L['Stance bars'] = 'Панели стоек';
+L['Stance or form'] = 'Стойка или облик';
+L['Stays as it is'] = 'Остаётся без изменений';
+L['Step from the last page to the first, and from the first page to the last.'] = 'Переходить с последней страницы на первую и с первой на последнюю.';
+L['Steps between the buttons of every open window. The cursor appears when a window opens.'] = 'Перемещает между кнопками всех открытых окон. Курсор появляется, когда открывается окно.';
+L['Stick in green: you keep facing ahead and strafe.'] = 'Стик в зелёной зоне: вы смотрите вперёд и двигаетесь боком.';
+L['Stick in red: you turn and run that way.'] = 'Стик в красной зоне: вы разворачиваетесь и бежите в эту сторону.';
+L['Stick pulled back a little, in blue: you back up.'] = 'Стик слегка отведён назад, в синей зоне: вы пятитесь.';
+L['Stick that zooms the camera in and out while shortcuts are held.'] = 'Стик, который приближает и отдаляет камеру, пока удерживаются быстрые действия.';
+L['Strafes up to 115 degrees to each side, then turns to run where the stick points.'] = 'Движение боком до 115 градусов в каждую сторону, дальше персонаж разворачивается и бежит туда, куда указывает стик.';
+L['Suggestions'] = 'Подсказки слов';
+L['Suited to healing in a party of five.'] = 'Подходит для лечения в группе из пяти человек.';
+L['Suited to healing in a raid.'] = 'Подходит для лечения в рейде.';
+L['Talks to, loots or uses what you are facing, without aiming at it.'] = 'Разговаривает, обыскивает или использует то, что перед вами, без прицеливания.';
+L['Tap'] = 'Короткое нажатие';
+L['Tap Target Hold to Cycle'] = 'Короткое нажатие цели перебирает цели';
+L['Test your gamepad'] = 'Проверьте свой геймпад';
+L['The %s stick zooms.'] = 'Стик для приближения камеры: %s.';
+L['The bar shows other buttons while this holds.'] = 'Пока это действует, на панели другие кнопки.';
+L['The bar shows the buttons of the vehicle.'] = 'Панель показывает кнопки транспорта.';
+L['The bar shows the spells of that stance or form.'] = 'Панель показывает заклинания этой стойки или облика.';
+L['The bar swaps to its buttons on that page.'] = 'Панель переключается на свои кнопки на этой странице.';
+L['The bar this modifier has to itself. It combines with nothing else.'] = 'Отдельная панель этого модификатора. Он ни с чем не сочетается.';
+L['The d-pad moves it from frame to frame.'] = 'Крестовина перемещает его от рамки к рамке.';
+L["The game's own gamepad targeting: a reticle for enemies on one button."] = 'Собственный выбор цели игры для геймпада: визир для врагов на одной кнопке.';
+L["The game's own gamepad targeting: a reticle for friends on one button."] = 'Собственный выбор цели игры для геймпада: визир для союзников на одной кнопке.';
+L['The layout cannot be rebuilt in combat.'] = 'Раскладку нельзя перестроить в бою.';
+L['The main action of what the cursor is on.'] = 'Основное действие с тем, на чём находится курсор.';
+L['The paging rules of the starting layout page every gamepad bar with the set.'] = 'Правила начальной раскладки переключают страницы всех панелей геймпада вместе, набором.';
+L['The rest stay on their defaults. Every setting is in the Settings tab, where it can be changed at any time.'] = 'Остальные остаются по умолчанию. Все настройки есть на вкладке настроек, где их можно изменить в любое время.';
+L['The second action, such as using an item.'] = 'Второе действие, например использование предмета.';
+L['These arrive as keyboard keys. Bind them as keys, or map them to gamepad buttons outside the game.'] = 'Они приходят как клавиши клавиатуры. Назначьте их как клавиши или сопоставьте с кнопками геймпада вне игры.';
+L['This binds your buttons. Every button can be changed later.'] = 'Это назначит ваши кнопки. Каждую кнопку можно изменить позже.';
+L['This button keeps its own binding while shortcuts are held.'] = 'Эта кнопка сохраняет свою привязку, пока удерживаются быстрые действия.';
+L['This sets the button icons on screen. It does not change how your gamepad works.'] = 'Это задаёт значки кнопок на экране. На работу геймпада это не влияет.';
+L['Tilt the stick toward a slot, then release the button to use it.'] = 'Наклоните стик к ячейке и отпустите кнопку, чтобы использовать её.';
+L['Tilt the stick toward a unit, then release to target it.'] = 'Наклоните стик к персонажу и отпустите, чтобы выбрать его целью.';
+L['Toggle'] = 'Переключение';
+L['Toggle Shortcuts'] = 'Переключать быстрые действия';
+L['Try another backend if buttons on your device are missing or merged, such as the halves of a touchpad. Reconnect the device or restart the game if the change does not take effect.'] = [[Попробуйте другой бэкенд, если кнопки устройства не работают или объединены, например половины тачпада. Переподключите устройство или перезапустите игру, если изменение не вступило в силу.]];
+L['Turn off the features you do not want. Each one can be changed later in Settings.'] = 'Отключите ненужные функции. Каждую из них можно изменить позже в настройках.';
+L['Turn on or off'] = 'Вкл. или выкл.';
+L['Type with the sticks and the face buttons.'] = 'Набирайте текст стиками и лицевыми кнопками.';
+L['Unit frames'] = 'Рамки персонажей';
+L['Use this gamepad'] = 'Использовать этот геймпад';
+L['Use this layout'] = 'Использовать эту раскладку';
+L['Use this look'] = 'Использовать этот вид';
+L['Use this preset'] = 'Использовать эту предустановку';
+L['Use this style'] = 'Использовать этот стиль';
+L['Vehicle bar'] = 'Панель транспорта';
+L['What each button does on its own.'] = 'Что делает каждая кнопка сама по себе.';
+L['What each button does when the modifiers are pressed in this order.'] = 'Что делает каждая кнопка, когда модификаторы нажаты в этом порядке.';
+L['What each button does while this is held.'] = 'Что делает каждая кнопка, пока это удерживается.';
+L['What you can interact with is highlighted when in range.'] = 'То, с чем можно взаимодействовать, подсвечивается, когда оно в пределах досягаемости.';
+L['Which input backend the game reads your gamepad through.'] = 'Через какой бэкенд ввода игра считывает ваш геймпад.';
+L['While %s is held, the bright buttons do something else. The rest keep their binding.'] = 'Пока удерживается %s, яркие кнопки выполняют другие действия. Остальные сохраняют свои привязки.';
+L['With %s'] = 'С %s';
+L['Words appear as you type. Pick one to finish the word.'] = 'Слова появляются по мере набора. Выберите одно, чтобы дописать слово.';
+L['Wrap Around Pages'] = 'Листать страницы по кругу';
+L['Your bars come in three sets. Changing the bar page swaps every button to the next set.'] = 'Ваши панели разделены на три набора. Смена страницы панели переключает все кнопки на следующий набор.';
+L['Your bars on the left, what they change to on the right.'] = 'Слева ваши панели, справа то, на что они меняются.';
+L['Your buttons can show other spells without any rebinding. A cable runs from a bar to what it shows instead, and its label says when.'] = [[Кнопки могут показывать другие заклинания без переназначения. Линия идёт от панели к тому, что она показывает вместо себя, а подпись говорит, когда.]];
+L['Your buttons will look like this'] = 'Ваши кнопки будут выглядеть так';
+L['Your layout put %d of these on a button. Pick one to see how it works and to give it a button.'] = [[В вашей раскладке способов, уже назначенных на кнопки: %d. Выберите один, чтобы узнать, как он работает, и назначить ему кнопку.]];
+L['Your own angles. They match none of the three styles.'] = 'Ваши собственные углы. Они не совпадают ни с одним из трёх стилей.';
+L['Your own click buttons. They match neither preset.'] = 'Ваши собственные кнопки клика. Они не совпадают ни с одной предустановкой.';
+L['Your own hold buttons. They match neither preset.'] = 'Ваши собственные кнопки удержания. Они не совпадают ни с одной предустановкой.';
+L['Your target changes.'] = 'Ваша цель меняется.';
+L['Zoom'] = 'Масштаб';
+L['Zoom Speed'] = 'Скорость приближения';
+L['Zoom Stick'] = 'Стик приближения';
+L['%s to %s'] = '%s – %s';
+L['Add'] = 'Добавить';
+L['Apply'] = 'Применить';
+L['Back'] = 'Назад';
+L['Both'] = 'Оба';
+L['Cast'] = 'Применение';
+L['Combat'] = 'Бой';
+L['Friends'] = 'Друзья';
+L['Look'] = 'Вид';
+L['Loot'] = 'Добыча';
+L['Overview'] = 'Обзор';
+L['Page %d'] = 'Страница %d';
+L['Release'] = 'Отпускание';
+L['Select'] = 'Выбрать';
+L['Settings'] = 'Настройки';
+L['Test'] = 'Тест';
+L['Travel'] = 'Путешествие';

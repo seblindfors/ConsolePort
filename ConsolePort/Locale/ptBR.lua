@@ -17,6 +17,8 @@ L.FORMAT_RING_NUMERICAL       = 'Menu radial |cFF00FFFF%s|r'; -- en:68d18518
 L.NAME_EASY_MOTION            = 'Mirar quadros de unidade (segurar)'; -- en:e6f0c131
 L.NAME_INSPECT                = 'Inspecionar'; -- en:18ca87af
 L.NAME_INTERACT               = 'Interação inteligente'; -- en:482c925f
+L.NAME_PAGE_NEXT              = 'Próxima página'; -- en:5e92f5f1
+L.NAME_PAGE_PREVIOUS          = 'Página anterior'; -- en:27e16676
 L.NAME_QUICK_MENU             = 'Menu rápido'; -- en:ed9a0668
 L.NAME_RAID_CURSOR_FOCUS      = 'Cursor de raide (Foco)'; -- en:d350d370
 L.NAME_RAID_CURSOR_TARGET     = 'Cursor de raide (Alvo)'; -- en:8182d5d5
@@ -25,6 +27,7 @@ L.NAME_RING_MENU              = 'Menu radial'; -- en:8d7e5939
 L.NAME_RING_PET               = 'Menu radial de mascote'; -- en:8dab5a0e
 L.NAME_RING_TARGET            = 'Menu radial de alvo (segurar)'; -- en:59e8a9cb
 L.NAME_RING_UTILITY           = 'Menu radial utilitário'; -- en:96bc880d
+L.NAME_SHORTCUTS              = 'Atalhos (segurar)'; -- en:6a063f5e
 L.NAME_TARGET_ANY             = 'Qualquer alvo (segurar)'; -- en:a8e90f6e
 L.NAME_TARGET_FRIENDLY        = 'Alvo amistoso (segurar)'; -- en:02e85141
 L.NAME_TARGET_HOSTILE         = 'Alvo hostil (segurar)'; -- en:bc8d3927
@@ -53,179 +56,11 @@ Quando voltar ao seu estado normal, suas habilidades regulares reaparecerão na 
 L.ACTIONBAR_PAGE_MISMATCH_DESC = [[O número de página real de uma barra de ação nem sempre corresponde ao nome exibido, devido a como o sistema de barra de ação foi originalmente projetado.
 
 Esta discrepância pode ser ignorada se você não está usando uma solução personalizada de página de ação. Ambos são mostrados como referência.]]; -- en:9fd917fd
-L.ADD_NEW_RING_TEXT = [[|cFFFFFF00Criar novo menu radial|r
-Por favor, escolha um nome para seu novo menu radial:]]; -- en:00af872a
 L.CLEAR_RING_TEXT = [[|cFFFFFF00Limpar %s|r
 Tem certeza que quer limpar o menu radial?]]; -- en:ebc807d8
-L.CONTROLS_GAMEPAD_TESTER_ACTION = [[
-	Os testes expirarão automaticamente após alguns segundos se nenhuma entrada for detectada.
-]]; -- en:0f591dc7
-L.CONTROLS_GAMEPAD_TESTER_DESC = [[
-	Use a ferramenta de teste para verificar se seu controle está funcionando corretamente.
-
-	O teste pedirá para pressionar botões e mover os eixos do seu controle,
-	para garantir que todos os botões e sensores estão funcionando como esperado.
-
-	Solução de problemas:
-
-	- Garanta que seu controle está conectado e reconhecido pelo sistema operacional.
-
-	- Verifique se há software conflitante que possa interferir com seu dispositivo,
-	como o Steam rodando em segundo plano no Windows.
-
-	- Se está usando um computador portátil, garanta que o dispositivo está em modo de jogo
-	no centro de controle. O modo desktop não funcionará corretamente.
-
-	- Atualize drivers e instale qualquer software necessário para seu controle.
-]]; -- en:fd1ed2f5
-L.CONTROLS_GENERAL_INFO = [[
-	Selecione seu esquema de controle preferido.
-]]; -- en:3f779845
-L.CONTROLS_MODIFIERS_CUSTOM = [[
-	Use configurações de modificador personalizadas.
-
-	Recomenda-se definir os modificadores nos botões superiores ou gatilhos, pois são os botões mais acessíveis do controle.
-]]; -- en:964cdf45
-L.CONTROLS_MODIFIERS_DESC = [[
-	Os modificadores alternam entre conjuntos de ligações e também emulam as teclas de controle do teclado (Shift, Ctrl, Alt).
-
-	Segurar um modificador alternará temporariamente suas ligações para um conjunto alternativo, expandindo suas ações disponíveis.
-
-	Os modificadores podem ser tocados — pressionados e soltos rapidamente — para executar ligações regulares.
-
-	Também podem ser combinados entre si; usar dois modificadores dá um total de quatro conjuntos de ligações,
-	e três modificadores dão oito conjuntos de ligações.
-
-	Dois modificadores são suficientes para a maioria dos jogadores terem um conjunto confortável de ligações,
-	sem adicionar muita complexidade.
-]]; -- en:b083ec08
-L.CONTROLS_MODIFIERS_LEFT = [[
-	Use modificadores canhotos para manter o movimento e a troca de conjunto de ligações no lado esquerdo do controle.
-
-	Ter papéis separados para as mãos esquerda e direita pode ajudar com ergonomia e coordenação.
-]]; -- en:507e5d94
-L.CONTROLS_MODIFIERS_TRIGGERS = [[
-	Use ambos os gatilhos como modificadores para dividir suas ligações entre o lado esquerdo e o direito.
-
-	Isso pode ser benéfico se está vindo de FFXIV, ou se prefere o modelo mental de crossbar.
-]]; -- en:70401fbd
-L.CONTROLS_MOUSE_BUTTONS_DESC = [[
-	Os botões do mouse podem ser emulados para fornecer funcionalidade semelhante à de um mouse.
-
-	Essas ligações são vitais em alguns casos, como confirmar a colocação de magias no chão,
-	mirar com precisão em uma multidão e ações específicas de interface.
-
-	Elas podem ser combinadas com modificadores para replicar ainda mais a funcionalidade de um mouse.
-
-	Esses botões também são usados para alternar o cursor, que pode ter três estados:
-
-	- Livre; você pode usar seu controle para mover o cursor pela tela.
-
-	- Centralizado; o cursor está fixo no centro da tela, para mirar em objetos e personagens
-	e para colocar magias no chão.
-
-	- Oculto; o cursor continua centralizado, mas não é visível na tela. Sua posição é indicada por uma mira.
-]]; -- en:e088d19f
-L.CONTROLS_MOUSE_CUSTOM = [[
-	Use configurações personalizadas de botões de mouse.
-
-	World of Warcraft trata os botões do mouse de duas maneiras separadas, geralmente ocultas.
-
-	- Quando clica na interface do jogo (como botões ou menus), a interface apenas reage
-	a cliques do mouse, que podem ser emulados por um controle.
-
-	- Quando clica em coisas no mundo do jogo (como mirar ou interagir), usa ligações regulares.
-
-	Recomenda-se manter essas ações juntas para preencher o mesmo papel de um mouse.
-]]; -- en:3e862670
-L.CONTROLS_MOUSE_INVERTED = [[
-	Use ligações de botões de mouse invertidas.
-
-	Use o stick esquerdo para alternar entre os modos cursor centralizado e oculto, e para clicar com o botão direito.
-
-	Use o stick direito para alternar o modo cursor livre, e para clicar com o botão esquerdo.
-]]; -- en:16d3d6d2
-L.CONTROLS_MOUSE_REGULAR = [[
-	Use ligações regulares de botões de mouse.
-
-	Use o stick esquerdo para alternar o modo cursor livre, e para clicar com o botão esquerdo.
-
-	Use o stick direito para alternar entre os modos cursor centralizado e oculto, e para clicar com o botão direito.
-]]; -- en:75e9f21b
-L.CONTROLS_MOVEMENT_BALANCED_DESC = [[
-	O movimento equilibrado é um compromisso entre o movimento tanque e o de seguir.
-
-	Em combate e em viagem, esta configuração fará movimento lateral até 115 graus em cada direção,
-	ou seja, você ainda olhará para frente enquanto se move lateralmente.
-
-	Se mover o stick mais para baixo, seu personagem passará a seguir a direção do movimento.
-	Olhe a cabeça do seu personagem para ver em que direção está olhando.
-
-	115 graus é o ponto ideal para fornecer cobertura máxima sem perder velocidade de movimento.
-]]; -- en:3355743a
-L.CONTROLS_MOVEMENT_DESC = [[
-	Os controles de movimento podem ser personalizados para se adequar ao seu estilo de jogo.
-
-	Os controles usam movimento analógico, ou seja, você pode correr em qualquer direção,
-	e andar variando a pressão aplicada ao stick.
-
-	O jogo depende muito do movimento lateral como mecânica,
-	onde você se move lateralmente enquanto olha em uma direção diferente.
-
-	Você pode personalizar quando seu personagem passa entre
-	o movimento lateral e virar-se na direção de movimento.
-
-	Destaque uma das configurações e mova seu stick esquerdo
-	para testá-la.
-]]; -- en:9d22c4f0
-L.CONTROLS_MOVEMENT_FOLLOW_DESC = [[
-	O movimento «seguir» se concentra em seguir a direção em que você está se movendo.
-
-	Em combate e em viagem, esta configuração nunca fará movimento lateral
-	e nunca andará para trás.
-
-	Isso pode ser útil para jogadores que jogam frequentemente ou sempre com uma configuração de um único stick.
-]]; -- en:45773d56
-L.CONTROLS_MOVEMENT_TANK_DESC = [[
-	O movimento tanque se concentra em manter uma posição voltada para frente enquanto se move em combate.
-
-	Em combate, esta configuração sempre fará movimento lateral, e andará para trás para manter-se voltado para frente.
-
-	Durante a viagem, esta configuração sempre seguirá a direção do movimento.
-]]; -- en:9fcbcaaf
-L.DEFAULTS_BINDINGS_EMPTY_DESC = [[
-	Comece do zero.
-
-	Esta ação limpará todas as suas ligações de controle atuais, incluindo as padrões da Blizzard,
-	para permitir que você configure suas ligações do zero.
-
-	Esta ação não sobrescreve nem interfere nas ligações de teclado existentes,
-	mas lembre-se de que as barras de ação são compartilhadas entre as duas.
-
-	Se pretende alternar entre teclado e controle, recomenda-se mudar suas
-	ligações de controle em vez de mover habilidades pelas barras de ação.
-]]; -- en:51053386
-L.DEFAULTS_BINDINGS_PRESET_DESC = [[
-	Aplica as ligações recomendadas.
-
-	Essas ligações são baseadas nas suas escolhas anteriores e devem dar um bom ponto de partida
-	para a configuração do seu controle. Você sempre pode mudá-las depois.
-
-	Esta ação não sobrescreve nem interfere nas ligações de teclado existentes,
-	mas lembre-se de que as barras de ação são compartilhadas entre as duas.
-
-	Se pretende alternar entre teclado e controle, recomenda-se mudar suas
-	ligações de controle em vez de mover habilidades pelas barras de ação.
-]]; -- en:6ac789b1
-L.DEFAULTS_GENERAL_INFO = [[
-	Finalize a configuração aplicando configurações e ligações recomendadas para seu controle.
-]]; -- en:c436023e
 L.DEFAULTS_SETTINGS_APPLIED = [[
 	As configurações recomendadas para seu tipo de controle (%s) foram aplicadas.
 ]]; -- en:16be45b5
-L.DEFAULTS_SETTINGS_DESC = [[
-	Aplique as configurações recomendadas para seu tipo de controle (%s):
-]]; -- en:15a4050f
 L.DEFAULTS_SETTINGS_NOTWEAK = [[
 	Seu tipo de controle (%s) não tem nenhuma configuração recomendada para aplicar.
 ]]; -- en:067a8a20
@@ -375,8 +210,10 @@ L.DESC_TARGETSCANENEMY = [[
 	Recomendado como ligação principal de seleção de alvo para a maioria dos jogadores.
 ]]; -- en:2de05bb9
 L.DESC_TARGET_ANY = [[Segure para mirar em qualquer unidade com a retícula, amistosa ou hostil. Ao soltar, mira a unidade escolhida pela retícula.]]; -- en:80342d8d
-L.DESC_TARGET_FRIENDLY = [[Segure para mirar em unidades amistosas com a retícula. Soltar sem selecionar mira o aliado mais próximo, quando a opção do jogo estiver ativa.]]; -- en:a07c46a4
-L.DESC_TARGET_HOSTILE = [[Segure para mirar em unidades hostis com a retícula. Soltar sem selecionar mira o inimigo mais próximo, quando a opção do jogo estiver ativa.]]; -- en:0772559e
+L.DESC_SHORTCUTS = [[Enquanto segurado, um conjunto de botões leva outros atalhos, como página anterior e próxima da barra de ação, e um analógico dá zoom na câmera. O conjunto é escolhido nas configurações.]]; -- en:96e70726
+L.DESC_TARGETNEARESTFRIEND = [[Alterna entre os jogadores e personagens amistosos perto de você.]]; -- en:fe545284
+L.DESC_TARGET_FRIENDLY = [[Segure para mirar em unidades amistosas com a retícula. Um toque curto mira o aliado mais próximo. Segurado junto com Alvo hostil, abre os atalhos.]]; -- en:2a10707f
+L.DESC_TARGET_HOSTILE = [[Segure para mirar em unidades hostis com a retícula. Um toque curto mira o inimigo mais próximo. Segurado junto com Alvo amistoso, abre os atalhos.]]; -- en:a0bc0385
 L.DESC_TOGGLEAUTORUN = [[
 	A corrida automática fará seu personagem continuar se movendo
 	na direção em que está olhando sem nenhuma entrada de sua parte.
@@ -461,15 +298,6 @@ Selecione quais dados quer exportar. Uma string será gerada abaixo, que você p
 
 Use %s para copiar a string.
 ]]; -- en:1741e6a6
-L.GFX_GENERAL_INFO = [[
-	Selecione os gráficos de controle que mais se parecem com a aparência do seu controle.
-
-	Escolher os gráficos não muda como seu controle funciona, apenas muda a aparência da interface.
-
-	Os gráficos são usados para mostrar quais botões estão atualmente vinculados a quais ações, e para fornecer uma referência visual do layout do seu controle.
-
-	Algumas recomendações de configurações opcionais são fornecidas com base na sua escolha.
-]]; -- en:54457360
 L.IMPORT_DATA_TEXT = [[
 
 |cFFFFFF00Importar|r
@@ -525,16 +353,6 @@ Para usar, segure a ligação selecionada, incline o stick na direção do item 
 O menu radial padrão, o |CFF00FF00Menu radial utilitário|r, tem propriedades especiais para facilitar missões e interação com o mundo, e não é estático. Adicionará e removerá itens automaticamente conforme necessário.
 
 Se quer criar um menu radial para usar em sua rotação e não apenas para utilidade, é altamente recomendado usar um menu radial personalizado para este propósito.]]; -- en:39d4577b
-L.SELECTED_RING_TEXT = [[Este é o seu menu radial atualmente selecionado.
-Quando você pressiona e segura a ligação, todas as suas habilidades selecionadas aparecerão em um menu radial na tela.
-
-Incline seu stick radial na direção da habilidade ou item que quer usar, então solte a ligação para confirmar.]]; -- en:2cdfa5d3
-L.SET_RING_BINDING_TEXT = [[
-|cFFFFFF00Definir ligação|r
-
-Pressione uma combinação de botões para selecionar uma nova ligação para este menu radial.
-
-]]; -- en:1c0e03f4
 L.SLOT_NO_BINDING = [[
 |cFFFFFF00Definir ligação|r
 
@@ -2130,3 +1948,252 @@ L['Cooldown Swipe Color'] = 'Cor de varredura da recarga';
 L['Color and opacity of regular cooldown and swing timer shading.'] = 'Cor e opacidade do sombreamento das recargas normais e do temporizador de golpe.';
 L['Global Cooldown Swipe Color'] = 'Cor de varredura da recarga global';
 L['Color and opacity of the global cooldown shading on cluster buttons.'] = 'Cor e opacidade do sombreamento da recarga global nos botões do cluster.';
+
+---------------------------------------------------------------
+-- Setup guide, shortcuts and paging
+---------------------------------------------------------------
+L['%d buttons'] = '%d botões';
+L['%d degrees'] = '%d graus';
+L['%s held'] = '%s pressionado';
+L['%s in that order'] = '%s nessa ordem';
+L['A button is one line: its name, x and y, then optional anchors and settings.'] = 'Um botão ocupa uma linha: o nome, x e y, depois âncoras e configurações opcionais.';
+L['A button prompt appears on each unit frame.'] = 'Um aviso de botão aparece em cada quadro de unidade.';
+L['A classic keyboard. The d-pad moves between keys.'] = 'Um teclado clássico. O direcional se move entre as teclas.';
+L['A cursor appears on your unit frames.'] = 'Um cursor aparece nos seus quadros de unidade.';
+L['A good second targeting button, or the main one in relaxed play.'] = 'Um bom segundo botão de mira, ou o principal em um jogo tranquilo.';
+L['A loot window you step through with the d-pad.'] = 'Uma janela de saque que você percorre com o direcional.';
+L['A position is written as anchor, x and y. A second anchor before x is the anchor on the parent.'] = 'Uma posição é escrita como âncora, x e y. Uma segunda âncora antes de x é a âncora no elemento pai.';
+L['A short briefing when you learn an ability.'] = 'Um breve resumo quando você aprende uma habilidade.';
+L['A short press of Target Friendly (Hold) or Target Hostile (Hold) selects the nearest friend or enemy. A longer hold only aims.'] = [[Um toque curto em Alvo amistoso ou Alvo hostil seleciona o aliado ou inimigo mais próximo. Segurar por mais tempo apenas mira.]];
+L['A short press targets the nearest enemy.'] = 'Um toque curto seleciona o inimigo mais próximo.';
+L['A short press targets the nearest friend.'] = 'Um toque curto seleciona o aliado mais próximo.';
+L['Action Bar Paging Ranges'] = 'Intervalos de paginação das barras de ação';
+L['Action Bar Paging Sets'] = 'Conjuntos de paginação das barras de ação';
+L['Action Page %d'] = 'Página de ação %d';
+L['Add this modifier to the ones held, or take it away.'] = 'Adicione este modificador aos pressionados, ou retire-o.';
+L['After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.'] = [[Depois que %s é pressionado, os botões destacados fazem outra coisa até que ele seja pressionado de novo. Os demais mantêm sua ligação.]];
+L['Aim'] = 'Mirar';
+L['Aim at enemies with the reticle. Release to target the one it picked.'] = 'Mire nos inimigos com a retícula. Solte para selecionar o que ela escolheu.';
+L['Aim at friends with the reticle. Release to target the one it picked.'] = 'Mire nos aliados com a retícula. Solte para selecionar o que ela escolheu.';
+L['An element starts with its type and name. Settings follow as name = value, and only those that differ from the default are listed.'] = [[Um elemento começa com seu tipo e nome. As configurações vêm em seguida como nome = valor, e apenas as que diferem do padrão são listadas.]];
+L['and %d more'] = 'e mais %d';
+L['Apply all'] = 'Aplicar tudo';
+L['Backpedal Threshold'] = 'Limite para andar de costas';
+L['Bar page'] = 'Página da barra';
+L['Below this value, your character walks backwards and keeps facing ahead.\nWhen set to zero, always turn around.'] = [[Abaixo deste valor, seu personagem anda para trás e continua olhando para a frente.
+Quando definido como zero, sempre se vira.]];
+L['Binding this button carries while the shortcuts binding is held.'] = 'Ligação que este botão leva enquanto a ligação de atalhos é segurada.';
+L['Bindings the buttons carry while the shortcuts binding is held.'] = 'Ligações que os botões levam enquanto a ligação de atalhos é segurada.';
+L['Blank'] = 'Em branco';
+L['Both hold buttons are on the left side. Your left hand swaps sets and your right hand presses.'] = 'Os dois botões de segurar ficam do lado esquerdo. A mão esquerda troca os conjuntos e a direita pressiona.';
+L['Both Target Holds Open Shortcuts'] = 'Segurar os dois alvos abre os atalhos';
+L['Bound to'] = 'Vinculado a';
+L['Choose Binding'] = 'Escolher ligação';
+L['Choose your features'] = 'Escolha seus recursos';
+L['Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.'] = [[Limpa todas as ligações do controle, incluindo os padrões do jogo. O botão de menu e os cliques do mouse permanecem, e as ligações do teclado ficam como estão.]];
+L['Click'] = 'Clique';
+L['Click buttons'] = 'Botões de clique';
+L['Closes the menu or window.'] = 'Fecha o menu ou a janela.';
+L['ConsolePort has %d settings. Only these differ from the defaults on your gamepad.'] = 'O ConsolePort tem %d configurações. Apenas estas diferem dos padrões no seu controle.';
+L['ConsolePort has %d settings. Your gamepad uses the default for every one of them, so there is nothing to apply here.'] = 'O ConsolePort tem %d configurações. Seu controle usa o padrão em todas elas, então não há nada a aplicar aqui.';
+L['Context'] = 'Contexto';
+L['Controls when pulling the movement stick back turns your character around. Expressed as a fraction of your total movement stick radius.'] = [[Controla quando puxar o analógico de movimento para trás faz seu personagem se virar. Expresso como fração do raio total do analógico de movimento.]];
+L['Custom slot ranges used as paging targets.'] = 'Intervalos de slots personalizados usados como destinos de paginação.';
+L['Customizable bindings for your gamepad. Every bar pages as a set.'] = 'Ligações personalizáveis para o seu controle. Todas as barras mudam de página em conjunto.';
+L['Customizable bindings for your gamepad. Only the main bar pages.'] = 'Ligações personalizáveis para o seu controle. Apenas a barra principal muda de página.';
+L['Detected'] = 'Detectado';
+L['Doubled bar of %s'] = 'Barra dupla de %s';
+L['Enemies'] = 'Inimigos';
+L['Every cable can be moved later in Settings, under Action Bar Paging.'] = 'Todos os cabos podem ser movidos depois em Configurações, em Paginação das barras de ação.';
+L['Every element of the layout as text. Edit it, then save to rebuild the action bars from it.'] = 'Todos os elementos do layout em forma de texto. Edite e salve para reconstruir as barras de ação a partir dele.';
+L['Face the enemy you want. The one nearest the middle of the cone is picked.'] = 'Fique de frente para o inimigo que deseja. O mais próximo do meio do cone é escolhido.';
+L['Fade out the action bars while the legend is shown.'] = 'Esmaece as barras de ação enquanto a legenda é exibida.';
+L['First hold button'] = 'Primeiro botão de segurar';
+L['For your %s'] = 'Para seu %s';
+L['Gamepad Backend'] = 'Backend do controle';
+L['Give every button the binding it carries by default.'] = 'Dá a cada botão a ligação que ele tem por padrão.';
+L['Held together with Target Friendly, it opens the shortcuts.'] = 'Segurado junto com Alvo amistoso, abre os atalhos.';
+L['Held together with Target Hostile, it opens the shortcuts.'] = 'Segurado junto com Alvo hostil, abre os atalhos.';
+L['Hide Action Bars Behind Legend'] = 'Ocultar barras de ação atrás da legenda';
+L['Highlights the pick. Release to change your target.'] = 'Destaca a escolha. Solte para mudar de alvo.';
+L['Hold'] = 'Segurar';
+L['Hold %s and press %s or %s to change the bar page.'] = 'Segure %s e pressione %s ou %s para mudar a página da barra.';
+L['Hold %s and press up or down to scroll a list.'] = 'Segure %s e pressione para cima ou para baixo para rolar uma lista.';
+L['Hold %s and use the d-pad to shift the pointer slightly.'] = 'Segure %s e use o direcional para deslocar levemente o ponteiro.';
+L['Hold and click'] = 'Segurar e clicar';
+L['Hold buttons'] = 'Botões de segurar';
+L['Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks. Pick a preset, or set each button yourself on the right.'] = [[Botões de segurar são seus modificadores: segure um e todos os botões trocam para outro conjunto. Botões de clique são seus cliques do mouse. Escolha uma predefinição ou defina cada botão à direita.]];
+L['Hold one and the bar shows the spells of that set.'] = 'Segure um e a barra mostra as magias desse conjunto.';
+L['Hold the button of a ring to show it.'] = 'Segure o botão de um menu radial para exibi-lo.';
+L['Hold to continue'] = 'Segure para continuar';
+L['Hold to go back'] = 'Segure para voltar';
+L['Holding %s'] = 'Segurando %s';
+L['Holding Target Friendly and Target Hostile at the same time counts as holding the shortcuts binding.'] = 'Segurar Alvo amistoso e Alvo hostil ao mesmo tempo conta como segurar a ligação de atalhos.';
+L['How fast the stick zooms the camera, in yards per second at full tilt.'] = 'Velocidade com que o analógico aproxima ou afasta a câmera, em jardas por segundo com inclinação total.';
+L['How it works'] = 'Como funciona';
+L['How you target'] = 'Como você mira';
+L['How your bars change'] = 'Como suas barras mudam';
+L['If a line cannot be read, nothing is applied and the line is selected.'] = 'Se uma linha não puder ser lida, nada é aplicado e a linha é selecionada.';
+L['In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.'] = [[Em combate você sempre se move de lado e anda para trás, continuando virado para a frente. Fora de combate você corre para onde o analógico aponta.]];
+L['Keep the binding this button carries now.'] = 'Manter a ligação que este botão tem agora.';
+L['Keyboard keys'] = 'Teclas de teclado';
+L['Keys sent by paddles or remapping software show up here.'] = 'Teclas enviadas por paletas ou por programas de remapeamento aparecem aqui.';
+L['Layout Text'] = 'Texto do layout';
+L['Left click'] = 'Clique esquerdo';
+L['Left stick'] = 'Analógico esquerdo';
+L['Left stick click is your left click. Right stick click is your right click.'] = 'Pressionar o analógico esquerdo é o seu clique esquerdo. Pressionar o analógico direito é o seu clique direito.';
+L['Legend Delay'] = 'Atraso da legenda';
+L['Line %d: %s'] = 'Linha %d: %s';
+L['LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar. LB and RB target friends and enemies, and held together they open the shortcuts.'] = [[LT, RT e os dois juntos seguram, cada um, uma barra de oito botões. O direcional sozinho é uma barra rápida. LB e RB miram aliados e inimigos e, segurados juntos, abrem os atalhos.]];
+L['Most gamepads play well on the default settings. Some work better with a few of them changed. Continue without applying to keep your own.'] = [[A maioria dos controles funciona bem com as configurações padrão. Alguns funcionam melhor com algumas delas alteradas. Continue sem aplicar para manter as suas.]];
+L['Move both sticks and press each button. Everything the game receives lights up here.'] = 'Mova os dois analógicos e pressione cada botão. Tudo o que o jogo recebe acende aqui.';
+L['Native'] = 'Nativo';
+L['Never strafes or walks backwards. You always run where the stick points.'] = 'Nunca se move de lado nem anda para trás. Você sempre corre para onde o analógico aponta.';
+L['New abilities'] = 'Novas habilidades';
+L['No button changes the bar page yet. Bind %s to change it.'] = 'Nenhum botão muda a página da barra ainda. Vincule %s para mudá-la.';
+L['No buttons bound. Build your own from scratch.'] = 'Nenhum botão vinculado. Monte o seu do zero.';
+L['No free macro slot for %s.'] = 'Não há slot de macro livre para %s.';
+L['none'] = 'nenhum';
+L['None of these has a button yet. Pick one to see how it works and to give it a button.'] = 'Nenhum destes tem um botão ainda. Escolha um para ver como funciona e dar um botão a ele.';
+L['Not bound'] = 'Não vinculado';
+L['Not installed'] = 'Não instalado';
+L['Not moved yet'] = 'Ainda não movido';
+L['Nothing held'] = 'Nada pressionado';
+L['Now'] = 'Agora';
+L['Nudge'] = 'Empurrar';
+L['Number of action bar pages the previous and next page bindings step through, starting from the first.'] = 'Número de páginas da barra de ação percorridas pelas ligações de página anterior e próxima página, a partir da primeira.';
+L['Off after reload'] = 'Desligado após recarregar';
+L['On'] = 'Ligado';
+L['One bar for each stance or form'] = 'Uma barra para cada postura ou forma';
+L['One hold button under each index finger. Your bumpers stay free for other bindings.'] = 'Um botão de segurar sob cada dedo indicador. Os botões de ombro ficam livres para outras ligações.';
+L['One set of bars. Only the main bar changes, for stances, vehicles and possession.'] = 'Um conjunto de barras. Apenas a barra principal muda, para posturas, veículos e possessão.';
+L['Open a menu'] = 'Abrir um menu';
+L['Opens the menu of an item or spell.'] = 'Abre o menu de um item ou magia.';
+L['Paddles %d to %d as keys'] = 'Paletas %d a %d como teclas';
+L['Pages'] = 'Páginas';
+L['Paging rules of action bars.'] = 'Regras de paginação das barras de ação.';
+L['Pick a starting layout'] = 'Escolha um layout inicial';
+L['Pick a style or set the two angles yourself. Highlight a style and move the left stick to try it.'] = 'Escolha um estilo ou defina você mesmo os dois ângulos. Destaque um estilo e mova o analógico esquerdo para testá-lo.';
+L['Pick your gamepad'] = 'Escolha seu controle';
+L['Picks a friend near you, then the next one along.'] = 'Seleciona um aliado perto de você e depois o seguinte.';
+L['Picks the enemy nearest the middle of your view, then the next one along.'] = 'Seleciona o inimigo mais próximo do meio da sua visão e depois o seguinte.';
+L['Pings, your buffs, loot rolls and items, on one button.'] = 'Pings, seus bônus, rolagens de saque e itens, em um só botão.';
+L['Place a spell'] = 'Colocar uma magia';
+L['Press'] = 'Pressionar';
+L['Press %s or %s to change the bar page.'] = 'Pressione %s ou %s para mudar a página da barra.';
+L['Press it with the cursor on a spell or item, then choose Place on action bar.'] = 'Pressione com o cursor em uma magia ou item e escolha Colocar na barra de ação.';
+L['Press it with the cursor on an item or spell to put it on a ring.'] = 'Pressione com o cursor em um item ou magia para colocá-lo em um menu radial.';
+L['Press it with the cursor on an item or spell to see what you can do with it.'] = 'Pressione com o cursor em um item ou magia para ver o que fazer com ele.';
+L['Press the buttons shown on your target.'] = 'Pressione os botões mostrados no seu alvo.';
+L['Press the shortcuts binding once to turn shortcuts on and again to turn them off, in place of holding it.'] = 'Pressione a ligação de atalhos uma vez para ativar os atalhos e de novo para desativá-los, em vez de segurá-la.';
+L['Quick menu'] = 'Menu rápido';
+L['Range'] = 'Alcance';
+L['Recommended as the main targeting button for most players.'] = 'Recomendado como botão principal de mira para a maioria dos jogadores.';
+L['Recommended settings'] = 'Configurações recomendadas';
+L['Replace your gamepad bindings and action bar paging with %s?'] = 'Substituir suas ligações do controle e a paginação das barras de ação por %s?';
+L['Right click'] = 'Clique direito';
+L['Right stick'] = 'Analógico direito';
+L['Right stick click is your left click. Left stick click is your right click.'] = 'Pressionar o analógico direito é o seu clique esquerdo. Pressionar o analógico esquerdo é o seu clique direito.';
+L["Same buttons as the game's own gamepad mode. LT and RT hold your spell bars."] = 'Os mesmos botões do modo de controle do próprio jogo. LT e RT seguram suas barras de magias.';
+L['Scroll'] = 'Rolar';
+L['Second hold button'] = 'Segundo botão de segurar';
+L['Seconds the shortcuts are held before the legend appears. A quick press shows nothing.'] = 'Segundos em que os atalhos são segurados antes de a legenda aparecer. Um toque rápido não mostra nada.';
+L['Set button'] = 'Definir botão';
+L['Sets every line on the right at once.'] = 'Define de uma vez todas as linhas à direita.';
+L['Settings of features that are off are set as well.'] = 'As configurações de recursos desligados também são definidas.';
+L['Shortcut on %s'] = 'Atalho em %s';
+L['Shortcuts'] = 'Atalhos';
+L['Show Legend'] = 'Mostrar legenda';
+L['Show what each button does while shortcuts are held.'] = 'Mostra o que cada botão faz enquanto os atalhos são segurados.';
+L['Show what the action buttons hold on this bar page. The bars stay on the page they are on.'] = 'Mostra o que os botões de ação contêm nesta página da barra. As barras continuam na página em que estão.';
+L['Shows the units of your group in a ring.'] = 'Mostra as unidades do seu grupo em um menu radial.';
+L['Spells and items go on the other buttons. Each hold button gives you another set.'] = 'Magias e itens vão nos outros botões. Cada botão de segurar dá a você outro conjunto.';
+L['Spells go to the unit under the cursor while your target stays.'] = 'As magias vão para a unidade sob o cursor enquanto seu alvo se mantém.';
+L['Squared'] = 'Quadrado';
+L['Stance bars'] = 'Barras de postura';
+L['Stance or form'] = 'Postura ou forma';
+L['Stays as it is'] = 'Fica como está';
+L['Step from the last page to the first, and from the first page to the last.'] = 'Passa da última página para a primeira, e da primeira para a última.';
+L['Steps between the buttons of every open window. The cursor appears when a window opens.'] = 'Percorre os botões de todas as janelas abertas. O cursor aparece quando uma janela se abre.';
+L['Stick in green: you keep facing ahead and strafe.'] = 'Analógico no verde: você continua virado para a frente e se move de lado.';
+L['Stick in red: you turn and run that way.'] = 'Analógico no vermelho: você se vira e corre nessa direção.';
+L['Stick pulled back a little, in blue: you back up.'] = 'Analógico puxado um pouco para trás, no azul: você recua.';
+L['Stick that zooms the camera in and out while shortcuts are held.'] = 'Analógico que aproxima e afasta a câmera enquanto os atalhos são segurados.';
+L['Strafes up to 115 degrees to each side, then turns to run where the stick points.'] = 'Move-se de lado até 115 graus para cada lado e depois se vira para correr para onde o analógico aponta.';
+L['Suggestions'] = 'Sugestões';
+L['Suited to healing in a party of five.'] = 'Indicado para curar em um grupo de cinco.';
+L['Suited to healing in a raid.'] = 'Indicado para curar em uma raide.';
+L['Talks to, loots or uses what you are facing, without aiming at it.'] = 'Fala, saqueia ou usa aquilo para o qual você está virado, sem mirar.';
+L['Tap'] = 'Tocar';
+L['Tap Target Hold to Cycle'] = 'Toque no alvo (segurar) para alternar';
+L['Test your gamepad'] = 'Teste seu controle';
+L['The %s stick zooms.'] = 'O analógico %s controla o zoom.';
+L['The bar shows other buttons while this holds.'] = 'A barra mostra outros botões enquanto isso durar.';
+L['The bar shows the buttons of the vehicle.'] = 'A barra mostra os botões do veículo.';
+L['The bar shows the spells of that stance or form.'] = 'A barra mostra as magias dessa postura ou forma.';
+L['The bar swaps to its buttons on that page.'] = 'A barra troca para os botões que tem nessa página.';
+L['The bar this modifier has to itself. It combines with nothing else.'] = 'A barra que este modificador tem só para si. Ele não combina com mais nada.';
+L['The d-pad moves it from frame to frame.'] = 'O direcional o move de quadro em quadro.';
+L["The game's own gamepad targeting: a reticle for enemies on one button."] = 'A mira de controle do próprio jogo: uma retícula para inimigos em um só botão.';
+L["The game's own gamepad targeting: a reticle for friends on one button."] = 'A mira de controle do próprio jogo: uma retícula para aliados em um só botão.';
+L['The layout cannot be rebuilt in combat.'] = 'O layout não pode ser reconstruído em combate.';
+L['The main action of what the cursor is on.'] = 'A ação principal daquilo em que o cursor está.';
+L['The paging rules of the starting layout page every gamepad bar with the set.'] = 'As regras de paginação do layout inicial mudam a página de todas as barras de controle junto com o conjunto.';
+L['The rest stay on their defaults. Every setting is in the Settings tab, where it can be changed at any time.'] = [[As demais ficam no padrão. Todas as configurações estão na aba Configurações, onde podem ser alteradas a qualquer momento.]];
+L['The second action, such as using an item.'] = 'A segunda ação, como usar um item.';
+L['These arrive as keyboard keys. Bind them as keys, or map them to gamepad buttons outside the game.'] = 'Estas chegam como teclas de teclado. Vincule-as como teclas, ou mapeie-as para botões do controle fora do jogo.';
+L['This binds your buttons. Every button can be changed later.'] = 'Isto vincula seus botões. Todos podem ser alterados depois.';
+L['This button keeps its own binding while shortcuts are held.'] = 'Este botão mantém sua própria ligação enquanto os atalhos são segurados.';
+L['This sets the button icons on screen. It does not change how your gamepad works.'] = 'Isto define os ícones de botão na tela. Não muda o funcionamento do seu controle.';
+L['Tilt the stick toward a slot, then release the button to use it.'] = 'Incline o analógico para um slot e solte o botão para usá-lo.';
+L['Tilt the stick toward a unit, then release to target it.'] = 'Incline o analógico para uma unidade e solte para selecioná-la.';
+L['Toggle'] = 'Alternar';
+L['Toggle Shortcuts'] = 'Alternar atalhos';
+L['Try another backend if buttons on your device are missing or merged, such as the halves of a touchpad. Reconnect the device or restart the game if the change does not take effect.'] = [[Experimente outro backend se botões do seu dispositivo estiverem faltando ou mesclados, como as metades de um touchpad. Reconecte o dispositivo ou reinicie o jogo se a mudança não surtir efeito.]];
+L['Turn off the features you do not want. Each one can be changed later in Settings.'] = 'Desligue os recursos que não quiser. Cada um pode ser alterado depois em Configurações.';
+L['Turn on or off'] = 'Ligar ou desligar';
+L['Type with the sticks and the face buttons.'] = 'Digite com os analógicos e os botões frontais.';
+L['Unit frames'] = 'Quadros de unidade';
+L['Use this gamepad'] = 'Usar este controle';
+L['Use this layout'] = 'Usar este layout';
+L['Use this look'] = 'Usar este visual';
+L['Use this preset'] = 'Usar esta predefinição';
+L['Use this style'] = 'Usar este estilo';
+L['Vehicle bar'] = 'Barra de veículo';
+L['What each button does on its own.'] = 'O que cada botão faz sozinho.';
+L['What each button does when the modifiers are pressed in this order.'] = 'O que cada botão faz quando os modificadores são pressionados nesta ordem.';
+L['What each button does while this is held.'] = 'O que cada botão faz enquanto isto é segurado.';
+L['What you can interact with is highlighted when in range.'] = 'O que você pode interagir é destacado quando está ao alcance.';
+L['Which input backend the game reads your gamepad through.'] = 'Qual backend de entrada o jogo usa para ler seu controle.';
+L['While %s is held, the bright buttons do something else. The rest keep their binding.'] = 'Enquanto %s é segurado, os botões destacados fazem outra coisa. Os demais mantêm sua ligação.';
+L['With %s'] = 'Com %s';
+L['Words appear as you type. Pick one to finish the word.'] = 'Palavras aparecem conforme você digita. Escolha uma para completar a palavra.';
+L['Wrap Around Pages'] = 'Páginas em ciclo';
+L['Your bars come in three sets. Changing the bar page swaps every button to the next set.'] = 'Suas barras vêm em três conjuntos. Mudar a página da barra troca todos os botões para o próximo conjunto.';
+L['Your bars on the left, what they change to on the right.'] = 'Suas barras à esquerda, aquilo para que mudam à direita.';
+L['Your buttons can show other spells without any rebinding. A cable runs from a bar to what it shows instead, and its label says when.'] = [[Seus botões podem mostrar outras magias sem nenhuma nova ligação. Um cabo vai de uma barra até o que ela mostra no lugar, e o rótulo diz quando.]];
+L['Your buttons will look like this'] = 'Seus botões ficarão assim';
+L['Your layout put %d of these on a button. Pick one to see how it works and to give it a button.'] = 'Seu layout colocou %d destes em um botão. Escolha um para ver como funciona e dar um botão a ele.';
+L['Your own angles. They match none of the three styles.'] = 'Seus próprios ângulos. Não correspondem a nenhum dos três estilos.';
+L['Your own click buttons. They match neither preset.'] = 'Seus próprios botões de clique. Não correspondem a nenhuma das predefinições.';
+L['Your own hold buttons. They match neither preset.'] = 'Seus próprios botões de segurar. Não correspondem a nenhuma das predefinições.';
+L['Your target changes.'] = 'Seu alvo muda.';
+L['Zoom Speed'] = 'Velocidade do zoom';
+L['Zoom Stick'] = 'Analógico de zoom';
+L['%s to %s'] = '%s a %s';
+L['Add'] = 'Adicionar';
+L['Apply'] = 'Aplicar';
+L['Back'] = 'Voltar';
+L['Both'] = 'Ambos';
+L['Cast'] = 'Lançar';
+L['Combat'] = 'Combate';
+L['Friends'] = 'Amigos';
+L['Look'] = 'Visual';
+L['Loot'] = 'Saque';
+L['Overview'] = 'Visão geral';
+L['Page %d'] = 'Página %d';
+L['Release'] = 'Soltar';
+L['Select'] = 'Selecionar';
+L['Settings'] = 'Configurações';
+L['Test'] = 'Teste';
+L['Travel'] = 'Viagem';

@@ -27,6 +27,9 @@ L.NAME_INSPECT                = 'Inspect';
 L.NAME_TARGET_FRIENDLY        = 'Target Friendly (Hold)';
 L.NAME_TARGET_HOSTILE         = 'Target Hostile (Hold)';
 L.NAME_TARGET_ANY             = 'Target Any (Hold)';
+L.NAME_SHORTCUTS              = 'Shortcuts (Hold)';
+L.NAME_PAGE_PREVIOUS          = 'Previous Page';
+L.NAME_PAGE_NEXT              = 'Next Page';
 ---------------------------------------------------------------
 -- Formats
 ---------------------------------------------------------------
@@ -92,6 +95,9 @@ L.DESC_TARGETNEARESTENEMY = [[
 	target scan requires too much precision to be comfortable.
 
 	Not recommended for dungeons or other high precision scenarios.
+]];
+L.DESC_TARGETNEARESTFRIEND = [[
+	Switch between the friendly players and characters near you.
 ]];
 L.DESC_JUMP = [[
 	Can also be used to swim up while under water, ascend with
@@ -210,6 +216,11 @@ L.DESC_RING_MENU = [[
 	The ring can also be accessed from the game menu without a
 	separate binding, by switching page.
 ]];
+L.DESC_SHORTCUTS = [[
+	While held, a set of buttons carries other bindings, such as
+	previous and next action bar page, and a stick zooms the
+	camera. The set is chosen in the settings.
+]];
 L.DESC_TOOLBAR = [[
 	Opens the action bar toolbar, which holds the micro menu,
 	bag slots and shortcuts.
@@ -224,14 +235,14 @@ L.DESC_INSPECT = [[
 	targeting button is held. Uses the game's own Inspect button.
 ]];
 L.DESC_TARGET_FRIENDLY = [[
-	Hold to aim at friendly units with the reticle. Releasing
-	without a selection targets the nearest friend, when the game
-	option for it is on.
+	Hold to aim at friendly units with the reticle. A short
+	press targets the nearest friend. Held together with Target
+	Hostile, it opens the shortcuts.
 ]];
 L.DESC_TARGET_HOSTILE = [[
-	Hold to aim at hostile units with the reticle. Releasing
-	without a selection targets the nearest enemy, when the game
-	option for it is on.
+	Hold to aim at hostile units with the reticle. A short
+	press targets the nearest enemy. Held together with Target
+	Friendly, it opens the shortcuts.
 ]];
 L.DESC_TARGET_ANY = [[
 	Hold to aim at any unit with the reticle, friendly or
@@ -278,18 +289,6 @@ L.IMPORT_FAILED_TEXT = [[
 
 Import failed:
 ]];
-L.SELECTED_RING_TEXT = [[This is your currently selected ring.
-When you press and hold the key binding, all your selected abilities will appear in a ring on the screen.
-
-Tilt your radial stick in the direction of the ability or item you want to use, then release the key binding to commit.]];
-L.ADD_NEW_RING_TEXT = [[|cFFFFFF00Create New Ring|r
-Please choose a name for your new ring:]];
-L.SET_RING_BINDING_TEXT = [[
-|cFFFFFF00Set Binding|r
-
-Press a button combination to select a new binding for this ring.
-
-]];
 L.RING_MENU_DESC = [[Create your own ring menus where you can add your items, spells, macros and mounts that you do not want to sacrifice action bar space for.
 
 To use, hold the selected binding down, tilt your stick in the direction of the item you want to select, then release the binding.
@@ -320,15 +319,6 @@ L.ACTIONBAR_FORM_ACTIVE_DESC = [[This form is currently active, and your main ac
 L.ACTIONBAR_PAGE_MISMATCH_DESC = [[The actual page number of an action bar does not always match the displayed name, due to how the action bar system was originally designed.
 
 This discrepancy can be ignored if you're not using a custom action page solution. Both are shown for reference.]];
-L.GFX_GENERAL_INFO = [[
-	Select the gamepad graphics that are closest to your gamepad's appearance.
-
-	Choosing graphics does not change how your gamepad works, it only changes the appearance of the interface.
-
-	Graphics are used to show you which buttons are currently bound to which actions, and to provide a visual reference for your gamepad's layout.
-
-	Some optional settings recommendations are provided based on your choice.
-]];
 L.DEVICE_DESC_PLAYSTATION4 = [[
 	PlayStation 4 controller, also known as DualShock 4, is the previous generation gamepad from Sony.
 
@@ -376,136 +366,11 @@ L.DEVICE_DESC_SWITCHPRO = [[
 	The Nintendo Switch 2 Pro controller cannot use its paddles or C button natively in the game.
 	With external software, such as Steam or reWASD, they can be mapped to keyboard keys, allowing use in game.
 ]];
-L.CONTROLS_GENERAL_INFO = [[
-	Select your preferred control scheme.
-]];
-L.CONTROLS_MODIFIERS_DESC = [[
-	Modifiers swap between binding sets, and also emulate keyboard control keys (Shift, Ctrl, Alt).
-
-	Holding a modifier will temporarily swap your bindings to an alternate set, expanding your available actions.
-
-	Modifiers can be tapped - pressed and released quickly - to perform regular bindings.
-
-	They can also be combined with each other; using two modifiers gives you a total of four sets of bindings to access,
-	and three modifiers give you eight sets of bindings.
-
-	Two modifiers is enough for most players to have a comfortable set of bindings,
-	without adding too much complexity.
-]];
-L.CONTROLS_MODIFIERS_LEFT = [[
-	Use left handed modifiers to keep movement and binding set swapping on the left side of the gamepad.
-
-	Having separate roles for the left and right hands may help with ergonomics and coordination.
-]];
-L.CONTROLS_MODIFIERS_TRIGGERS = [[
-	Use both triggers as modifiers to split your bindings between the left and right side.
-
-	This may be beneficial if you are transitioning from FFXIV, or if you prefer the crossbar mental model.
-]];
-L.CONTROLS_MODIFIERS_CUSTOM = [[
-	Use custom modifier settings.
-
-	It is recommended to set modifiers to the shoulders or triggers, as they are the most accessible buttons on the gamepad.
-]];
-L.CONTROLS_MOUSE_BUTTONS_DESC = [[
-	Mouse buttons can be emulated to provide mouse-like functionality.
-
-	These bindings are vital in some cases, such as confirming spell placements on the ground,
-	precise targeting in a crowd, and niche interface actions.
-
-	They can be combined with modifiers to further replicate the functionality of a mouse.
-
-	These buttons are also used to toggle the cursor, where it can have three different states:
-
-	- Free; you can use your gamepad to move the cursor around the screen.
-
-	- Centered; the cursor is fixed around the center of the screen, to aim at objects and characters
-	and to place spells on the ground.
-
-	- Hidden; the cursor is still centered, but not visible on the screen. Its position is indicated by a crosshair.
-]];
-L.CONTROLS_MOUSE_INVERTED = [[
-	Use inverted mouse button bindings.
-
-	Use the left stick to toggle between the centered and hidden cursor mode, and to right click.
-
-	Use the right stick to toggle the free cursor mode, and to left click.
-]];
-L.CONTROLS_MOUSE_REGULAR = [[
-	Use regular mouse button bindings.
-
-	Use the left stick to toggle the free cursor mode, and to left click.
-
-	Use the right stick to toggle between the centered and hidden cursor mode, and to right click.
-]];
-L.CONTROLS_MOUSE_CUSTOM = [[
-	Use custom mouse button settings.
-
-	World of Warcraft treats mouse buttons in two separate, mostly hidden ways.
-
-	- When you click on the game's interface (like buttons or menus), the interface only reacts
-	to mouse clicks, which can be emulated by a gamepad.
-
-	- When you click on things in the game world (like targeting or interacting), it uses regular bindings.
-
-	It's highly recommended to keep these actions together to fill the same role as a mouse.
-]];
-L.CONTROLS_GAMEPAD_TESTER_DESC = [[
-	Use the testing tool to verify that your gamepad is working correctly.
-
-	The test will ask you to press buttons and move axes on your gamepad,
-	to ensure that all buttons and sensors are functioning as expected.
-
-	Troubleshooting:
-
-	- Ensure that your gamepad is connected and recognized by the operating system.
-
-	- Check for any conflicting software that may interfere with your device,
-	such as Steam running in the background on Windows.
-
-	- If using a handheld computer, ensure that the device is set to game mode
-	in the control center. Desktop mode will not work correctly.
-
-	- Update drivers and install any necessary software for your gamepad.
-]];
-L.CONTROLS_GAMEPAD_TESTER_ACTION = [[
-	The tests will automatically expire after a few seconds if no input is detected.
-]];
-L.DEFAULTS_GENERAL_INFO = [[
-	Finalize the setup by applying recommended settings and bindings for your gamepad.
-]];
 L.DEFAULTS_SETTINGS_NOTWEAK = [[
 	Your gamepad type (%s) does not have any recommended settings to apply.
 ]];
-L.DEFAULTS_SETTINGS_DESC = [[
-	Apply recommended settings for your gamepad type (%s):
-]];
 L.DEFAULTS_SETTINGS_APPLIED = [[
 	Recommended settings for your gamepad type (%s) have been applied.
-]];
-L.DEFAULTS_BINDINGS_PRESET_DESC = [[
-	Apply recommended bindings.
-
-	These bindings are based on your previous choices, and should give you a good starting point
-	for your gamepad setup. You can always change them later.
-
-	This action does not overwrite or interfere with any existing keyboard bindings,
-	but keep in mind that action bars are shared between them.
-
-	If you plan to switch between keyboard and gamepad, it's recommended to change your
-	gamepad bindings rather than moving abilities around on your action bars, when adjusting your setup.
-]];
-L.DEFAULTS_BINDINGS_EMPTY_DESC = [[
-	Start from a blank slate.
-
-	This action will clear all your current gamepad bindings, including the Blizzard defaults,
-	to allow you to set up your bindings from scratch.
-
-	This action does not overwrite or interfere with any existing keyboard bindings,
-	but keep in mind that action bars are shared between them.
-
-	If you plan to switch between keyboard and gamepad, it's recommended to change your
-	gamepad bindings rather than moving abilities around on your action bars, when adjusting your setup.
 ]];
 L.LINK_DISCORD_TEXT = [[
 	The community where you can find support, discuss gameplay, share ideas, and find like-minded players.
@@ -533,45 +398,4 @@ L.LINK_COPY = [[
 	Ctrl+A to select and Ctrl+C to copy.
 
 	Paste (Ctrl+V) the link in your web browser.
-]];
-L.CONTROLS_MOVEMENT_DESC = [[
-	Movement controls can be customized to fit your playstyle.
-
-	Gamepads use analog movement, which means you can run in any direction,
-	and walk by varying the pressure you apply to the stick.
-
-	The game relies heavily on strafing as a mechanic,
-	where you move sideways while facing a different direction.
-
-	You can customize when your character transitions between
-	strafing and turning to face the direction you're moving.
-
-	Highlight one of the configurations and move your left stick
-	to test it.
-]];
-L.CONTROLS_MOVEMENT_TANK_DESC = [[
-	Tank movement is focused on maintaining a forward-facing position while moving in combat.
-
-	In combat, this configuration will always strafe, and walk backwards to stay focused forward.
-
-	During travel, this configuration will always follow the movement direction.
-]];
-L.CONTROLS_MOVEMENT_BALANCED_DESC = [[
-	Balanced movement is a compromise between tank and follow movement.
-
-	In both combat and travel, this configuration will strafe up to 115 degrees in each direction,
-	meaning you are still facing forward while moving sideways.
-
-	If you move your stick further down, your character will transition to follow your movement direction.
-	Look at your character's head to see in which direction they are facing.
-
-	115 degrees is the sweet spot to provide maximum coverage without losing any movement speed.
-]];
-L.CONTROLS_MOVEMENT_FOLLOW_DESC = [[
-	Follow movement is focused on following the direction you're moving in.
-
-	In both combat and travel, this configuration will never strafe,
-	and never walk backwards.
-
-	This may be useful for players who often or always play with a single stick configuration.
 ]];

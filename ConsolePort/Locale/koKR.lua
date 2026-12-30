@@ -13,8 +13,10 @@ L.DESC_INTERACT               = '소프트 대상과 상호작용하거나 적 �
 L.DESC_OPENALLBAGS            = '모든 가방을 열고 닫습니다.'; -- en:4a74797f
 L.DESC_RING_TARGET            = '유닛 풀을 원형 메뉴로 표시하여 방사형 스틱으로 유닛을 대상으로 지정할 수 있습니다.'; -- en:294b636e
 L.DESC_TARGET_ANY             = '누르고 있으면 조준점으로 아군이든 적이든 모든 유닛을 조준합니다. 놓으면 조준점이 고른 유닛을 대상으로 지정합니다.'; -- en:80342d8d
-L.DESC_TARGET_FRIENDLY        = '누르고 있으면 조준점으로 아군 유닛을 조준합니다. 선택 없이 놓으면 게임 옵션이 켜져 있을 때 가장 가까운 아군을 대상으로 지정합니다.'; -- en:a07c46a4
-L.DESC_TARGET_HOSTILE         = '누르고 있으면 조준점으로 적 유닛을 조준합니다. 선택 없이 놓으면 게임 옵션이 켜져 있을 때 가장 가까운 적을 대상으로 지정합니다.'; -- en:0772559e
+L.DESC_SHORTCUTS              = '누르고 있는 동안 일부 버튼이 이전/다음 행동 단축바 페이지 같은 다른 단축키를 수행하고, 스틱으로 카메라를 확대/축소합니다. 버튼 구성은 설정에서 선택합니다.'; -- en:96e70726
+L.DESC_TARGETNEARESTFRIEND    = '주변의 우호적인 플레이어와 캐릭터 사이를 전환합니다.'; -- en:fe545284
+L.DESC_TARGET_FRIENDLY        = '누르고 있으면 조준점으로 아군 유닛을 조준합니다. 짧게 누르면 가장 가까운 아군을 대상으로 지정합니다. 적 대상 지정과 함께 누르고 있으면 단축 동작이 열립니다.'; -- en:2a10707f
+L.DESC_TARGET_HOSTILE         = '누르고 있으면 조준점으로 적 유닛을 조준합니다. 짧게 누르면 가장 가까운 적을 대상으로 지정합니다. 아군 대상 지정과 함께 누르고 있으면 단축 동작이 열립니다.'; -- en:a0bc0385
 L.DESC_TOGGLEWORLDMAP_CLASSIC = '세계 지도를 전환합니다.'; -- en:00548e70
 L.DESC_TOGGLEWORLDMAP_RETAIL  = '통합 세계 지도와 퀘스트 기록을 전환합니다.'; -- en:621a94e8
 L.FORMAT_HOLD_BINDING         = '%s (누름)'; -- en:c3ecd1b3
@@ -22,6 +24,8 @@ L.FORMAT_RING_NUMERICAL       = '원형 메뉴 |cFF00FFFF%s|r'; -- en:68d18518
 L.NAME_EASY_MOTION            = '유닛 프레임 대상 지정 (누름)'; -- en:e6f0c131
 L.NAME_INSPECT                = '살펴보기'; -- en:18ca87af
 L.NAME_INTERACT               = '스마트 상호작용'; -- en:482c925f
+L.NAME_PAGE_NEXT              = '다음 페이지'; -- en:5e92f5f1
+L.NAME_PAGE_PREVIOUS          = '이전 페이지'; -- en:27e16676
 L.NAME_QUICK_MENU             = '빠른 메뉴'; -- en:ed9a0668
 L.NAME_RAID_CURSOR_FOCUS      = '공격대 커서 (주시 대상)'; -- en:d350d370
 L.NAME_RAID_CURSOR_TARGET     = '공격대 커서 (대상)'; -- en:8182d5d5
@@ -30,6 +34,7 @@ L.NAME_RING_MENU              = '원형 메뉴'; -- en:8d7e5939
 L.NAME_RING_PET               = '소환수 원형 메뉴'; -- en:8dab5a0e
 L.NAME_RING_TARGET            = '대상 원형 메뉴 (누름)'; -- en:59e8a9cb
 L.NAME_RING_UTILITY           = '도구 원형 메뉴'; -- en:96bc880d
+L.NAME_SHORTCUTS              = '단축 동작 (누르고 있기)'; -- en:6a063f5e
 L.NAME_TARGET_ANY             = '모든 대상 지정 (누르고 있기)'; -- en:a8e90f6e
 L.NAME_TARGET_FRIENDLY        = '아군 대상 지정 (누르고 있기)'; -- en:02e85141
 L.NAME_TARGET_HOSTILE         = '적 대상 지정 (누르고 있기)'; -- en:bc8d3927
@@ -58,179 +63,11 @@ L.ACTIONBAR_MAIN_DESC = [[주 행동 단축바는 순환 능력과 기타 자주
 L.ACTIONBAR_PAGE_MISMATCH_DESC = [[행동 단축바의 실제 페이지 번호는 행동 단축바 시스템이 원래 설계된 방식 때문에 표시된 이름과 항상 일치하지는 않습니다.
 
 사용자 정의 동작 페이지 솔루션을 사용하지 않는다면 이 불일치는 무시할 수 있습니다. 참조용으로 둘 다 표시됩니다.]]; -- en:9fd917fd
-L.ADD_NEW_RING_TEXT = [[|cFFFFFF00새 원형 메뉴 만들기|r
-새 원형 메뉴의 이름을 선택하십시오:]]; -- en:00af872a
 L.CLEAR_RING_TEXT = [[|cFFFFFF00%s 비우기|r
 이 원형 메뉴를 비우시겠습니까?]]; -- en:ebc807d8
-L.CONTROLS_GAMEPAD_TESTER_ACTION = [[
-	입력이 감지되지 않으면 테스트는 몇 초 후에 자동으로 만료됩니다.
-]]; -- en:0f591dc7
-L.CONTROLS_GAMEPAD_TESTER_DESC = [[
-	게임패드가 올바르게 작동하는지 확인하려면 테스트 도구를 사용하십시오.
-
-	테스트는 게임패드의 버튼을 누르고 축을 움직이도록 요청하여
-	모든 버튼과 센서가 예상대로 작동하는지 확인합니다.
-
-	문제 해결:
-
-	- 게임패드가 운영 체제에 연결되어 인식되는지 확인하십시오.
-
-	- Windows에서 백그라운드에서 실행되는 Steam 같이
-	장치를 방해할 수 있는 충돌 소프트웨어를 확인하십시오.
-
-	- 휴대용 컴퓨터를 사용하는 경우 제어 센터에서 장치가 게임 모드로 설정되어 있는지 확인하십시오.
-	데스크톱 모드는 올바르게 작동하지 않습니다.
-
-	- 드라이버를 업데이트하고 게임패드에 필요한 소프트웨어를 설치하십시오.
-]]; -- en:fd1ed2f5
-L.CONTROLS_GENERAL_INFO = [[
-	선호하는 제어 구성을 선택하십시오.
-]]; -- en:3f779845
-L.CONTROLS_MODIFIERS_CUSTOM = [[
-	사용자 정의 조합키 설정을 사용합니다.
-
-	조합키는 게임패드에서 가장 접근하기 쉬운 버튼인 어깨 버튼이나 트리거에 설정하는 것을 권장합니다.
-]]; -- en:964cdf45
-L.CONTROLS_MODIFIERS_DESC = [[
-	조합키는 단축키 세트 사이를 전환하며, 키보드 컨트롤 키(Shift, Ctrl, Alt)를 에뮬레이트합니다.
-
-	조합키를 누르면 단축키가 임시로 다른 세트로 전환되어 사용 가능한 동작이 확장됩니다.
-
-	조합키는 짧게 누르고 떼는 것으로 일반 단축키를 실행할 수 있습니다.
-
-	서로 조합할 수도 있습니다. 두 개의 조합키를 사용하면 총 네 개의 단축키 세트에 접근할 수 있고,
-	세 개의 조합키는 여덟 개의 세트를 제공합니다.
-
-	대부분의 플레이어에게는 너무 복잡하지 않으면서도 편안한 단축키 세트를 가지기에
-	두 개의 조합키로 충분합니다.
-]]; -- en:b083ec08
-L.CONTROLS_MODIFIERS_LEFT = [[
-	왼손잡이 조합키를 사용하여 이동과 단축키 세트 전환을 게임패드 왼쪽에 유지합니다.
-
-	왼손과 오른손에 별도의 역할을 두는 것은 인체공학과 협응에 도움이 될 수 있습니다.
-]]; -- en:507e5d94
-L.CONTROLS_MODIFIERS_TRIGGERS = [[
-	양쪽 트리거를 조합키로 사용하여 단축키를 왼쪽과 오른쪽으로 분할합니다.
-
-	FFXIV에서 전환하는 경우나 크로스바 멘탈 모델을 선호하는 경우에 유용할 수 있습니다.
-]]; -- en:70401fbd
-L.CONTROLS_MOUSE_BUTTONS_DESC = [[
-	마우스 버튼을 에뮬레이트하여 마우스와 비슷한 기능을 제공할 수 있습니다.
-
-	이러한 단축키는 지면 주문 설치 확인, 군중 속에서의 정밀 조준,
-	특수 인터페이스 동작 등에 매우 중요합니다.
-
-	조합키와 결합하여 마우스 기능을 더욱 가깝게 복제할 수 있습니다.
-
-	이 버튼은 커서를 전환하는 데에도 사용되며, 커서는 세 가지 상태를 가질 수 있습니다:
-
-	- 자유; 게임패드로 화면 위의 커서를 움직일 수 있습니다.
-
-	- 중앙; 커서가 화면 중앙에 고정되어 오브젝트와 캐릭터를 조준하고
-	지면에 주문을 설치할 수 있습니다.
-
-	- 숨김; 커서가 여전히 중앙에 있지만 화면에 보이지 않습니다. 십자선으로 위치가 표시됩니다.
-]]; -- en:e088d19f
-L.CONTROLS_MOUSE_CUSTOM = [[
-	사용자 정의 마우스 버튼 설정을 사용합니다.
-
-	World of Warcraft는 마우스 버튼을 두 가지 별개의 방식으로 처리하며, 대부분 숨겨져 있습니다.
-
-	- 게임 인터페이스(버튼이나 메뉴 등)를 클릭할 때, 인터페이스는
-	게임패드로 에뮬레이트할 수 있는 마우스 클릭에만 반응합니다.
-
-	- 게임 세계(대상 지정이나 상호작용 등)에서 클릭할 때는 일반 단축키가 사용됩니다.
-
-	마우스와 동일한 역할을 수행하기 위해 이러한 동작을 함께 유지하는 것을 강력히 권장합니다.
-]]; -- en:3e862670
-L.CONTROLS_MOUSE_INVERTED = [[
-	반전된 마우스 버튼 단축키를 사용합니다.
-
-	왼쪽 스틱으로 중앙 및 숨김 커서 모드 전환과 마우스 우클릭에 사용하십시오.
-
-	오른쪽 스틱으로 자유 커서 모드 전환과 마우스 좌클릭에 사용하십시오.
-]]; -- en:16d3d6d2
-L.CONTROLS_MOUSE_REGULAR = [[
-	일반 마우스 버튼 단축키를 사용합니다.
-
-	왼쪽 스틱으로 자유 커서 모드 전환과 마우스 좌클릭에 사용하십시오.
-
-	오른쪽 스틱으로 중앙 및 숨김 커서 모드 전환과 마우스 우클릭에 사용하십시오.
-]]; -- en:75e9f21b
-L.CONTROLS_MOVEMENT_BALANCED_DESC = [[
-	균형 이동은 탱커 이동과 추적 이동 사이의 절충안입니다.
-
-	전투와 이동 모두에서 이 구성은 각 방향으로 최대 115도까지 측면 이동하므로,
-	측면으로 이동하면서도 여전히 앞을 바라봅니다.
-
-	스틱을 더 아래로 움직이면 캐릭터는 이동 방향을 따라가도록 전환됩니다.
-	캐릭터의 머리를 보고 어느 방향을 바라보는지 확인하십시오.
-
-	115도는 이동 속도를 잃지 않으면서 최대 커버리지를 제공하는 최적의 지점입니다.
-]]; -- en:3355743a
-L.CONTROLS_MOVEMENT_DESC = [[
-	이동 제어는 플레이 스타일에 맞게 사용자 정의할 수 있습니다.
-
-	게임패드는 아날로그 이동을 사용하므로 어떤 방향으로든 달릴 수 있으며,
-	스틱에 가하는 압력을 조절하여 걸을 수 있습니다.
-
-	이 게임은 측면 이동을 주요 메커니즘으로 사용하며,
-	다른 방향을 바라보는 동안 측면으로 이동합니다.
-
-	캐릭터가 측면 이동과 이동 방향으로 회전 사이를
-	언제 전환할지 사용자 정의할 수 있습니다.
-
-	구성 중 하나를 강조하고 왼쪽 스틱을 움직여
-	테스트해 보십시오.
-]]; -- en:9d22c4f0
-L.CONTROLS_MOVEMENT_FOLLOW_DESC = [[
-	추적 이동은 이동 방향을 따라가는 데 중점을 둡니다.
-
-	전투와 이동 모두에서 이 구성은 측면 이동을 하지 않으며
-	뒤로 걷지도 않습니다.
-
-	단일 스틱 구성으로 자주 또는 항상 플레이하는 플레이어에게 유용합니다.
-]]; -- en:45773d56
-L.CONTROLS_MOVEMENT_TANK_DESC = [[
-	탱커 이동은 전투 중 이동하면서 전방을 향한 자세를 유지하는 데 중점을 둡니다.
-
-	전투에서 이 구성은 항상 측면 이동을 하며, 전방을 유지하기 위해 뒤로 걷습니다.
-
-	이동 중에는 항상 이동 방향을 따라갑니다.
-]]; -- en:9fcbcaaf
-L.DEFAULTS_BINDINGS_EMPTY_DESC = [[
-	처음부터 시작합니다.
-
-	이 작업은 Blizzard 기본값을 포함한 모든 현재 게임패드 단축키를 지우고,
-	처음부터 단축키를 설정할 수 있게 합니다.
-
-	이 작업은 기존 키보드 단축키를 덮어쓰거나 간섭하지 않지만,
-	행동 단축바는 둘 사이에서 공유된다는 점을 유의하십시오.
-
-	키보드와 게임패드를 전환할 계획이라면, 행동 단축바에서 능력을 이리저리 옮기지 말고
-	게임패드 단축키를 변경하는 것을 권장합니다.
-]]; -- en:51053386
-L.DEFAULTS_BINDINGS_PRESET_DESC = [[
-	권장 단축키를 적용합니다.
-
-	이 단축키는 이전 선택을 바탕으로 게임패드 설정의 좋은 시작점을 제공합니다.
-	나중에 언제든지 변경할 수 있습니다.
-
-	이 작업은 기존 키보드 단축키를 덮어쓰거나 간섭하지 않지만,
-	행동 단축바는 둘 사이에서 공유된다는 점을 유의하십시오.
-
-	키보드와 게임패드를 전환할 계획이라면, 행동 단축바에서 능력을 이리저리 옮기지 말고
-	게임패드 단축키를 변경하는 것을 권장합니다.
-]]; -- en:6ac789b1
-L.DEFAULTS_GENERAL_INFO = [[
-	게임패드에 권장되는 설정과 단축키를 적용하여 설정을 완료하십시오.
-]]; -- en:c436023e
 L.DEFAULTS_SETTINGS_APPLIED = [[
 	게임패드 종류(%s)에 대한 권장 설정이 적용되었습니다.
 ]]; -- en:16be45b5
-L.DEFAULTS_SETTINGS_DESC = [[
-	게임패드 종류(%s)에 대한 권장 설정을 적용합니다:
-]]; -- en:15a4050f
 L.DEFAULTS_SETTINGS_NOTWEAK = [[
 	게임패드 종류(%s)에 적용할 권장 설정이 없습니다.
 ]]; -- en:067a8a20
@@ -447,15 +284,6 @@ L.EXPORT_DATA_TEXT = [[
 
 %s를 사용하여 문자열을 복사하십시오.
 ]]; -- en:1741e6a6
-L.GFX_GENERAL_INFO = [[
-	게임패드 외관과 가장 가까운 게임패드 그래픽을 선택하십시오.
-
-	그래픽 선택은 게임패드 작동 방식을 바꾸지 않으며, 단지 인터페이스 외관만 바꿉니다.
-
-	그래픽은 현재 어떤 버튼이 어떤 동작에 할당되어 있는지 표시하고, 게임패드 레이아웃에 대한 시각적 참조를 제공하는 데 사용됩니다.
-
-	선택에 따라 선택적인 설정 권장 사항이 제공됩니다.
-]]; -- en:54457360
 L.IMPORT_DATA_TEXT = [[
 
 |cFFFFFF00가져오기|r
@@ -511,16 +339,6 @@ L.RING_MENU_DESC = [[행동 단축바 공간을 차지하고 싶지 않은 아�
 기본 원형 메뉴인 |CFF00FF00도구 원형 메뉴|r는 퀘스트 진행과 세계 상호작용을 쉽게 하는 특수 속성을 가지며 정적이지 않습니다. 필요에 따라 자동으로 항목을 추가하고 제거합니다.
 
 순환에서 사용할 원형 메뉴를 만들려면 단순한 도구 용도가 아닌 경우, 이 용도로 사용자 정의 원형 메뉴를 만드는 것을 강력히 권장합니다.]]; -- en:39d4577b
-L.SELECTED_RING_TEXT = [[현재 선택된 원형 메뉴입니다.
-단축키를 누르고 유지하면 선택한 모든 능력이 화면에 원형 메뉴로 나타납니다.
-
-사용하려는 능력이나 아이템 방향으로 방사형 스틱을 기울인 다음, 단축키를 놓아 확인하십시오.]]; -- en:2cdfa5d3
-L.SET_RING_BINDING_TEXT = [[
-|cFFFFFF00단축키 설정|r
-
-이 원형 메뉴에 새 단축키를 선택하려면 버튼 조합을 누르십시오.
-
-]]; -- en:1c0e03f4
 L.SLOT_NO_BINDING = [[
 |cFFFFFF00단축키 설정|r
 
@@ -2121,3 +1939,254 @@ L['Cooldown Swipe Color'] = '재사용 대기시간 스와이프 색상';
 L['Color and opacity of regular cooldown and swing timer shading.'] = '일반 재사용 대기시간과 평타 타이머 음영의 색상과 불투명도입니다.';
 L['Global Cooldown Swipe Color'] = '전역 재사용 대기시간 스와이프 색상';
 L['Color and opacity of the global cooldown shading on cluster buttons.'] = '클러스터 버튼의 전역 재사용 대기시간 음영의 색상과 불투명도입니다.';
+
+---------------------------------------------------------------
+-- Setup guide, shortcuts and paging
+---------------------------------------------------------------
+L['%d buttons'] = '버튼 %d개';
+L['%d degrees'] = '%d도';
+L['%s held'] = '%s 누르는 중';
+L['%s in that order'] = '%s (이 순서대로)';
+L['A button is one line: its name, x and y, then optional anchors and settings.'] = '버튼 하나가 한 줄입니다. 이름, x, y를 쓰고 그 뒤에 선택적으로 기준점과 설정을 씁니다.';
+L['A button prompt appears on each unit frame.'] = '각 유닛 프레임에 버튼 안내가 나타납니다.';
+L['A classic keyboard. The d-pad moves between keys.'] = '고전적인 키보드입니다. 방향 패드로 키 사이를 이동합니다.';
+L['A cursor appears on your unit frames.'] = '유닛 프레임에 커서가 나타납니다.';
+L['A good second targeting button, or the main one in relaxed play.'] = '보조 대상 지정 버튼으로 좋으며, 편하게 플레이할 때는 주 버튼으로도 좋습니다.';
+L['A loot window you step through with the d-pad.'] = '방향 패드로 하나씩 넘겨 보는 전리품 창입니다.';
+L['A position is written as anchor, x and y. A second anchor before x is the anchor on the parent.'] = '위치는 기준점, x, y 순으로 씁니다. x 앞의 두 번째 기준점은 상위 요소의 기준점입니다.';
+L['A short briefing when you learn an ability.'] = '능력을 배우면 짧게 설명해 줍니다.';
+L['A short press of Target Friendly (Hold) or Target Hostile (Hold) selects the nearest friend or enemy. A longer hold only aims.'] = '아군 대상 지정 (누르고 있기) 또는 적 대상 지정 (누르고 있기)를 짧게 누르면 가장 가까운 아군이나 적을 선택합니다. 길게 누르면 조준만 합니다.';
+L['A short press targets the nearest enemy.'] = '짧게 누르면 가장 가까운 적을 대상으로 지정합니다.';
+L['A short press targets the nearest friend.'] = '짧게 누르면 가장 가까운 아군을 대상으로 지정합니다.';
+L['Action Bar Paging Ranges'] = '행동 단축바 페이지 전환 범위';
+L['Action Bar Paging Sets'] = '행동 단축바 페이지 전환 세트';
+L['Action Page %d'] = '동작 페이지 %d';
+L['Add this modifier to the ones held, or take it away.'] = '이 조합키를 누른 조합키에 더하거나 뺍니다.';
+L['After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.'] = '%s 버튼을 누르면 다시 누를 때까지 밝게 표시된 버튼의 동작이 바뀝니다. 나머지는 단축키가 유지됩니다.';
+L['Aim'] = '조준';
+L['Aim at enemies with the reticle. Release to target the one it picked.'] = '조준점으로 적을 조준합니다. 놓으면 조준점이 고른 적을 대상으로 지정합니다.';
+L['Aim at friends with the reticle. Release to target the one it picked.'] = '조준점으로 아군을 조준합니다. 놓으면 조준점이 고른 아군을 대상으로 지정합니다.';
+L['An element starts with its type and name. Settings follow as name = value, and only those that differ from the default are listed.'] = '요소는 유형과 이름으로 시작합니다. 그 뒤에 설정을 이름 = 값 형식으로 쓰며, 기본값과 다른 것만 표시됩니다.';
+L['and %d more'] = '외 %d개';
+L['Apply all'] = '모두 적용';
+L['Backpedal Threshold'] = '뒷걸음 임계값';
+L['Bar page'] = '단축바 페이지';
+L['Below this value, your character walks backwards and keeps facing ahead.\nWhen set to zero, always turn around.'] = [[이 값보다 아래로 당기면 캐릭터가 앞을 바라본 채 뒤로 걷습니다.
+0으로 설정하면 항상 몸을 돌립니다.]];
+L['Binding this button carries while the shortcuts binding is held.'] = '단축 동작 단축키를 누르고 있는 동안 이 버튼에 지정되는 단축키입니다.';
+L['Bindings the buttons carry while the shortcuts binding is held.'] = '단축 동작 단축키를 누르고 있는 동안 버튼에 지정되는 단축키입니다.';
+L['Blank'] = '빈 상태';
+L['Both hold buttons are on the left side. Your left hand swaps sets and your right hand presses.'] = '두 누르기 버튼이 모두 왼쪽에 있습니다. 왼손으로 세트를 바꾸고 오른손으로 누릅니다.';
+L['Both Target Holds Open Shortcuts'] = '두 대상 지정 버튼을 함께 누르면 단축 동작 열기';
+L['Bound to'] = '지정 대상';
+L['Choose Binding'] = '단축키 선택';
+L['Choose your features'] = '기능 선택';
+L['Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.'] = '게임 기본값을 포함한 모든 게임패드 단축키를 지웁니다. 메뉴 버튼과 마우스 클릭은 남고, 키보드 단축키는 그대로 둡니다.';
+L['Click'] = '클릭';
+L['Click buttons'] = '클릭 버튼';
+L['Closes the menu or window.'] = '메뉴나 창을 닫습니다.';
+L['ConsolePort has %d settings. Only these differ from the defaults on your gamepad.'] = 'ConsolePort에는 %d개의 설정이 있습니다. 그중 게임패드에서 기본값과 다른 것은 아래 항목뿐입니다.';
+L['ConsolePort has %d settings. Your gamepad uses the default for every one of them, so there is nothing to apply here.'] = 'ConsolePort에는 %d개의 설정이 있습니다. 게임패드는 모두 기본값을 사용하므로 여기서 적용할 것이 없습니다.';
+L['Context'] = '상황';
+L['Controls when pulling the movement stick back turns your character around. Expressed as a fraction of your total movement stick radius.'] = '이동 스틱을 뒤로 당길 때 캐릭터가 몸을 돌리는 시점을 제어합니다. 전체 이동 스틱 반경의 비율로 표현됩니다.';
+L['Custom slot ranges used as paging targets.'] = '페이지 전환 대상으로 사용하는 사용자 정의 슬롯 범위.';
+L['Customizable bindings for your gamepad. Every bar pages as a set.'] = '게임패드용 사용자 지정 단축키. 모든 단축바가 세트로 페이지를 전환합니다.';
+L['Customizable bindings for your gamepad. Only the main bar pages.'] = '게임패드용 사용자 지정 단축키. 주 단축바만 페이지를 전환합니다.';
+L['Detected'] = '감지됨';
+L['Doubled bar of %s'] = '%s의 이중 단축바';
+L['Enemies'] = '적';
+L['Every cable can be moved later in Settings, under Action Bar Paging.'] = '모든 연결선은 나중에 설정의 행동 단축바 페이지 전환에서 옮길 수 있습니다.';
+L['Every element of the layout as text. Edit it, then save to rebuild the action bars from it.'] = '배치의 모든 요소를 텍스트로 보여 줍니다. 편집한 뒤 저장하면 행동 단축바를 다시 구성합니다.';
+L['Face the enemy you want. The one nearest the middle of the cone is picked.'] = '원하는 적을 바라보세요. 원뿔 범위의 중앙에 가장 가까운 적이 선택됩니다.';
+L['Fade out the action bars while the legend is shown.'] = '범례가 표시되는 동안 행동 단축바를 서서히 숨깁니다.';
+L['First hold button'] = '첫 번째 누르기 버튼';
+L['For your %s'] = '%s에 맞춤';
+L['Gamepad Backend'] = '게임패드 백엔드';
+L['Give every button the binding it carries by default.'] = '모든 버튼에 기본 단축키를 지정합니다.';
+L['Held together with Target Friendly, it opens the shortcuts.'] = '아군 대상 지정과 함께 누르면 단축 동작이 열립니다.';
+L['Held together with Target Hostile, it opens the shortcuts.'] = '적 대상 지정과 함께 누르면 단축 동작이 열립니다.';
+L['Hide Action Bars Behind Legend'] = '범례 뒤의 행동 단축바 숨기기';
+L['Highlights the pick. Release to change your target.'] = '선택 대상을 강조 표시합니다. 놓으면 대상이 바뀝니다.';
+L['Hold'] = '누르고 있기';
+L['Hold %s and press %s or %s to change the bar page.'] = '%s 버튼을 누른 채 %s 또는 %s 버튼을 눌러 단축바 페이지를 바꿉니다.';
+L['Hold %s and press up or down to scroll a list.'] = '%s 버튼을 누른 채 위나 아래를 눌러 목록을 스크롤합니다.';
+L['Hold %s and use the d-pad to shift the pointer slightly.'] = '%s 버튼을 누른 채 방향 패드로 포인터를 살짝 옮깁니다.';
+L['Hold and click'] = '누른 채 클릭';
+L['Hold buttons'] = '누르기 버튼';
+L['Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks. Pick a preset, or set each button yourself on the right.'] = '누르기 버튼은 조합키입니다. 하나를 누르고 있으면 모든 버튼이 다른 세트로 바뀝니다. 클릭 버튼은 마우스 클릭입니다. 프리셋을 고르거나 오른쪽에서 버튼을 직접 설정하세요.';
+L['Hold one and the bar shows the spells of that set.'] = '하나를 누르고 있으면 단축바에 해당 세트의 주문이 표시됩니다.';
+L['Hold the button of a ring to show it.'] = '원형 메뉴의 버튼을 누르고 있으면 표시됩니다.';
+L['Hold to continue'] = '길게 눌러 계속';
+L['Hold to go back'] = '길게 눌러 뒤로';
+L['Holding %s'] = '%s 누르는 중';
+L['Holding Target Friendly and Target Hostile at the same time counts as holding the shortcuts binding.'] = '아군 대상 지정과 적 대상 지정을 동시에 누르고 있으면 단축 동작 단축키를 누르고 있는 것으로 간주합니다.';
+L['How fast the stick zooms the camera, in yards per second at full tilt.'] = '스틱이 카메라를 확대/축소하는 속도로, 최대로 기울였을 때의 초당 야드입니다.';
+L['How it works'] = '작동 방식';
+L['How you target'] = '대상 지정 방식';
+L['How your bars change'] = '단축바 전환 방식';
+L['If a line cannot be read, nothing is applied and the line is selected.'] = '읽을 수 없는 줄이 있으면 아무것도 적용되지 않고 그 줄이 선택됩니다.';
+L['In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.'] = '전투 중에는 항상 측면 이동과 뒷걸음을 하여 앞을 계속 바라봅니다. 전투가 아닐 때는 스틱이 가리키는 방향으로 달립니다.';
+L['Keep the binding this button carries now.'] = '이 버튼의 현재 단축키를 유지합니다.';
+L['Keyboard keys'] = '키보드 키';
+L['Keys sent by paddles or remapping software show up here.'] = '패들이나 키 변경 소프트웨어가 보내는 키가 여기에 표시됩니다.';
+L['Layout Text'] = '배치 텍스트';
+L['Left click'] = '좌클릭';
+L['Left stick'] = '왼쪽 스틱';
+L['Left stick click is your left click. Right stick click is your right click.'] = '왼쪽 스틱 클릭은 좌클릭입니다. 오른쪽 스틱 클릭은 우클릭입니다.';
+L['Legend Delay'] = '범례 지연 시간';
+L['Line %d: %s'] = '%d번째 줄: %s';
+L['LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar. LB and RB target friends and enemies, and held together they open the shortcuts.'] = 'LT, RT, 그리고 둘을 함께 누른 상태마다 버튼 8개짜리 단축바가 있습니다. 방향 패드만 쓰면 빠른 단축바입니다. LB와 RB는 아군과 적을 대상으로 지정하며, 함께 누르면 단축 동작이 열립니다.';
+L['Most gamepads play well on the default settings. Some work better with a few of them changed. Continue without applying to keep your own.'] = '대부분의 게임패드는 기본 설정으로도 잘 작동합니다. 일부는 몇 가지를 바꾸면 더 좋습니다. 적용하지 않고 계속하면 현재 설정이 유지됩니다.';
+L['Move both sticks and press each button. Everything the game receives lights up here.'] = '두 스틱을 움직이고 버튼을 하나씩 눌러 보세요. 게임이 받는 모든 입력이 여기에 켜집니다.';
+L['Native'] = '기본 방식';
+L['Never strafes or walks backwards. You always run where the stick points.'] = '측면 이동이나 뒷걸음을 하지 않습니다. 항상 스틱이 가리키는 방향으로 달립니다.';
+L['New abilities'] = '새 능력';
+L['No button changes the bar page yet. Bind %s to change it.'] = '아직 단축바 페이지를 바꾸는 버튼이 없습니다. 바꾸려면 %s 항목을 단축키로 지정하세요.';
+L['No buttons bound. Build your own from scratch.'] = '지정된 버튼이 없습니다. 처음부터 직접 만드세요.';
+L['No free macro slot for %s.'] = '%s에 사용할 빈 매크로 칸이 없습니다.';
+L['none'] = '없음';
+L['None of these has a button yet. Pick one to see how it works and to give it a button.'] = '이 중 버튼이 지정된 것이 없습니다. 하나를 골라 작동 방식을 보고 버튼을 지정하세요.';
+L['Not bound'] = '지정 안 됨';
+L['Not installed'] = '설치 안 됨';
+L['Not moved yet'] = '아직 움직이지 않음';
+L['Nothing held'] = '누른 것 없음';
+L['Now'] = '지금';
+L['Nudge'] = '살짝 이동';
+L['Number of action bar pages the previous and next page bindings step through, starting from the first.'] = '이전/다음 페이지 단축키로 첫 페이지부터 넘겨 볼 수 있는 행동 단축바 페이지 수.';
+L['Off after reload'] = '다시 불러온 후 꺼짐';
+L['On'] = '켜짐';
+L['One bar for each stance or form'] = '태세 또는 변신마다 단축바 하나';
+L['One hold button under each index finger. Your bumpers stay free for other bindings.'] = '양쪽 검지 아래에 누르기 버튼이 하나씩 있습니다. 범퍼는 다른 단축키용으로 남습니다.';
+L['One set of bars. Only the main bar changes, for stances, vehicles and possession.'] = '단축바 세트 하나입니다. 태세, 탈것, 빙의에 따라 주 단축바만 바뀝니다.';
+L['Open a menu'] = '메뉴 열기';
+L['Opens the menu of an item or spell.'] = '아이템이나 주문의 메뉴를 엽니다.';
+L['Original'] = '오리지널';
+L['Paddles %d to %d as keys'] = '패들 %d~%d을 키로 사용';
+L['Pages'] = '페이지';
+L['Paging rules of action bars.'] = '행동 단축바의 페이지 전환 규칙.';
+L['Pick a starting layout'] = '시작 배치 선택';
+L['Pick a style or set the two angles yourself. Highlight a style and move the left stick to try it.'] = '스타일을 고르거나 두 각도를 직접 설정하세요. 스타일을 강조 표시한 채 왼쪽 스틱을 움직여 시험해 보세요.';
+L['Pick your gamepad'] = '게임패드 선택';
+L['Picks a friend near you, then the next one along.'] = '가까운 아군을 선택하고, 다시 누르면 다음 아군을 선택합니다.';
+L['Picks the enemy nearest the middle of your view, then the next one along.'] = '화면 중앙에 가장 가까운 적을 선택하고, 다시 누르면 다음 적을 선택합니다.';
+L['Pings, your buffs, loot rolls and items, on one button.'] = '핑, 강화 효과, 전리품 굴림, 아이템을 버튼 하나에 모았습니다.';
+L['Place a spell'] = '주문 배치';
+L['Press'] = '누르기';
+L['Press %s or %s to change the bar page.'] = '%s 또는 %s 버튼을 눌러 단축바 페이지를 바꿉니다.';
+L['Press it with the cursor on a spell or item, then choose Place on action bar.'] = '주문이나 아이템에 커서를 두고 누른 다음, 행동 단축바에 배치를 선택하세요.';
+L['Press it with the cursor on an item or spell to put it on a ring.'] = '아이템이나 주문에 커서를 두고 누르면 원형 메뉴에 넣습니다.';
+L['Press it with the cursor on an item or spell to see what you can do with it.'] = '아이템이나 주문에 커서를 두고 누르면 할 수 있는 작업이 표시됩니다.';
+L['Press the buttons shown on your target.'] = '대상에 표시된 버튼을 누르세요.';
+L['Press the shortcuts binding once to turn shortcuts on and again to turn them off, in place of holding it.'] = '단축 동작 단축키를 누르고 있는 대신, 한 번 누르면 켜고 다시 누르면 끕니다.';
+L['Quick menu'] = '빠른 메뉴';
+L['Range'] = '사거리';
+L['Recommended as the main targeting button for most players.'] = '대부분의 플레이어에게 주 대상 지정 버튼으로 권장합니다.';
+L['Recommended settings'] = '권장 설정';
+L['Replace your gamepad bindings and action bar paging with %s?'] = '게임패드 단축키와 행동 단축바 페이지 전환을 %s(으)로 바꿀까요?';
+L['Right click'] = '우클릭';
+L['Right stick'] = '오른쪽 스틱';
+L['Right stick click is your left click. Left stick click is your right click.'] = '오른쪽 스틱 클릭은 좌클릭입니다. 왼쪽 스틱 클릭은 우클릭입니다.';
+L["Same buttons as the game's own gamepad mode. LT and RT hold your spell bars."] = '게임 자체 게임패드 모드와 같은 버튼 구성입니다. LT와 RT를 누르면 주문 단축바가 나옵니다.';
+L['Scroll'] = '스크롤';
+L['Second hold button'] = '두 번째 누르기 버튼';
+L['Seconds the shortcuts are held before the legend appears. A quick press shows nothing.'] = '단축 동작을 누르고 있은 후 범례가 나타나기까지의 시간(초). 빠르게 누르면 아무것도 표시되지 않습니다.';
+L['Set button'] = '버튼 설정';
+L['Sets every line on the right at once.'] = '오른쪽의 모든 줄을 한 번에 설정합니다.';
+L['Settings of features that are off are set as well.'] = '꺼져 있는 기능의 설정도 함께 적용됩니다.';
+L['Shortcut on %s'] = '%s의 단축 동작';
+L['Shortcuts'] = '단축 동작';
+L['Show Legend'] = '범례 표시';
+L['Show what each button does while shortcuts are held.'] = '단축 동작을 누르고 있는 동안 각 버튼의 기능을 표시합니다.';
+L['Show what the action buttons hold on this bar page. The bars stay on the page they are on.'] = '이 단축바 페이지에서 행동 버튼에 담긴 것을 보여 줍니다. 단축바는 현재 페이지에 그대로 있습니다.';
+L['Shows the units of your group in a ring.'] = '파티원의 유닛을 원형 메뉴로 표시합니다.';
+L['Spells and items go on the other buttons. Each hold button gives you another set.'] = '주문과 아이템은 다른 버튼에 넣습니다. 누르기 버튼마다 세트가 하나씩 더 생깁니다.';
+L['Spells go to the unit under the cursor while your target stays.'] = '대상은 그대로 둔 채 커서 아래 유닛에게 주문을 시전합니다.';
+L['Squared'] = '사각형';
+L['Stance bars'] = '태세 단축바';
+L['Stance or form'] = '태세 또는 변신';
+L['Stays as it is'] = '그대로 유지';
+L['Step from the last page to the first, and from the first page to the last.'] = '마지막 페이지에서 첫 페이지로, 첫 페이지에서 마지막 페이지로 넘어갑니다.';
+L['Steps between the buttons of every open window. The cursor appears when a window opens.'] = '열린 모든 창의 버튼 사이를 이동합니다. 창이 열리면 커서가 나타납니다.';
+L['Stick in green: you keep facing ahead and strafe.'] = '스틱이 초록색 범위: 앞을 바라본 채 측면 이동합니다.';
+L['Stick in red: you turn and run that way.'] = '스틱이 빨간색 범위: 몸을 돌려 그쪽으로 달립니다.';
+L['Stick pulled back a little, in blue: you back up.'] = '스틱을 살짝 뒤로 당긴 파란색 범위: 뒷걸음칩니다.';
+L['Stick that zooms the camera in and out while shortcuts are held.'] = '단축 동작을 누르고 있는 동안 카메라를 확대/축소하는 스틱.';
+L['Strafes up to 115 degrees to each side, then turns to run where the stick points.'] = '양쪽 115도까지는 측면 이동하고, 그 이상은 몸을 돌려 스틱이 가리키는 방향으로 달립니다.';
+L['Suggestions'] = '추천 단어';
+L['Suited to healing in a party of five.'] = '5인 파티의 치유에 적합합니다.';
+L['Suited to healing in a raid.'] = '공격대 치유에 적합합니다.';
+L['Talks to, loots or uses what you are facing, without aiming at it.'] = '조준하지 않고 바라보는 대상과 대화하거나, 전리품을 얻거나, 사용합니다.';
+L['Tap'] = '탭';
+L['Tap Target Hold to Cycle'] = '탭: 대상 지정 버튼으로 순환';
+L['Test your gamepad'] = '게임패드 테스트';
+L['The %s stick zooms.'] = '%s 스틱으로 확대/축소합니다.';
+L['The bar shows other buttons while this holds.'] = '이 상태인 동안 단축바에 다른 버튼이 표시됩니다.';
+L['The bar shows the buttons of the vehicle.'] = '단축바에 탈것의 버튼이 표시됩니다.';
+L['The bar shows the spells of that stance or form.'] = '단축바에 해당 태세 또는 변신의 주문이 표시됩니다.';
+L['The bar swaps to its buttons on that page.'] = '단축바가 해당 페이지의 버튼으로 바뀝니다.';
+L['The bar this modifier has to itself. It combines with nothing else.'] = '이 조합키 전용 단축바입니다. 다른 것과 조합되지 않습니다.';
+L['The d-pad moves it from frame to frame.'] = '방향 패드로 커서를 프레임 사이에서 옮깁니다.';
+L["The game's own gamepad targeting: a reticle for enemies on one button."] = '게임 자체의 게임패드 대상 지정: 버튼 하나로 적을 겨누는 조준점.';
+L["The game's own gamepad targeting: a reticle for friends on one button."] = '게임 자체의 게임패드 대상 지정: 버튼 하나로 아군을 겨누는 조준점.';
+L['The layout cannot be rebuilt in combat.'] = '전투 중에는 배치를 다시 구성할 수 없습니다.';
+L['The main action of what the cursor is on.'] = '커서가 있는 곳의 주 동작.';
+L['The paging rules of the starting layout page every gamepad bar with the set.'] = '시작 배치의 페이지 전환 규칙은 모든 게임패드 단축바를 세트로 전환합니다.';
+L['The rest stay on their defaults. Every setting is in the Settings tab, where it can be changed at any time.'] = '나머지는 기본값을 유지합니다. 모든 설정은 설정 탭에 있으며 언제든 바꿀 수 있습니다.';
+L['The second action, such as using an item.'] = '아이템 사용 같은 보조 동작.';
+L['These arrive as keyboard keys. Bind them as keys, or map them to gamepad buttons outside the game.'] = '이 입력은 키보드 키로 들어옵니다. 키로 지정하거나, 게임 밖에서 게임패드 버튼에 매핑하세요.';
+L['This binds your buttons. Every button can be changed later.'] = '버튼에 단축키를 지정합니다. 모든 버튼은 나중에 바꿀 수 있습니다.';
+L['This button keeps its own binding while shortcuts are held.'] = '단축 동작을 누르고 있는 동안에도 이 버튼은 자체 단축키를 유지합니다.';
+L['This sets the button icons on screen. It does not change how your gamepad works.'] = '화면에 표시되는 버튼 아이콘을 설정합니다. 게임패드의 작동 방식은 바뀌지 않습니다.';
+L['Tilt the stick toward a slot, then release the button to use it.'] = '스틱을 칸 쪽으로 기울인 다음 버튼을 놓아 사용합니다.';
+L['Tilt the stick toward a unit, then release to target it.'] = '스틱을 유닛 쪽으로 기울인 다음 놓아 대상으로 지정합니다.';
+L['Toggle'] = '전환';
+L['Toggle Shortcuts'] = '단축 동작 전환';
+L['Try another backend if buttons on your device are missing or merged, such as the halves of a touchpad. Reconnect the device or restart the game if the change does not take effect.'] = '터치패드의 두 부분처럼 장치의 버튼이 빠지거나 합쳐져 있으면 다른 백엔드를 사용해 보세요. 변경 사항이 적용되지 않으면 장치를 다시 연결하거나 게임을 다시 시작하세요.';
+L['Turn off the features you do not want. Each one can be changed later in Settings.'] = '원하지 않는 기능은 끄세요. 각 기능은 나중에 설정에서 바꿀 수 있습니다.';
+L['Turn on or off'] = '켜기/끄기';
+L['Type with the sticks and the face buttons.'] = '스틱과 전면 버튼으로 입력합니다.';
+L['Unit frames'] = '유닛 프레임';
+L['Use this gamepad'] = '이 게임패드 사용';
+L['Use this layout'] = '이 배치 사용';
+L['Use this look'] = '이 모양 사용';
+L['Use this preset'] = '이 프리셋 사용';
+L['Use this style'] = '이 스타일 사용';
+L['Vehicle bar'] = '탈것 단축바';
+L['What each button does on its own.'] = '각 버튼 단독의 기능.';
+L['What each button does when the modifiers are pressed in this order.'] = '조합키를 이 순서로 눌렀을 때 각 버튼의 기능.';
+L['What each button does while this is held.'] = '이것을 누르고 있는 동안 각 버튼의 기능.';
+L['What you can interact with is highlighted when in range.'] = '상호작용할 수 있는 것은 사거리 안에 있으면 강조 표시됩니다.';
+L['Which input backend the game reads your gamepad through.'] = '게임이 게임패드를 읽는 데 사용하는 입력 백엔드.';
+L['While %s is held, the bright buttons do something else. The rest keep their binding.'] = '%s 버튼을 누르고 있는 동안 밝게 표시된 버튼의 동작이 바뀝니다. 나머지는 단축키가 유지됩니다.';
+L['With %s'] = '%s 사용 시';
+L['Words appear as you type. Pick one to finish the word.'] = '입력하면 단어가 나타납니다. 하나를 골라 단어를 완성하세요.';
+L['Wrap Around Pages'] = '페이지 순환';
+L['Your bars come in three sets. Changing the bar page swaps every button to the next set.'] = '단축바는 세 세트로 되어 있습니다. 단축바 페이지를 바꾸면 모든 버튼이 다음 세트로 바뀝니다.';
+L['Your bars on the left, what they change to on the right.'] = '왼쪽은 내 단축바, 오른쪽은 바뀌는 단축바입니다.';
+L['Your buttons can show other spells without any rebinding. A cable runs from a bar to what it shows instead, and its label says when.'] = '단축키를 다시 지정하지 않아도 버튼에 다른 주문을 표시할 수 있습니다. 연결선은 단축바에서 대신 표시되는 것으로 이어지며, 라벨은 그 시점을 알려 줍니다.';
+L['Your buttons will look like this'] = '버튼이 이렇게 표시됩니다';
+L['Your layout put %d of these on a button. Pick one to see how it works and to give it a button.'] = '배치에서 이 중 %d개를 버튼에 지정했습니다. 하나를 골라 작동 방식을 보고 버튼을 지정하세요.';
+L['Your own angles. They match none of the three styles.'] = '직접 설정한 각도입니다. 세 가지 스타일 중 어느 것과도 다릅니다.';
+L['Your own click buttons. They match neither preset.'] = '직접 설정한 클릭 버튼입니다. 두 프리셋 중 어느 것과도 다릅니다.';
+L['Your own hold buttons. They match neither preset.'] = '직접 설정한 누르기 버튼입니다. 두 프리셋 중 어느 것과도 다릅니다.';
+L['Your target changes.'] = '대상이 바뀝니다.';
+L['Zoom'] = '확대/축소';
+L['Zoom Speed'] = '확대/축소 속도';
+L['Zoom Stick'] = '확대/축소 스틱';
+L['%s to %s'] = '%s ~ %s';
+L['Add'] = '추가';
+L['Apply'] = '적용';
+L['Back'] = '뒤로';
+L['Both'] = '동시에';
+L['Cast'] = '시전';
+L['Combat'] = '전투';
+L['Friends'] = '아군';
+L['Look'] = '모양';
+L['Loot'] = '전리품';
+L['Overview'] = '개요';
+L['Page %d'] = '%d 페이지';
+L['Release'] = '놓기';
+L['Select'] = '선택';
+L['Settings'] = '설정';
+L['Test'] = '테스트';
+L['Travel'] = '이동';

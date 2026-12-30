@@ -723,6 +723,10 @@ function Radial:GetIndexForStickPosition(x, y, len, size)
 	return len and len >= self.VALID_VEC_LEN and index or nil, index;
 end
 
+function Radial:IsFocusFrame(frame)
+	return Dispatcher.focusFrame == frame;
+end
+
 function Radial:ToggleFocusFrame(frame, enabled)
 	if enabled then
 		Dispatcher:SetFocus(frame)

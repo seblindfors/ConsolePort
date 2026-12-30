@@ -47,16 +47,15 @@ end
 ---------------------------------------------------------------
 -- This is a special iterator that returns a table in reverse order,
 -- or by "intuitive" modifier order. E.g. Shift comes before Ctrl.
-local mIndex = setmetatable({
-	['']                = 1;
-	['SHIFT-']          = 2;
-	['CTRL-']           = 3;
-	['ALT-']            = 4;
-	['CTRL-SHIFT-']     = 5;
-	['ALT-SHIFT-']      = 6;
-	['ALT-CTRL-']       = 7;
-	['ALT-CTRL-SHIFT-'] = 8;
-}, {__index = function() return 9 end})
+local mOrder = {
+	'', 'SHIFT-', 'CTRL-', 'ALT-', 'CTRL-SHIFT-', 'ALT-SHIFT-', 'ALT-CTRL-', 'ALT-CTRL-SHIFT-';
+};
+local mIndex = setmetatable(tInvert(mOrder), {__index = function() return 9 end})
+
+-- @return iterator : index and prefix of every modifier combination, in that order
+db.table.mipairs = function()
+	return ipairs(mOrder)
+end;
 
 db.table.mpairs = function(t)
 	return db.table.spairs(t, function(t, a, b)

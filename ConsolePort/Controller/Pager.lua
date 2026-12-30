@@ -28,6 +28,54 @@ Pager:WrapScript(Pager, 'PreClick', (([[
 ]]):gsub('press', CPAPI.ActionTypePress):gsub('release', CPAPI.ActionTypeRelease)))
 
 ---------------------------------------------------------------
+-- Page turn
+---------------------------------------------------------------
+local PageTurn = Mixin(CreateFrame('Button', '$parentPageTurn', ConsolePort,
+	'SecureActionButtonTemplate, SecureHandlerBaseTemplate'), CPAPI.SecureEnvironmentMixin)
+
+PageTurn:RegisterForClicks('AnyUp', 'AnyDown')
+PageTurn:SetAttribute(CPAPI.ActionUseOnKeyDown, true)
+PageTurn:Run([[
+	DELTA = newtable();
+	DELTA.Next, DELTA.Previous = 1, -1;
+]])
+
+PageTurn:CreateEnvironment({
+	-----------------------------------------------------------
+	-- @param delta : pages to step
+	-- @return page : action page to show, nil at an end without wrap
+	GetPage = [[
+		local delta = ...;
+		local count = self:GetAttribute('count') or 1;
+		local page  = math.min(GetActionBarPage(), count) + delta;
+		if ( page >= 1 and page <= count ) then
+			return page;
+		end
+		if self:GetAttribute('wrap') then
+			return ( page < 1 ) and count or 1;
+		end
+	]];
+})
+
+PageTurn:Wrap('PreClick', (([[
+	local delta = DELTA[button];
+	local page  = down and delta and self::GetPage(delta)
+	self:SetAttribute('press', page and 'actionbar' or nil)
+	self:SetAttribute('action', page or nil)
+]]):gsub('press', CPAPI.ActionTypePress)))
+
+function PageTurn:OnDataLoaded()
+	self:SetAttribute('count', db('pageTurnCount'))
+	self:SetAttribute('wrap',  db('pageTurnWrap'))
+end
+
+db:RegisterSafeCallbacks(PageTurn.OnDataLoaded, PageTurn,
+	'OnDataLoaded',
+	'Settings/pageTurnCount',
+	'Settings/pageTurnWrap'
+);
+
+---------------------------------------------------------------
 -- Action page driver
 ---------------------------------------------------------------
 -- The main bar's rules resolve to a page. With no rule in

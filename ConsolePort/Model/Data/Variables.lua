@@ -28,6 +28,11 @@ db:Register('Variables', CPAPI.Callable({
 		desc = 'Custom slot ranges used as paging targets.';
 		hide = true;
 	};
+	barWiringSets = _{Bool(false);
+		name = 'Action Bar Paging Sets';
+		desc = 'The paging rules of the starting layout page every gamepad bar with the set.';
+		hide = true;
+	};
 	classFileOverride = _{String(nil);
 		name = 'Override Class File';
 		desc = 'Override class theme for interface styling.';
@@ -146,6 +151,11 @@ db:Register('Variables', CPAPI.Callable({
 	trgtAnyTabTarget = _{Map(1, {[0] = OFF, [1] = 'Hostile', [2] = 'Friendly'});
 		name = 'Target Any Tab Targeting';
 		desc = 'Pressing Target Any (Hold) first selects the nearest enemy or friend. The reticle then adjusts the pick while held.';
+		hide = not C_GamepadTargeting or nil;
+	};
+	trgtHoldTap = _{Bool(true);
+		name = 'Tap Target Hold to Cycle';
+		desc = 'A short press of Target Friendly (Hold) or Target Hostile (Hold) selects the nearest friend or enemy. A longer hold only aims.';
 		hide = not C_GamepadTargeting or nil;
 	};
 	--------------------------------------------------------------------------------------------------------
@@ -490,6 +500,14 @@ db:Register('Variables', CPAPI.Callable({
 	--------------------------------------------------------------------------------------------------------
 	_( ACTIONBARS_LABEL, SETTING_GROUP_GAMEPLAY ); -- Action Bars
 	--------------------------------------------------------------------------------------------------------
+	pageTurnCount = _{Range(CPAPI.IsCamelotVersion and 3 or 2, 1, 2, 6);
+		name = 'Pages';
+		desc = 'Number of action bar pages the previous and next page bindings step through, starting from the first.';
+	};
+	pageTurnWrap = _{Bool(true);
+		name = 'Wrap Around Pages';
+		desc = 'Step from the last page to the first, and from the first page to the last.';
+	};
 	bindingShowExtraBars = _{Bool(false);
 		name = 'Show All Action Bars';
 		desc = 'Show bonus bar configuration for characters without stances.';
@@ -511,6 +529,46 @@ db:Register('Variables', CPAPI.Callable({
 		note = 'Requires reload.';
 		hide = CPAPI.IsClassicEraVersion;
 		advd = true;
+	};
+	--------------------------------------------------------------------------------------------------------
+	_( 'Shortcuts', SETTING_GROUP_GAMEPLAY );
+	--------------------------------------------------------------------------------------------------------
+	shortcuts = _{String(nil);
+		name = 'Shortcuts';
+		desc = 'Bindings the buttons carry while the shortcuts binding is held.';
+		hide = true;
+	};
+	shortcutsToggle = _{Bool(false);
+		name = 'Toggle Shortcuts';
+		desc = 'Press the shortcuts binding once to turn shortcuts on and again to turn them off, in place of holding it.';
+	};
+	shortcutsChord = _{Bool(true);
+		name = 'Both Target Holds Open Shortcuts';
+		desc = 'Holding Target Friendly and Target Hostile at the same time counts as holding the shortcuts binding.';
+		hide = not C_GamepadTargeting or nil;
+	};
+	shortcutsZoomStick = _{Map('Camera', {[0] = OFF, Movement = 'Movement', Camera = 'Camera'});
+		name = 'Zoom Stick';
+		desc = 'Stick that zooms the camera in and out while shortcuts are held.';
+	};
+	shortcutsZoomSpeed = _{Range(20, 5, 5, 100);
+		name = 'Zoom Speed';
+		desc = 'How fast the stick zooms the camera, in yards per second at full tilt.';
+		deps = { shortcutsZoomStick = function(value) return value ~= 0 end };
+	};
+	shortcutsLegend = _{Bool(true);
+		name = 'Show Legend';
+		desc = 'Show what each button does while shortcuts are held.';
+	};
+	shortcutsLegendDelay = _{Range(0.2, 0.05, 0, 1);
+		name = 'Legend Delay';
+		desc = 'Seconds the shortcuts are held before the legend appears. A quick press shows nothing.';
+		deps = { shortcutsLegend = true };
+	};
+	shortcutsLegendHideBars = _{Bool(true);
+		name = 'Hide Action Bars Behind Legend';
+		desc = 'Fade out the action bars while the legend is shown.';
+		deps = { shortcutsLegend = true };
 	};
 	--------------------------------------------------------------------------------------------------------
 	_( BINDINGS_OPT, SETTING_GROUP_GAMEPLAY ); -- Bindings

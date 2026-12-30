@@ -13,8 +13,10 @@ L.DESC_INTERACT               = '與軟目標互動、攻擊敵方目標或拾�
 L.DESC_OPENALLBAGS            = '打開/關閉所有背包。'; -- en:4a74797f
 L.DESC_RING_TARGET            = '以環形顯示你的單位池，讓你可以使用徑向搖桿選擇目標單位。'; -- en:294b636e
 L.DESC_TARGET_ANY             = '按住以用準星瞄準任意單位，無論友方還是敵方。放開時選擇準星選中的單位。'; -- en:80342d8d
-L.DESC_TARGET_FRIENDLY        = '按住以用準星瞄準友方單位。未選擇就放開時，若遊戲選項已開啟，則選擇最近的友方。'; -- en:a07c46a4
-L.DESC_TARGET_HOSTILE         = '按住以用準星瞄準敵方單位。未選擇就放開時，若遊戲選項已開啟，則選擇最近的敵方。'; -- en:0772559e
+L.DESC_SHORTCUTS              = '按住時，一組按鍵會執行其他綁定，例如上一頁和下一頁快捷列，並且一個搖桿可縮放鏡頭。這組按鍵在設定中選擇。'; -- en:96e70726
+L.DESC_TARGETNEARESTFRIEND    = '在你附近的友方玩家和角色之間切換。'; -- en:fe545284
+L.DESC_TARGET_FRIENDLY        = '按住以用準星瞄準友方單位。短按選擇最近的友方。與「選擇敵方目標」一同按住時，開啟快捷操作。'; -- en:2a10707f
+L.DESC_TARGET_HOSTILE         = '按住以用準星瞄準敵方單位。短按選擇最近的敵方。與「選擇友方目標」一同按住時，開啟快捷操作。'; -- en:a0bc0385
 L.DESC_TOGGLEWORLDMAP_CLASSIC = '顯示/關閉世界地圖。'; -- en:00548e70
 L.DESC_TOGGLEWORLDMAP_RETAIL  = '顯示/關閉世界地圖和任務日誌。'; -- en:621a94e8
 L.FORMAT_HOLD_BINDING         = '%s（按住）'; -- en:c3ecd1b3
@@ -22,6 +24,8 @@ L.FORMAT_RING_NUMERICAL       = '|cFF00FFFF%s|r 環'; -- en:68d18518
 L.NAME_EASY_MOTION            = '目標單位框架（按住）'; -- en:e6f0c131
 L.NAME_INSPECT                = '觀察'; -- en:18ca87af
 L.NAME_INTERACT               = '智慧互動'; -- en:482c925f
+L.NAME_PAGE_NEXT              = '下一頁'; -- en:5e92f5f1
+L.NAME_PAGE_PREVIOUS          = '上一頁'; -- en:27e16676
 L.NAME_QUICK_MENU             = '快捷菜單'; -- en:ed9a0668
 L.NAME_RAID_CURSOR_FOCUS      = '團隊光標(焦點)'; -- en:d350d370
 L.NAME_RAID_CURSOR_TARGET     = '團隊光標（目標）'; -- en:8182d5d5
@@ -30,6 +34,7 @@ L.NAME_RING_MENU              = '菜單環'; -- en:8d7e5939
 L.NAME_RING_PET               = '寵物環'; -- en:8dab5a0e
 L.NAME_RING_TARGET            = '目標環（按住）'; -- en:59e8a9cb
 L.NAME_RING_UTILITY           = '工具環'; -- en:96bc880d
+L.NAME_SHORTCUTS              = '快捷操作（按住）'; -- en:6a063f5e
 L.NAME_TARGET_ANY             = '選擇任意目標（按住）'; -- en:a8e90f6e
 L.NAME_TARGET_FRIENDLY        = '選擇友方目標（按住）'; -- en:02e85141
 L.NAME_TARGET_HOSTILE         = '選擇敵方目標（按住）'; -- en:bc8d3927
@@ -58,178 +63,11 @@ L.ACTIONBAR_MAIN_DESC = [[主動作條是你放置循環技能和其他常用動
 L.ACTIONBAR_PAGE_MISMATCH_DESC = [[由於動作條系統最初的設計方式，動作條的實際页码并不總是與顯示的名称匹配。
 
 如果你没有使用自定義動作页面解決方案，可以忽略此差异。两者都顯示以供參考。]]; -- en:9fd917fd
-L.ADD_NEW_RING_TEXT = [[|cFFFFFF00創建新環|r
-请為新環選擇一個名称：]]; -- en:00af872a
 L.CLEAR_RING_TEXT = [[|cFFFFFF00清空 %s|r
 你確定要清空此環吗？]]; -- en:ebc807d8
-L.CONTROLS_GAMEPAD_TESTER_ACTION = [[
-	如果没有检测到输入，测試將在幾秒後自動過期。
-]]; -- en:0f591dc7
-L.CONTROLS_GAMEPAD_TESTER_DESC = [[
-	使用测試工具來驗證你的手柄是否正常工作。
-
-	测試將要求你按下手柄上的按鈕并移動轴，
-	以確保所有按鈕和传感器按预期工作。
-
-	故障排除：
-
-	- 確保你的手柄已连接并被操作系統識別。
-
-	- 检查是否有冲突的软件可能干扰你的設備，
-	例如 Windows 上後台运行的 Steam。
-
-	- 如果使用掌上电腦，请確保設備在控製中心中設置為游戏模式。
-	桌面模式將无法正常工作。
-
-	- 更新驱動程序并安裝手柄所需的任何软件。
-]]; -- en:fd1ed2f5
-L.CONTROLS_GENERAL_INFO = [[
-	選擇你偏好的控製方案。
-]]; -- en:3f779845
-L.CONTROLS_MODIFIERS_CUSTOM = [[
-	使用自定義修飾鍵設置。
-
-	建議將修飾鍵設置在肩鍵或扳機上，因為它們是手柄上最容易访問的按鈕。
-]]; -- en:964cdf45
-L.CONTROLS_MODIFIERS_DESC = [[
-	修飾鍵在快捷鍵集之間切換，并模拟鍵盤控製鍵（Shift、Ctrl、Alt）。
-
-	按住修飾鍵將临時切換你的快捷鍵到另一個集合，扩展你的可用操作。
-
-	修飾鍵可以被點擊 — 快速按下并釋放 — 以執行常規快捷鍵。
-
-	它們也可以相互組合；使用两個修飾鍵總共可以访問四個快捷鍵集，
-	三個修飾鍵可以提供八個快捷鍵集。
-
-	對於大多數玩家來說，两個修飾鍵就足以拥有一個舒适的快捷鍵集，
-	而不會增加太多複杂性。
-]]; -- en:b083ec08
-L.CONTROLS_MODIFIERS_LEFT = [[
-	使用左手修飾鍵，將移動和快捷鍵集切換保持在手柄的左侧。
-
-	為左右手分配單独的角色可能有助於人體工程學和协調性。
-]]; -- en:507e5d94
-L.CONTROLS_MODIFIERS_TRIGGERS = [[
-	使用两個扳機作為修飾鍵，將你的快捷鍵在左右两侧之間分開。
-
-	如果你正在从 FFXIV 過渡過來，或者你偏好十字栏的心智模型，這可能會有所帮助。
-]]; -- en:70401fbd
-L.CONTROLS_MOUSE_BUTTONS_DESC = [[
-	鼠標按鍵可以被模拟，以提供類似鼠標的功能。
-
-	在某些情况下這些快捷鍵是至關重要的，例如確認地面上的法術放置、
-	在人群中精確選擇目標，以及一些小眾的界面操作。
-
-	它們可以與修飾鍵組合，以進一步複製鼠標的功能。
-
-	這些按鈕還用於切換光標，光標可以有三種不同的狀態：
-
-	- 自由：你可以使用手柄在屏幕上移動光標。
-
-	- 居中：光標固定在屏幕中央，用於瞄准對象和角色
-	以及在地面上放置法術。
-
-	- 隐藏：光標仍居中，但在屏幕上不可見。其位置由一個准星指示。
-]]; -- en:e088d19f
-L.CONTROLS_MOUSE_CUSTOM = [[
-	使用自定義鼠標按鍵設置。
-
-	《魔兽世界》以两種独立、大多隐藏的方式處理鼠標按鍵。
-
-	- 當你點擊游戏界面（如按鈕或菜單）時，界面只對
-	鼠標點擊作出反應，這可以由手柄模拟。
-
-	- 當你點擊游戏世界中的东西（如選擇目標或交互）時，它使用常規的快捷鍵。
-
-	強烈建議將這些操作放在一起，以承担與鼠標相同的角色。
-]]; -- en:3e862670
-L.CONTROLS_MOUSE_INVERTED = [[
-	使用反轉的鼠標按鍵快捷鍵。
-
-	使用左摇杆在居中和隐藏光標模式之間切換，以及進行右鍵單擊。
-
-	使用右摇杆切換自由光標模式，以及進行左鍵單擊。
-]]; -- en:16d3d6d2
-L.CONTROLS_MOUSE_REGULAR = [[
-	使用常規的鼠標按鍵快捷鍵。
-
-	使用左摇杆切換自由光標模式，以及進行左鍵單擊。
-
-	使用右摇杆在居中和隐藏光標模式之間切換，以及進行右鍵單擊。
-]]; -- en:75e9f21b
-L.CONTROLS_MOVEMENT_BALANCED_DESC = [[
-	平衡移動是坦克和跟随移動之間的折衷。
-
-	在戰斗和旅行中，此配置將在每個方向橫移最多 115 度，
-	這意味着你在侧向移動時仍然面向前方。
-
-	如果你將摇杆進一步向下移動，你的角色將過渡到跟随你的移動方向。
-	查看角色的頭部以了解他們面對的方向。
-
-	115 度是在不损失任何移動速度的情况下提供最大覆盖範圍的最佳點。
-]]; -- en:3355743a
-L.CONTROLS_MOVEMENT_DESC = [[
-	可以根據你的游戏风格自定義移動控製。
-
-	手柄使用模拟移動，這意味着你可以朝任何方向奔跑，
-	并通過改變施加在摇杆上的压力來步行。
-
-	游戏在很大程度上依赖橫移作為機製，
-	你在面對不同方向的同時侧向移動。
-
-	你可以自定義你的角色何時在橫移和
-	轉向面對你的移動方向之間過渡。
-
-	高亮其中一種配置并移動你的左摇杆
-	以测試它。
-]]; -- en:9d22c4f0
-L.CONTROLS_MOVEMENT_FOLLOW_DESC = [[
-	「跟随」移動專注於跟随你正在移動的方向。
-
-	在戰斗和旅行中，此配置將永遠不會橫移，
-	也永遠不會向後行走。
-
-	這對於經常或總是使用單摇杆配置的玩家可能很有用。
-]]; -- en:45773d56
-L.CONTROLS_MOVEMENT_TANK_DESC = [[
-	坦克移動專注於在戰斗中保持面向前方的位置。
-
-	在戰斗中，此配置將始終橫移，并向後行走以保持面向前方。
-
-	在旅行期間，此配置將始終跟随移動方向。
-]]; -- en:9fcbcaaf
-L.DEFAULTS_BINDINGS_EMPTY_DESC = [[
-	从空白開始。
-
-	此操作將清除你所有當前的手柄快捷鍵，包括暴雪的默認設置，
-	以便你可以从頭開始設置快捷鍵。
-
-	此操作不會覆盖或干扰現有的鍵盤快捷鍵，
-	但请記住，動作條在两者之間是共享的。
-
-	如果你計劃在鍵盤和手柄之間切換，建議更改你的
-	手柄快捷鍵，而不是在動作條上移動技能。
-]]; -- en:51053386
-L.DEFAULTS_BINDINGS_PRESET_DESC = [[
-	應用推荐的快捷鍵。
-
-	這些快捷鍵基於你之前的選擇，應該可以為你的手柄設置提供一個良好的起點。你随時可以更改它們。
-
-	此操作不會覆盖或干扰現有的鍵盤快捷鍵，
-	但请記住，動作條在两者之間是共享的。
-
-	如果你計劃在鍵盤和手柄之間切換，建議更改你的
-	手柄快捷鍵，而不是在動作條上移動技能。
-]]; -- en:6ac789b1
-L.DEFAULTS_GENERAL_INFO = [[
-	通過應用手柄的推荐設置和快捷鍵來完成設置。
-]]; -- en:c436023e
 L.DEFAULTS_SETTINGS_APPLIED = [[
 	你的手柄類型 (%s) 的推荐設置已應用。
 ]]; -- en:16be45b5
-L.DEFAULTS_SETTINGS_DESC = [[
-	為你的手柄類型 (%s) 應用推荐設置：
-]]; -- en:15a4050f
 L.DEFAULTS_SETTINGS_NOTWEAK = [[
 	你的手柄類型 (%s) 没有任何推荐設置可應用。
 ]]; -- en:067a8a20
@@ -445,15 +283,6 @@ L.EXPORT_DATA_TEXT = [[
 
 使用 %s 複製字符串。
 ]]; -- en:1741e6a6
-L.GFX_GENERAL_INFO = [[
-	選擇與你的手柄外觀最接近的手柄圖形。
-
-	選擇圖形不會改變手柄的工作方式，它只會改變界面的外觀。
-
-	圖形用於顯示當前哪些按鈕绑定了哪些操作，并為你的手柄布局提供視覺參考。
-
-	根據你的選擇，會提供一些可選的設置建議。
-]]; -- en:54457360
 L.IMPORT_DATA_TEXT = [[
 
 |cFFFFFF00导入|r
@@ -509,16 +338,6 @@ L.RING_MENU_DESC = [[創建你自己的環形菜單，你可以在其中添加�
 默認環或 |CFF00FF00工具環|r 具有特殊屬性，可以幫你使用任務物品或其他交互物品，並且不是靜態的。它將根據需要自動添加和移除物品。
 
 如果你想創建一個在輸出循環中用到的環，強烈建議使用自定義環而不是工具環。]]; -- en:39d4577b
-L.SELECTED_RING_TEXT = [[這是你當前選擇的環。
-當你按住快捷鍵時，所有你選擇的能力將以環的形式顯示在屏幕上。
-
-將你控制鏡頭用的搖桿（一般為右搖桿）向你要使用的能力或物品的方向傾斜，然後施放快捷鍵以確認。]]; -- en:2cdfa5d3
-L.SET_RING_BINDING_TEXT = [[
-|cFFFFFF00設置快捷鍵|r
-
-按下按鈕組合以為此環選擇一個新的快捷鍵。
-
-]]; -- en:1c0e03f4
 L.SLOT_NO_BINDING = [[
 |cFFFFFF00設置快捷鍵|r
 
@@ -2120,3 +1939,254 @@ L['Cooldown Swipe Color'] = '冷卻掃掠顏色';
 L['Color and opacity of regular cooldown and swing timer shading.'] = '一般冷卻和揮擊計時器遮罩的顏色與不透明度。';
 L['Global Cooldown Swipe Color'] = '共用冷卻掃掠顏色';
 L['Color and opacity of the global cooldown shading on cluster buttons.'] = '集群按鈕上共用冷卻遮罩的顏色與不透明度。';
+
+---------------------------------------------------------------
+-- Setup guide, shortcuts and paging
+---------------------------------------------------------------
+L['%d buttons'] = '%d 個按鈕';
+L['%d degrees'] = '%d 度';
+L['%s held'] = '按住 %s';
+L['%s in that order'] = '依 %s 的順序';
+L['A button is one line: its name, x and y, then optional anchors and settings.'] = '一個按鈕佔一行：名稱、x 與 y，之後是可省略的錨點與設定。';
+L['A button prompt appears on each unit frame.'] = '每個單位框架上都會出現一個按鍵提示。';
+L['A classic keyboard. The d-pad moves between keys.'] = '傳統鍵盤。用方向鍵在按鍵之間移動。';
+L['A cursor appears on your unit frames.'] = '游標會出現在你的單位框架上。';
+L['A good second targeting button, or the main one in relaxed play.'] = '很適合作為第二個目標選擇按鈕，輕鬆遊玩時也可當主要按鈕。';
+L['A loot window you step through with the d-pad.'] = '可用方向鍵逐項瀏覽的拾取視窗。';
+L['A position is written as anchor, x and y. A second anchor before x is the anchor on the parent.'] = '位置寫作錨點、x 與 y。x 之前的第二個錨點是父框架上的錨點。';
+L['A short briefing when you learn an ability.'] = '學會新技能時顯示簡短說明。';
+L['A short press of Target Friendly (Hold) or Target Hostile (Hold) selects the nearest friend or enemy. A longer hold only aims.'] = '短按「選擇友方目標」或「選擇敵方目標」會選擇最近的友方或敵方。按得久一點則只進行瞄準。';
+L['A short press targets the nearest enemy.'] = '短按選擇最近的敵方。';
+L['A short press targets the nearest friend.'] = '短按選擇最近的友方。';
+L['Action Bar Paging Ranges'] = '快捷列翻頁範圍';
+L['Action Bar Paging Sets'] = '快捷列翻頁組';
+L['Action Page %d'] = '快捷列第 %d 頁';
+L['Add this modifier to the ones held, or take it away.'] = '將此修飾鍵加入目前按住的組合，或從中移除。';
+L['After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.'] = '按下 %s 之後，亮起的按鈕會改做其他事，直到再次按下它。其餘按鈕維持原本的綁定。';
+L['Aim'] = '瞄準';
+L['Aim at enemies with the reticle. Release to target the one it picked.'] = '用準星瞄準敵人。放開時選擇準星選中的目標。';
+L['Aim at friends with the reticle. Release to target the one it picked.'] = '用準星瞄準友方。放開時選擇準星選中的目標。';
+L['An element starts with its type and name. Settings follow as name = value, and only those that differ from the default are listed.'] = '每個元件以類型和名稱開頭。之後以「名稱 = 值」列出設定，且只列出與預設值不同的項目。';
+L['and %d more'] = '以及其他 %d 項';
+L['Apply all'] = '全部套用';
+L['Backpedal Threshold'] = '後退臨界值';
+L['Bar page'] = '快捷列頁面';
+L['Below this value, your character walks backwards and keeps facing ahead.\nWhen set to zero, always turn around.'] = [[低於此值時，角色會倒退行走並保持面向前方。
+設為零時，一律轉身。]];
+L['Binding this button carries while the shortcuts binding is held.'] = '按住快捷操作綁定時，此按鈕所帶的綁定。';
+L['Bindings the buttons carry while the shortcuts binding is held.'] = '按住快捷操作綁定時，各按鈕所帶的綁定。';
+L['Blank'] = '空白';
+L['Both hold buttons are on the left side. Your left hand swaps sets and your right hand presses.'] = '兩個按住鍵都在左側。左手切換組合，右手按鈕。';
+L['Both Target Holds Open Shortcuts'] = '同時按住兩個選擇目標按鈕開啟快捷操作';
+L['Bound to'] = '已綁定到';
+L['Choose Binding'] = '選擇綁定';
+L['Choose your features'] = '選擇你要的功能';
+L['Clears all gamepad bindings, including the game defaults. The menu button and your mouse clicks stay, and keyboard bindings are left as they are.'] = '清除所有手把綁定，包括遊戲預設值。選單按鈕與滑鼠點擊會保留，鍵盤綁定維持原狀。';
+L['Click'] = '點擊';
+L['Click buttons'] = '點擊鍵';
+L['Closes the menu or window.'] = '關閉選單或視窗。';
+L['ConsolePort has %d settings. Only these differ from the defaults on your gamepad.'] = 'ConsolePort 有 %d 項設定。在你的手把上，只有以下項目與預設值不同。';
+L['ConsolePort has %d settings. Your gamepad uses the default for every one of them, so there is nothing to apply here.'] = 'ConsolePort 有 %d 項設定。你的手把全部使用預設值，因此這裡沒有需要套用的項目。';
+L['Context'] = '情境';
+L['Controls when pulling the movement stick back turns your character around. Expressed as a fraction of your total movement stick radius.'] = '決定將移動搖桿往後拉時，角色何時轉身。以移動搖桿總半徑的比例表示。';
+L['Custom slot ranges used as paging targets.'] = '用作翻頁目標的自訂欄位範圍。';
+L['Customizable bindings for your gamepad. Every bar pages as a set.'] = '可自訂的手把綁定。所有快捷列整組翻頁。';
+L['Customizable bindings for your gamepad. Only the main bar pages.'] = '可自訂的手把綁定。只有主快捷列翻頁。';
+L['Detected'] = '已偵測到';
+L['Doubled bar of %s'] = '%s 的雙擊快捷列';
+L['Enemies'] = '敵方';
+L['Every cable can be moved later in Settings, under Action Bar Paging.'] = '每條線纜之後都可以在設定的「快捷列翻頁」中移動。';
+L['Every element of the layout as text. Edit it, then save to rebuild the action bars from it.'] = '以文字呈現配置中的每個元件。編輯後儲存，即可依此重建快捷列。';
+L['Face the enemy you want. The one nearest the middle of the cone is picked.'] = '面向你想選的敵人。會選中最靠近扇形範圍中央的那一個。';
+L['Fade out the action bars while the legend is shown.'] = '顯示圖例時淡出快捷列。';
+L['First hold button'] = '第一個按住鍵';
+L['For your %s'] = '適用於你的 %s';
+L['Gamepad Backend'] = '手把後端';
+L['Give every button the binding it carries by default.'] = '讓每個按鈕使用其預設綁定。';
+L['Held together with Target Friendly, it opens the shortcuts.'] = '與「選擇友方目標」一同按住時，開啟快捷操作。';
+L['Held together with Target Hostile, it opens the shortcuts.'] = '與「選擇敵方目標」一同按住時，開啟快捷操作。';
+L['Hide Action Bars Behind Legend'] = '圖例顯示時隱藏快捷列';
+L['Highlights the pick. Release to change your target.'] = '醒目標示選中的對象。放開即可變更目標。';
+L['Hold'] = '按住';
+L['Hold %s and press %s or %s to change the bar page.'] = '按住 %s 並按 %s 或 %s 以切換快捷列頁面。';
+L['Hold %s and press up or down to scroll a list.'] = '按住 %s 並按上或下以捲動清單。';
+L['Hold %s and use the d-pad to shift the pointer slightly.'] = '按住 %s 並用方向鍵微移指標。';
+L['Hold and click'] = '按住並點擊';
+L['Hold buttons'] = '按住鍵';
+L['Hold buttons are your modifiers: hold one and every button swaps to another set. Click buttons are your mouse clicks. Pick a preset, or set each button yourself on the right.'] = '按住鍵就是你的修飾鍵：按住其中一個，所有按鈕就會切換到另一組。點擊鍵就是你的滑鼠點擊。選擇一組預設，或在右側逐一設定每個按鈕。';
+L['Hold one and the bar shows the spells of that set.'] = '按住其中一個，快捷列就會顯示該組的法術。';
+L['Hold the button of a ring to show it.'] = '按住環的按鈕即可顯示該環。';
+L['Hold to continue'] = '按住以繼續';
+L['Hold to go back'] = '按住以返回';
+L['Holding %s'] = '按住 %s';
+L['Holding Target Friendly and Target Hostile at the same time counts as holding the shortcuts binding.'] = '同時按住「選擇友方目標」與「選擇敵方目標」，等同於按住快捷操作綁定。';
+L['How fast the stick zooms the camera, in yards per second at full tilt.'] = '搖桿縮放鏡頭的速度，以推到底時每秒的碼數表示。';
+L['How it works'] = '運作方式';
+L['How you target'] = '如何選擇目標';
+L['How your bars change'] = '快捷列如何切換';
+L['If a line cannot be read, nothing is applied and the line is selected.'] = '如果有某一行無法讀取，就不會套用任何內容，並會選取該行。';
+L['In combat you always strafe and walk backwards, so you keep facing ahead. Out of combat you run where the stick points.'] = '戰鬥中一律橫移與倒退，讓你保持面向前方。脫離戰鬥後，搖桿指向哪裡就往哪裡跑。';
+L['Keep the binding this button carries now.'] = '保留此按鈕目前的綁定。';
+L['Keyboard keys'] = '鍵盤按鍵';
+L['Keys sent by paddles or remapping software show up here.'] = '撥片或按鍵對應軟體送出的按鍵會顯示在這裡。';
+L['Layout Text'] = '配置文字';
+L['Left click'] = '左鍵點擊';
+L['Left stick'] = '左搖桿';
+L['Left stick click is your left click. Right stick click is your right click.'] = '按下左搖桿是左鍵點擊。按下右搖桿是右鍵點擊。';
+L['Legend Delay'] = '圖例延遲';
+L['Line %d: %s'] = '第 %d 行：%s';
+L['LT, RT and both together each hold a bar of eight buttons. The d-pad alone is a quick bar. LB and RB target friends and enemies, and held together they open the shortcuts.'] = 'LT、RT 以及兩者同時按住，各對應一條八個按鈕的快捷列。單獨的方向鍵是快速快捷列。LB 與 RB 用於選擇友方和敵方目標，同時按住則開啟快捷操作。';
+L['Most gamepads play well on the default settings. Some work better with a few of them changed. Continue without applying to keep your own.'] = '大多數手把使用預設設定就很好用。有些手把調整幾項後會更順手。不套用直接繼續，即可保留你自己的設定。';
+L['Move both sticks and press each button. Everything the game receives lights up here.'] = '轉動兩個搖桿並按下每個按鈕。遊戲接收到的輸入都會在這裡亮起。';
+L['Native'] = '原生';
+L['Never strafes or walks backwards. You always run where the stick points.'] = '永不橫移或倒退。搖桿指向哪裡就往哪裡跑。';
+L['New abilities'] = '新技能';
+L['No button changes the bar page yet. Bind %s to change it.'] = '目前沒有任何按鈕可切換快捷列頁面。綁定 %s 即可切換。';
+L['No buttons bound. Build your own from scratch.'] = '未綁定任何按鈕。從頭打造你自己的配置。';
+L['No free macro slot for %s.'] = '沒有可供 %s 使用的空巨集欄位。';
+L['none'] = '無';
+L['None of these has a button yet. Pick one to see how it works and to give it a button.'] = '這些都還沒有按鈕。選擇一項即可查看運作方式並指定按鈕。';
+L['Not bound'] = '未綁定';
+L['Not installed'] = '未安裝';
+L['Not moved yet'] = '尚未移動';
+L['Nothing held'] = '未按住任何鍵';
+L['Now'] = '目前';
+L['Nudge'] = '微移';
+L['Number of action bar pages the previous and next page bindings step through, starting from the first.'] = '上一頁與下一頁綁定可循環切換的快捷列頁數，從第一頁起算。';
+L['Off after reload'] = '重新載入後關閉';
+L['On'] = '開啟';
+L['One bar for each stance or form'] = '每個姿態或形態各一條快捷列';
+L['One hold button under each index finger. Your bumpers stay free for other bindings.'] = '兩手食指下各一個按住鍵。肩鍵可空出來做其他綁定。';
+L['One set of bars. Only the main bar changes, for stances, vehicles and possession.'] = '單一組快捷列。只有主快捷列會因姿態、載具和控制而切換。';
+L['Open a menu'] = '開啟選單';
+L['Opens the menu of an item or spell.'] = '開啟物品或法術的選單。';
+L['Original'] = '原始';
+L['Paddles %d to %d as keys'] = '撥片 %d 到 %d 作為按鍵';
+L['Pages'] = '頁面';
+L['Paging rules of action bars.'] = '快捷列的翻頁規則。';
+L['Pick a starting layout'] = '選擇起始配置';
+L['Pick a style or set the two angles yourself. Highlight a style and move the left stick to try it.'] = '選擇一種風格，或自行設定兩個角度。將風格反白並推動左搖桿即可試用。';
+L['Pick your gamepad'] = '選擇你的手把';
+L['Picks a friend near you, then the next one along.'] = '選擇你附近的一個友方，再按則換下一個。';
+L['Picks the enemy nearest the middle of your view, then the next one along.'] = '選擇最靠近視野中央的敵人，再按則換下一個。';
+L['Pings, your buffs, loot rolls and items, on one button.'] = '指示、你的增益法術、拾取擲骰和物品，全部集中在一個按鈕上。';
+L['Place a spell'] = '放置法術';
+L['Press'] = '按下';
+L['Press %s or %s to change the bar page.'] = '按 %s 或 %s 以切換快捷列頁面。';
+L['Press it with the cursor on a spell or item, then choose Place on action bar.'] = '游標停在法術或物品上時按下它，然後選擇「放置在快捷列上」。';
+L['Press it with the cursor on an item or spell to put it on a ring.'] = '游標停在物品或法術上時按下它，即可將其放入環中。';
+L['Press it with the cursor on an item or spell to see what you can do with it.'] = '游標停在物品或法術上時按下它，即可查看可進行的操作。';
+L['Press the buttons shown on your target.'] = '按下目標身上顯示的按鈕。';
+L['Press the shortcuts binding once to turn shortcuts on and again to turn them off, in place of holding it.'] = '按一下快捷操作綁定開啟快捷操作，再按一下關閉，取代按住的方式。';
+L['Quick menu'] = '快捷選單';
+L['Range'] = '距離';
+L['Recommended as the main targeting button for most players.'] = '建議大多數玩家作為主要的目標選擇按鈕。';
+L['Recommended settings'] = '建議設定';
+L['Replace your gamepad bindings and action bar paging with %s?'] = '要將你的手把綁定與快捷列翻頁替換為 %s 嗎？';
+L['Right click'] = '右鍵點擊';
+L['Right stick'] = '右搖桿';
+L['Right stick click is your left click. Left stick click is your right click.'] = '按下右搖桿是左鍵點擊。按下左搖桿是右鍵點擊。';
+L["Same buttons as the game's own gamepad mode. LT and RT hold your spell bars."] = '按鈕與遊戲本身的手把模式相同。LT 和 RT 按住可切換法術快捷列。';
+L['Scroll'] = '捲動';
+L['Second hold button'] = '第二個按住鍵';
+L['Seconds the shortcuts are held before the legend appears. A quick press shows nothing.'] = '按住快捷操作幾秒後顯示圖例。快速按一下不會顯示任何內容。';
+L['Set button'] = '設定按鈕';
+L['Sets every line on the right at once.'] = '一次設定右側的所有項目。';
+L['Settings of features that are off are set as well.'] = '已關閉功能的設定也會一併設定。';
+L['Shortcut on %s'] = '%s 上的快捷操作';
+L['Shortcuts'] = '快捷操作';
+L['Show Legend'] = '顯示圖例';
+L['Show what each button does while shortcuts are held.'] = '按住快捷操作時，顯示每個按鈕的作用。';
+L['Show what the action buttons hold on this bar page. The bars stay on the page they are on.'] = '顯示快捷列在此頁面上各動作按鈕的內容。快捷列仍停留在目前的頁面。';
+L['Shows the units of your group in a ring.'] = '以環形顯示你的隊伍單位。';
+L['Spells and items go on the other buttons. Each hold button gives you another set.'] = '法術與物品放在其他按鈕上。每個按住鍵會給你另一組。';
+L['Spells go to the unit under the cursor while your target stays.'] = '法術會施放到游標下的單位，同時保留你的目標。';
+L['Squared'] = '方形';
+L['Stance bars'] = '姿態快捷列';
+L['Stance or form'] = '姿態或形態';
+L['Stays as it is'] = '維持原狀';
+L['Step from the last page to the first, and from the first page to the last.'] = '從最後一頁跳到第一頁，以及從第一頁跳到最後一頁。';
+L['Steps between the buttons of every open window. The cursor appears when a window opens.'] = '在所有開啟視窗的按鈕之間移動。視窗開啟時會出現游標。';
+L['Stick in green: you keep facing ahead and strafe.'] = '搖桿在綠色區域：保持面向前方並橫移。';
+L['Stick in red: you turn and run that way.'] = '搖桿在紅色區域：轉身朝該方向跑。';
+L['Stick pulled back a little, in blue: you back up.'] = '搖桿稍微往後拉，在藍色區域：倒退。';
+L['Stick that zooms the camera in and out while shortcuts are held.'] = '按住快捷操作時，用來拉近拉遠鏡頭的搖桿。';
+L['Strafes up to 115 degrees to each side, then turns to run where the stick points.'] = '向兩側各橫移至最多 115 度，超過後轉身朝搖桿指向的方向跑。';
+L['Suggestions'] = '單字建議';
+L['Suited to healing in a party of five.'] = '適合在五人隊伍中治療。';
+L['Suited to healing in a raid.'] = '適合在團隊副本中治療。';
+L['Talks to, loots or uses what you are facing, without aiming at it.'] = '與你面向的對象交談、拾取或使用，無需瞄準。';
+L['Tap'] = '短按';
+L['Tap Target Hold to Cycle'] = '短按選擇目標按住鍵以循環切換';
+L['Test your gamepad'] = '測試你的手把';
+L['The %s stick zooms.'] = '%s搖桿用於縮放。';
+L['The bar shows other buttons while this holds.'] = '此條件成立時，快捷列會顯示其他按鈕。';
+L['The bar shows the buttons of the vehicle.'] = '快捷列顯示載具的按鈕。';
+L['The bar shows the spells of that stance or form.'] = '快捷列顯示該姿態或形態的法術。';
+L['The bar swaps to its buttons on that page.'] = '快捷列切換為其在該頁面上的按鈕。';
+L['The bar this modifier has to itself. It combines with nothing else.'] = '此修飾鍵專屬的快捷列。它不與任何鍵組合。';
+L['The d-pad moves it from frame to frame.'] = '用方向鍵在框架之間移動。';
+L["The game's own gamepad targeting: a reticle for enemies on one button."] = '遊戲本身的手把目標選擇：一個按鈕控制敵方準星。';
+L["The game's own gamepad targeting: a reticle for friends on one button."] = '遊戲本身的手把目標選擇：一個按鈕控制友方準星。';
+L['The layout cannot be rebuilt in combat.'] = '戰鬥中無法重建配置。';
+L['The main action of what the cursor is on.'] = '對游標所指對象執行主要動作。';
+L['The paging rules of the starting layout page every gamepad bar with the set.'] = '起始配置的翻頁規則會讓每條手把快捷列整組翻頁。';
+L['The rest stay on their defaults. Every setting is in the Settings tab, where it can be changed at any time.'] = '其餘維持預設值。所有設定都在「設定」分頁中，可隨時變更。';
+L['The second action, such as using an item.'] = '次要動作，例如使用物品。';
+L['These arrive as keyboard keys. Bind them as keys, or map them to gamepad buttons outside the game.'] = '這些輸入會以鍵盤按鍵的形式傳入。請將其當作按鍵綁定，或在遊戲外對應到手把按鈕。';
+L['This binds your buttons. Every button can be changed later.'] = '這會綁定你的按鈕。每個按鈕之後都可以變更。';
+L['This button keeps its own binding while shortcuts are held.'] = '按住快捷操作時，此按鈕保留自己的綁定。';
+L['This sets the button icons on screen. It does not change how your gamepad works.'] = '這會設定畫面上的按鈕圖示，不會改變手把的運作方式。';
+L['Tilt the stick toward a slot, then release the button to use it.'] = '將搖桿推向某個欄位，然後放開按鈕即可使用。';
+L['Tilt the stick toward a unit, then release to target it.'] = '將搖桿推向某個單位，然後放開即可將其選為目標。';
+L['Toggle'] = '切換';
+L['Toggle Shortcuts'] = '切換快捷操作';
+L['Try another backend if buttons on your device are missing or merged, such as the halves of a touchpad. Reconnect the device or restart the game if the change does not take effect.'] = '如果你的裝置有按鈕缺少或被合併（例如觸控板的左右兩半），請嘗試其他後端。若變更未生效，請重新連接裝置或重新啟動遊戲。';
+L['Turn off the features you do not want. Each one can be changed later in Settings.'] = '關閉你不需要的功能。之後都可以在設定中變更。';
+L['Turn on or off'] = '開啟或關閉';
+L['Type with the sticks and the face buttons.'] = '用搖桿和面板按鍵打字。';
+L['Unit frames'] = '單位框架';
+L['Use this gamepad'] = '使用此手把';
+L['Use this layout'] = '使用此配置';
+L['Use this look'] = '使用此外觀';
+L['Use this preset'] = '使用此預設';
+L['Use this style'] = '使用此風格';
+L['Vehicle bar'] = '載具快捷列';
+L['What each button does on its own.'] = '各按鈕單獨按下時的作用。';
+L['What each button does when the modifiers are pressed in this order.'] = '依此順序按下修飾鍵時，各按鈕的作用。';
+L['What each button does while this is held.'] = '按住此鍵時，各按鈕的作用。';
+L['What you can interact with is highlighted when in range.'] = '可互動的對象進入範圍時會醒目標示。';
+L['Which input backend the game reads your gamepad through.'] = '遊戲透過哪一種輸入後端讀取你的手把。';
+L['While %s is held, the bright buttons do something else. The rest keep their binding.'] = '按住 %s 時，亮起的按鈕會改做其他事。其餘按鈕維持原本的綁定。';
+L['With %s'] = '搭配 %s';
+L['Words appear as you type. Pick one to finish the word.'] = '打字時會出現建議單字。選一個即可完成該單字。';
+L['Wrap Around Pages'] = '翻頁首尾循環';
+L['Your bars come in three sets. Changing the bar page swaps every button to the next set.'] = '你的快捷列分為三組。切換快捷列頁面會將所有按鈕換到下一組。';
+L['Your bars on the left, what they change to on the right.'] = '左側是你的快捷列，右側是它們切換後的內容。';
+L['Your buttons can show other spells without any rebinding. A cable runs from a bar to what it shows instead, and its label says when.'] = '你的按鈕無需重新綁定就能顯示其他法術。線纜從一個快捷列連到它改為顯示的內容，標籤則說明何時切換。';
+L['Your buttons will look like this'] = '你的按鈕看起來會像這樣';
+L['Your layout put %d of these on a button. Pick one to see how it works and to give it a button.'] = '你的配置已將其中 %d 項放到按鈕上。選擇一項即可查看運作方式並指定按鈕。';
+L['Your own angles. They match none of the three styles.'] = '你自訂的角度。與三種風格都不相符。';
+L['Your own click buttons. They match neither preset.'] = '你自訂的點擊鍵。與兩組預設都不相符。';
+L['Your own hold buttons. They match neither preset.'] = '你自訂的按住鍵。與兩組預設都不相符。';
+L['Your target changes.'] = '你的目標改變。';
+L['Zoom'] = '縮放';
+L['Zoom Speed'] = '縮放速度';
+L['Zoom Stick'] = '縮放搖桿';
+L['%s to %s'] = '%s 到 %s';
+L['Add'] = '新增';
+L['Apply'] = '套用';
+L['Back'] = '返回';
+L['Both'] = '同時按住';
+L['Cast'] = '施法';
+L['Combat'] = '戰鬥';
+L['Friends'] = '友方';
+L['Look'] = '外觀';
+L['Loot'] = '拾取';
+L['Overview'] = '總覽';
+L['Page %d'] = '第 %d 頁';
+L['Release'] = '放開';
+L['Select'] = '選擇';
+L['Settings'] = '設定';
+L['Test'] = '測試';
+L['Travel'] = '旅行';
