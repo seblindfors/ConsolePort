@@ -8,10 +8,14 @@ local WHITE_FONT_COLOR = WHITE_FONT_COLOR or CreateColor(1, 1, 1)
 local ALT_MATCH        = 'ALT%-';
 local ANI_DURATION     = 0.15;
 local LINE_ALPHA       = 0.25;
+local DIM_ALPHA        = 0.35;
+local HEADER_WIDTH     = 300;
+local MAX_COLUMNS      = 4;
+local View = EnumUtil.MakeEnum('Hold', 'Layer', 'Shortcuts')
+local LayerKind = db.Gamepad.LayerKind;
 local ButtonLayout = {
 	LEFT = {
 		textPoint   = {'LEFT', 'LEFT', 40, 0};
-		notePoint   = {'BOTTOM', 'TOPLEFT', 0, 1};
 		buttonPoint = {'LEFT', 0, 0};
 		startAnchor = {'BOTTOMRIGHT', 0, 0};
 		endAnchor   = {'BOTTOMLEFT', -160, 0};
@@ -19,7 +23,6 @@ local ButtonLayout = {
 	};
 	RIGHT = {
 		textPoint   = {'RIGHT', 'RIGHT', -40, 0};
-		notePoint   = {'BOTTOM', 'TOPRIGHT', 0, 1};
 		buttonPoint = {'RIGHT', 0, 0};
 		startAnchor = {'BOTTOMLEFT', 0, 0};
 		endAnchor   = {'BOTTOMRIGHT', 160, 0};
@@ -27,30 +30,61 @@ local ButtonLayout = {
 	};
 };
 
-local function SetCvarTooltip(tooltip, cvarData, showNote)
-	-- Anchor/show separately
+local function SetCvarTooltip(tooltip, cvarData)
 	tooltip:SetText(cvarData.name)
 	tooltip:AddLine(cvarData.desc, 1, 1, 1, 1)
-	if showNote and cvarData.note then
+	if cvarData.note then
 		tooltip:AddLine('\n'..NOTE_COLON)
 		tooltip:AddLine(cvarData.note, 1, 1, 1, 1)
 	end
 end
 
 ---------------------------------------------------------------
-local Base    = env.BindingInfoMixin;
-local Binding = CreateFromMixins(Base);
----------------------------------------------------------------
-function Binding:GetChordBinding(mod)
-	return CPAPI.GetBindingAction(mod..self.baseBinding)
+-- @param prefix : modifier prefixes of a layer
+-- @return sequence : the prefixes one by one, in order
+local function GetModifierSequence(prefix)
+	local sequence = {};
+	for token in prefix:gmatch('%u+%-') do
+		sequence[#sequence + 1] = token;
+	end
+	return sequence;
 end
 
+-- @param prefix : modifier prefixes of a layer, e.g. 'CTRL-SHIFT-'
+-- @return glyphs : the buttons standing in for them
+local function GetModifierGlyphs(prefix, large)
+	local index, buttons = db.Gamepad.Index.Modifier.Prefix, {};
+	local inPressOrder = db.Gamepad:GetLayerKind(prefix)
+	for token in prefix:gmatch('%u+%-') do
+		if index[token] then
+			tinsert(buttons, inPressOrder and #buttons + 1 or 1, index[token])
+		end
+	end
+	return db.Gamepad.Active and env:GetButtonGlyphs(buttons, large and ' ' or '', not large) or '';
+end
+
+---------------------------------------------------------------
+local Base    = env.BindingInfoMixin;
+local Binding = CreateFromMixins(Base);
+local previewPage;
+---------------------------------------------------------------
 function Binding:GetBinding()
+	if self.lent then
+		return db.Shortcuts:GetBinding(self:GetBaseBinding())
+	end
 	return CPAPI.GetBindingAction(self:GetKeyChord());
 end
 
 function Binding:SetBinding(bindingID)
+	if self.lent then
+		db.Shortcuts:SetBinding(self:GetBaseBinding(), bindingID)
+		return true;
+	end
 	return env:EditBinding(self:GetKeyChord(), bindingID)
+end
+
+function Binding:SetLent(lent)
+	self.lent = lent;
 end
 
 function Binding:GetModifier()
@@ -86,18 +120,30 @@ function Binding:GetButtonSequence()
 	return table.concat(combo, '-'), self:GetModifier()
 end
 
-function Binding:SetReserved(reservedData)
-	self.reservedData = reservedData;
+-- @return slug : glyphs of what is pressed for the slot
+function Binding:GetKeySlug(separator)
+	local slug    = db.Hotkeys:GetButtonSlugForChord(self:GetKeyChord(), false, true, separator)
+	local trigger = self.lent and db.Shortcuts:GetTriggerSlug(true, separator)
+	if ( slug and db.Gamepad:GetLayerKind(self:GetModifier()) ) then
+		local button = db.Hotkeys:GetButtonSlugForChord(self:GetBaseBinding(), false, true)
+		slug = GetModifierGlyphs(self:GetModifier(), true) .. ( separator or ' ' ) .. button;
+	end
+	return trigger and slug and ( trigger .. ( separator or '' ) .. slug ) or slug;
 end
 
-function Binding:IsClickReserved(override)
-	local reserved = override or self.reservedData;
+function Binding:IsClickReserved(reserved)
 	return reserved and reserved.cvar:match('Cursor');
 end
 
 function Binding:GetBindingInfo(skipActionInfo, skipTranspose, overrideActionID)
+	local binding = self:GetBinding()
+	if ( previewPage and binding and not overrideActionID ) then
+		local slot = env.BindingInfo:GetActionButtonID(binding)
+		overrideActionID = slot and db.Actionbar:GetTransposedSlot(slot, previewPage, self:GetModifier())
+		skipTranspose    = skipTranspose or overrideActionID ~= nil;
+	end
 	return Base.GetBindingInfo(self,
-		self:GetBinding(),
+		binding,
 		skipActionInfo,
 		skipTranspose,
 		overrideActionID
@@ -126,8 +172,6 @@ function Button:SetupRegions(anchor)
 	self.Bottom:SetStartPoint(unpack(set.startAnchor))
 	self.Bottom:SetEndPoint(unpack(set.endAnchor))
 	self.Bottom:SetTexCoord(unpack(set.lineCoords))
-
-	self.lineCoords = set.lineCoords;
 end
 
 function Button:SetBaseBinding(binding)
@@ -138,10 +182,12 @@ end
 
 function Button:UpdateState(currentModifier)
 	self:SetModifier(currentModifier)
+	if self.lent then
+		return self:SetText(self:GetBindingInfo())
+	end
 
 	local reserved = env:GetCombinationBlockerInfo(self:GetKeyChord())
 		          or env:GetEmulationForCursor(self:GetBaseBinding())
-	self:SetReserved(reserved)
 
 	local isClickOverride = (self:IsClickReserved(reserved) and currentModifier ~= '')
 	if not isClickOverride and reserved then
@@ -171,6 +217,8 @@ function Chord:OnHide()
 	env:UnregisterCallback('Overview.OnDragBinding', self)
 	env:UnregisterCallback('OnBindingChanged', self)
 	db:UnregisterCallback('OnBindingIconChanged', self)
+	self:UnregisterAllEvents()
+	self.isMouseOver = false;
 	self:CommitHitRect()
 end
 
@@ -192,7 +240,7 @@ function Chord:OnEnter()
 	end
 
 	if reserved then
-		SetCvarTooltip(GameTooltip, reserved, true)
+		SetCvarTooltip(GameTooltip, reserved)
 	elseif ( actionID and GameTooltip:SetAction(actionID) ) then
 		local binding, header = ('\n'):split(name)
 		GameTooltip:AddLine('\n')
@@ -221,7 +269,7 @@ function Chord:OnEnter()
 		AddDoubleLine(BINDING_NAME_ACTIONBUTTON1:gsub('%d', ''):trim(), ('%s | %s'):format(buttonID, barID))
 	end
 
-	local slug = not reserved and db.Hotkeys:GetButtonSlugForChord(self:GetKeyChord(), false, true)
+	local slug = not reserved and self:GetKeySlug()
 	if slug then
 		GameTooltip:AddLine('\n')
 		AddDoubleLine(KEY_BINDING, slug)
@@ -434,7 +482,7 @@ function Chord:SetChord(modifierID, buttonID, isAlt)
 		self.altModifier = modifierID;
 		return;
 	end
-	self.baseModifier = modifierID;
+	self.baseModifier, self.altModifier = modifierID, nil;
 	self:SetBaseBinding(buttonID)
 	self:UpdateModifier(modifierID)
 end
@@ -442,6 +490,14 @@ end
 function Chord:UpdateModifier(modifier)
 	self:SetModifier(modifier)
 	self:UpdateCurrentInfo()
+	self:UpdateNote()
+end
+
+function Chord:UpdateNote()
+	local modifier = self:GetModifier()
+	local crowded  = select(2, modifier:gsub('%-', '')) > 2;
+	local visible  = self.showNote and ( self.isActive or not crowded );
+	self.Note:SetText(visible and GetModifierGlyphs(modifier) or nil)
 end
 
 function Chord:UpdateCurrentInfo()
@@ -458,6 +514,7 @@ function Chord:SetCurrentModifier(modifier, isAlt)
 		end
 	end
 	self.Border:SetShown(self.isActive);
+	self:UpdateNote()
 end
 
 function Chord:IsActive()
@@ -536,17 +593,14 @@ function ComboButton:OnLoad()
 	end)
 end
 
-function ComboButton:AcquireChord(anchor)
+function ComboButton:AcquireChord()
 	local button, newObj = self.actions:Acquire()
 	if newObj then
 		CPAPI.Specialize(button, Chord)
+		button.Note:ClearAllPoints()
+		button.Note:SetPoint('BOTTOM', button, 'TOP', 0, 6)
 	end
-	local set = ButtonLayout[anchor];
-	local point, relativePoint, xOffset, yOffset = unpack(set.notePoint);
 	button.BorderHilite:SetVertexColor(self:GetRGB())
-	button.Note:SetJustifyH(anchor)
-	button.Note:ClearAllPoints()
-	button.Note:SetPoint(point, button, relativePoint, xOffset, yOffset)
 	return button;
 end
 
@@ -633,11 +687,15 @@ function ComboButton:UpdateLineState(d, o, b, c, t)
 	s[5] = t; -- duration
 end
 
-function ComboButton:SetData(index, numButtons, data, isLeft, activeMods)
+function ComboButton:SetData(index, numButtons, data, isLeft, columns)
 	self.index = index;
 	self.data  = data;
+	self.lends   = columns.lent;
+	self.canLend = columns.lent and db.Shortcuts:CanLend(data.button, columns.excluded)
 	self:ReleaseAll()
-	self:RenderChords(data, isLeft, activeMods)
+	if ( self.canLend or not columns.lent ) then
+		self:RenderChords(data, isLeft, columns, index == numButtons)
+	end
 	self:RenderPositionAndLines(numButtons, isLeft)
 	self:SetBaseBinding(data.button)
 end
@@ -652,24 +710,21 @@ function ComboButton:GetHSV()
 	return self.h, self.s, self.v;
 end
 
-function ComboButton:RenderChords(data, isLeft, activeMods)
-	local baseButton, index = data.button, 1;
+function ComboButton:RenderChords(data, isLeft, columns, showNotes)
 	local anchor    = isLeft and 'RIGHT' or 'LEFT';
 	local relAnchor = isLeft and 'LEFT' or 'RIGHT';
 	local delta     = isLeft and -1 or 1;
 
-	local active = {};
-	for mod in db.table.mpairs(activeMods) do
-		local isAlt  = mod:match(ALT_MATCH);
-		local base   = mod:gsub(ALT_MATCH, '');
-		local chord = active[base] or self:AcquireChord(relAnchor)
-		chord:SetChord(mod, baseButton, isAlt)
-		if not isAlt then
-			chord:SetPoint(anchor, self, relAnchor, ((index - 1) * 40 * delta) + (delta * 12), 0)
-			chord:Show()
-			active[mod] = chord;
-			index = index + 1;
+	for index, column in ipairs(columns) do
+		local chord = self:AcquireChord()
+		chord.showNote = showNotes;
+		chord:SetLent(columns.lent)
+		chord:SetChord(column.mod, data.button)
+		if column.alt then
+			chord:SetChord(column.alt, data.button, true)
 		end
+		chord:SetPoint(anchor, self, relAnchor, ((index - 1) * 40 * delta) + (delta * 12), 0)
+		chord:Show()
 	end
 end
 
@@ -722,6 +777,8 @@ end
 
 function ComboButton:UpdateState(currentModifier)
 	local isAlt = currentModifier:match(ALT_MATCH);
+	self:SetLent(self.canLend and db.Shortcuts:GetBinding(self:GetBaseBinding()) ~= nil)
+	self:SetAlpha(( self.lends and not self.lent ) and DIM_ALPHA or 1)
 	Button.UpdateState(self, currentModifier)
 	for action in self:EnumerateActions() do
 		action:SetCurrentModifier(currentModifier, isAlt)
@@ -755,48 +812,39 @@ function ComboButton:SetGuidesVisible(visible)
 end
 
 ---------------------------------------------------------------
-local ModifierTrayButton = {};
+local StripButton = {};
 ---------------------------------------------------------------
 
-function ModifierTrayButton:Init(buttonID, modID, controlCallback)
-	Mixin(self, ModifierTrayButton)
-	local data = env:GetHotkeyData(buttonID, '', 64, 32)
+function StripButton:Init(entry, controlCallback)
+	Mixin(self, StripButton)
+	self.entry = entry;
+	self.leftPadding = entry.gap;
 	self:ToggleInversion(false)
-	self:SetSelected(false)
-	self:SetAttribute('nodeignore', true)
 	self:SetScript('OnClick', controlCallback)
 	self:SetScript('OnEnter', self.OnEnter)
 	self:SetScript('OnLeave', self.OnLeave)
-	self.buttonID = buttonID;
-	self.modID = modID;
-	CPAPI.SetTextureOrAtlas(self.Icon, data.button)
+	self.Label:SetText(entry.text)
+	self:SetWidth(math.max(48, self.Label:GetStringWidth() + 28))
+	self:SetSelected(false)
 end
 
-function ModifierTrayButton:SetSelected(selected)
+function StripButton:SetSelected(selected)
 	self:SetHeight(selected and 50 or 40)
+	self.Label:SetTextColor(( selected and NORMAL_FONT_COLOR or WHITE_FONT_COLOR ):GetRGB())
 end
 
-function ModifierTrayButton:OnEnter()
-	local cvarData = env:GetEmulationForModifier(env:GetActiveModifier(self.buttonID))
-	if not cvarData then return end;
-	local tooltip = GameTooltip;
-	tooltip:SetOwner(self, 'ANCHOR_BOTTOM', 0, -10)
-	SetCvarTooltip(tooltip, cvarData, false)
-	tooltip:Show()
+function StripButton:OnEnter()
+	local entry = self.entry;
+	GameTooltip:SetOwner(self, 'ANCHOR_TOP', 0, 10)
+	GameTooltip:SetText(entry.title)
+	GameTooltip:AddLine(entry.desc, 1, 1, 1, true)
+	GameTooltip:Show()
 end
 
-function ModifierTrayButton:OnLeave()
+function StripButton:OnLeave()
 	if GameTooltip:IsOwned(self) then
 		GameTooltip:Hide()
 	end
-end
-
-function ModifierTrayButton:SetPoint(point, ...)
-	-- Workaround for a typo in LayoutFrame.lua:410.
-	if point == 'BOTTOMRIGH' then
-		point = 'BOTTOMRIGHT';
-	end
-	return CPAPI.Index(self).SetPoint(self, point, ...);
 end
 
 ---------------------------------------------------------------
@@ -812,11 +860,18 @@ function Overview:OnLoad()
 	self.Splash:SetSize(450, 450)
 	self.Splash:SetPoint('CENTER', 0, 0)
 
-	self.ModifierTray = CreateFrame('Frame', nil, self, 'CPOverviewModifierTray')
-	self.ModifierTray:SetPoint('BOTTOM', 0, 0)
-	self.ModifierTray:SetFrameLevel(self:GetFrameLevel() + 2)
-	self.ModifierTray.ReleaseAll = GenerateClosure(self.ModifierTray.buttonPool.ReleaseAll, self.ModifierTray.buttonPool)
-	self.ModifierTray:SetButtonSetup(ModifierTrayButton.Init)
+	self.Title = self:CreateFontString(nil, 'ARTWORK', 'GameFontNormalLarge')
+	self.Title:SetPoint('TOP', 0, -4)
+	self.Text = self:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightSmall')
+	self.Text:SetPoint('TOP', self.Title, 'BOTTOM', 0, -6)
+	self.Text:SetWidth(HEADER_WIDTH)
+	self.Text:SetSpacing(2)
+
+	self.Strip = CreateFrame('Frame', nil, self, 'CPOverviewStateStrip')
+	self.Strip:SetPoint('BOTTOM', 0, 0)
+	self.Strip:SetFrameLevel(self:GetFrameLevel() + 2)
+	self.Strip.ReleaseAll = GenerateClosure(self.Strip.buttonPool.ReleaseAll, self.Strip.buttonPool)
+	self.Strip:SetButtonSetup(StripButton.Init)
 
 	self.buttonPool = CreateFramePool('Button', self, 'CPOverviewBindingSplashDisplay')
 
@@ -849,20 +904,29 @@ end
 -- Handlers
 ---------------------------------------------------------------
 function Overview:OnShow()
-	env:RegisterCallback('Settings.OnCharacterBindingsChanged', self.OnCharacterBindingsChanged, self)
-	self:ReindexModifiers()
+	env:RegisterCallback('Settings.OnCharacterBindingsChanged', self.RefreshBindings, self)
+	env:RegisterCallback('OnBindingChanged', self.OnBindingChanged, self)
+	db:RegisterCallback('OnShortcutsChanged', self.OnShortcutsChanged, self)
+	db:RegisterCallback('OnActionPageChanged', self.OnActionPageChanged, self)
+	self:CatchModifiers()
 	self:SetDevice(env:GetActiveDevice())
-	self:ToggleAndUpdateModifier('')
+	self.layerStates = {};
+	self:UpdateStrip()
+	self:SetState(self:GetLayerState(''))
 	ConsolePort:SetCursorNodeIfActive(Guide.MenuFlyout)
 end
 
 function Overview:OnHide()
 	env:UnregisterCallback('Settings.OnCharacterBindingsChanged', self)
+	env:UnregisterCallback('OnBindingChanged', self)
+	db:UnregisterCallback('OnShortcutsChanged', self)
+	db:UnregisterCallback('OnActionPageChanged', self)
 	self.buttonPool:ReleaseAll()
 	self.Splash:SetTexture(nil)
-	self.Device = nil;
 	self.baseColor = nil;
-	self.currentMods = nil;
+	self.state, self.sequence, self.columnsKey = nil, nil, nil;
+	self.layerStates, self.shortcutsState = nil, nil;
+	previewPage = nil;
 	if self.modClosures then
 		for buttonID, closure in pairs(self.modClosures) do
 			env.Frame:FreeButton(buttonID, closure)
@@ -915,6 +979,9 @@ end
 function Overview:SetSplashHidden(hidden)
 	self.splashHidden = hidden;
 	self.Splash:SetShown(not hidden)
+	self.Strip:SetShown(not hidden)
+	self.Title:SetShown(not hidden)
+	self.Text:SetShown(not hidden)
 	for button in self:EnumerateComboButtons() do
 		button:SetGuidesVisible(not hidden)
 	end
@@ -929,62 +996,258 @@ function Overview:OnEditorClosed()
 	self:SetSplashHidden(false)
 end
 
-function Overview:OnCharacterBindingsChanged()
+function Overview:RefreshBindings()
 	for button in self:EnumerateComboButtons() do
-		Button.UpdateState(button, button:GetModifier())
+		button:ForceUpdateState(button:GetModifier())
 		for action in button:EnumerateActions() do
 			action:UpdateCurrentInfo()
 		end
 	end
 end
 
+function Overview:OnShortcutsChanged()
+	self:UpdateStrip()
+	self:RefreshBindings()
+end
+
+function Overview:OnBindingChanged(_, bindingID)
+	if ( bindingID == nil or db.Shortcuts:IsTriggerBinding(bindingID) ) then
+		self:UpdateStrip()
+	end
+end
+
 ---------------------------------------------------------------
 -- Device and modifiers
 ---------------------------------------------------------------
-function Overview:ReindexModifiers()
-	self.currentMods = {};
+function Overview:CatchModifiers()
 	self.modClosures = {};
-	self.ModifierTray:ReleaseAll()
-	for modID, buttonID in db:For('Gamepad/Index/Modifier/Key', true) do
-		self.currentMods[modID] = false; -- Initialize active modifiers to false
-		self.ModifierTray:AddControl(buttonID, modID, GenerateClosure(self.ToggleAndUpdateModifier, self, modID));
-		self.modClosures[buttonID] = env.Frame:CatchButton(buttonID, self.ToggleAndUpdateModifier, self, modID);
+	for prefix, buttonID in pairs(db.Gamepad.Index.Modifier.Prefix) do
+		self.modClosures[buttonID] = env.Frame:CatchButton(buttonID, self.OnModifierPressed, self, prefix);
 	end
 end
 
-function Overview:ToggleAndUpdateModifier(modifier)
-	self:UpdateModifier(self:ToggleModifier(modifier))
+function Overview:OnModifierPressed(prefix)
+	local state = self.state;
+	local sequence = ( state.view == View.Shortcuts or state.doubled ) and {} or self.sequence;
+	local index = tIndexOf(sequence, prefix)
+	if index then
+		tremove(sequence, index)
+	else
+		sequence[#sequence + 1] = prefix;
+	end
+	local layer = db.Layers:ComposeLayer(sequence)
+	if layer then
+		return self:SetState(self:GetLayerState(layer), sequence)
+	end
+	self:SetState(self:GetLayerState(''))
 end
 
-function Overview:ToggleModifier(modifier)
-	for tracked in pairs(self.currentMods) do
-		if modifier:match(tracked) then
-			self.currentMods[tracked] = not self.currentMods[tracked];
-			break;
+---------------------------------------------------------------
+-- States
+---------------------------------------------------------------
+-- @param layer : resolved prefix, '' for nothing held
+function Overview:GetLayerState(layer)
+	local state = self.layerStates[layer];
+	if state then return state end;
+
+	local glyphs  = GetModifierGlyphs(layer, true)
+	local kind    = db.Gamepad:GetLayerKind(layer)
+	local doubled = ( kind == LayerKind.Doubled );
+	state = {
+		mod     = layer;
+		view    = kind and View.Layer or View.Hold;
+		doubled = doubled;
+		text    = glyphs;
+	};
+	if ( layer == '' ) then
+		state.text  = L'Nothing held';
+		state.title = state.text;
+		state.desc  = L'What each button does on its own.';
+	elseif doubled then
+		state.title = L('Doubled bar of %s', GetModifierGlyphs(GetModifierSequence(layer)[1], true))
+		state.desc  = L'The bar this modifier has to itself. It combines with nothing else.';
+	elseif kind then
+		state.title = L('%s in that order', glyphs)
+		state.desc  = L'What each button does when the modifiers are pressed in this order.';
+	else
+		state.title = L('Holding %s', glyphs)
+		state.desc  = L'What each button does while this is held.';
+	end
+	self.layerStates[layer] = state;
+	return state;
+end
+
+function Overview:GetShortcutsState()
+	local trigger = db.Shortcuts:GetTriggerSlug(true, ' ')
+	if not trigger then return end;
+	local zoom = db.Shortcuts:GetZoomStick()
+	local desc = db('shortcutsToggle')
+		and L('After %s is pressed, the bright buttons do something else until it is pressed again. The rest keep their binding.', trigger)
+		or  L('While %s is held, the bright buttons do something else. The rest keep their binding.', trigger);
+	return {
+		mod   = '';
+		view  = View.Shortcuts;
+		text  = ('%s %s'):format(trigger, L'Shortcuts');
+		title = L'Shortcuts';
+		desc  = zoom and ('%s %s'):format(desc, L('The %s stick zooms.', L(zoom))) or desc;
+	};
+end
+
+-- @return columns : the chord slots each button shows for the state
+function Overview:GetColumns(state)
+	local columns = {};
+	if ( state.view == View.Shortcuts ) then
+		columns.lent     = true;
+		columns.excluded = db.Shortcuts:GetTriggerButtons()
+		columns[1] = { mod = '' };
+	elseif ( state.view == View.Layer ) then
+		local selected = 1;
+		for _, mod in ipairs(db.Gamepad:GetLayerGroup(state.mod)) do
+			columns[#columns + 1] = { mod = mod };
+			selected = ( mod == state.mod ) and #columns or selected;
+		end
+		local first = math.min(selected - 1, math.max(0, #columns - MAX_COLUMNS));
+		for index = 1, #columns do
+			columns[index] = ( index <= MAX_COLUMNS ) and columns[first + index] or nil;
+		end
+	else
+		local bases = {};
+		for mod in db.table.mpairs(env:GetActiveModifiers()) do
+			local base = mod:gsub(ALT_MATCH, '');
+			if not db.Gamepad:GetLayerKind(mod) then
+				if ( base ~= mod and bases[base] ) then
+					bases[base].alt = mod;
+				else
+					bases[mod] = { mod = mod };
+					columns[#columns + 1] = bases[mod];
+				end
+			end
 		end
 	end
-	self.mod = '';
-	for mod, isDown in db.table.spairs(self.currentMods) do
-		if isDown then
-			self.mod = self.mod .. mod .. '-';
+	local key = { tostring(columns.lent) };
+	for index, column in ipairs(columns) do
+		key[index + 1] = column.mod;
+	end
+	if columns.excluded then
+		for button in db.table.spairs(columns.excluded) do
+			key[#key + 1] = button;
 		end
 	end
-	return self.mod;
+	columns.key = table.concat(key, '|');
+	return columns;
+end
+
+function Overview:UpdateStrip()
+	local index  = db.Gamepad.Index.Modifier;
+	local strip  = self.Strip;
+	local wasShortcuts = self.state and self.state == self.shortcutsState;
+
+	strip:ReleaseAll()
+	local none = self:GetLayerState('')
+	strip:AddControl({
+		state = none;
+		text  = none.text;
+		title = none.title;
+		desc  = none.desc;
+	}, GenerateClosure(self.SetState, self, none, nil))
+
+	for prefix in db.table.mpairs(index.Prefix) do
+		local glyphs = GetModifierGlyphs(prefix, true)
+		strip:AddControl({
+			toggle = prefix;
+			text   = glyphs;
+			title  = glyphs;
+			desc   = L'Add this modifier to the ones held, or take it away.';
+		}, GenerateClosure(self.OnModifierPressed, self, prefix))
+	end
+	for prefix in db.table.mpairs(index.Prefix) do
+		if db.Gamepad:GetLayerKind(prefix..prefix) then
+			local state = self:GetLayerState(prefix..prefix)
+			strip:AddControl({
+				state = state;
+				text  = state.text;
+				title = state.title;
+				desc  = state.desc;
+			}, GenerateClosure(self.SetState, self, state, nil))
+		end
+	end
+
+	local shortcuts = self:GetShortcutsState()
+	self.shortcutsState = shortcuts;
+	if shortcuts then
+		strip:AddControl({
+			state = shortcuts;
+			text  = shortcuts.text;
+			title = shortcuts.title;
+			desc  = shortcuts.desc;
+		}, GenerateClosure(self.SetState, self, shortcuts, nil))
+	end
+
+	for page = 1, db('pageTurnCount') do
+		local name = PAGE_NUMBER:format(page)
+		strip:AddControl({
+			page  = page;
+			gap   = ( page == 1 ) and 24 or nil;
+			text  = name;
+			title = name;
+			desc  = L'Show what the action buttons hold on this bar page. The bars stay on the page they are on.';
+		}, GenerateClosure(self.SetPage, self, page))
+	end
+
+	strip:SetScale(1)
+	strip:Layout()
+	strip:SetScale(math.min(1, ( self:GetWidth() - 16 ) / strip:GetWidth()))
+
+	if wasShortcuts then
+		return self:SetState(shortcuts or none)
+	end
+	self:UpdateSelection()
+end
+
+function Overview:UpdateSelection()
+	local state, page = self.state, previewPage or GetActionBarPage();
+	if not state then return end;
+	local held = ( state.view ~= View.Shortcuts and not state.doubled ) and self.sequence;
+	for button in self.Strip:EnumerateControls() do
+		local entry = button.entry;
+		button:SetSelected(( entry.state == state ) or ( entry.page == page )
+			or ( held and entry.toggle and tContains(held, entry.toggle) ))
+	end
+	self.Title:SetText(state.title)
+	self.Text:SetText(state.desc)
+end
+
+-- @param sequence : modifier presses that led to the state, if any
+function Overview:SetState(state, sequence)
+	local columns = self:GetColumns(state)
+	self.state, self.mod = state, state.mod;
+	self.sequence = sequence or GetModifierSequence(state.mod);
+	if ( columns.key ~= self.columnsKey ) then
+		self.columnsKey = columns.key;
+		self:DrawDevice(columns)
+	end
+	self:UpdateModifier(state.mod)
+end
+
+function Overview:SetPage(page)
+	previewPage = ( page ~= GetActionBarPage() ) and page or nil;
+	self:RefreshBindings()
+	self:UpdateSelection()
+end
+
+function Overview:OnActionPageChanged()
+	self:SetPage(previewPage or GetActionBarPage())
 end
 
 function Overview:UpdateModifier(currentModifier)
 	for button in self.buttonPool:EnumerateActive() do
 		button:UpdateState(currentModifier)
 	end
-	for button in self.ModifierTray:EnumerateControls() do
-		button:SetSelected(self.currentMods[button.modID])
-	end
+	self:UpdateSelection()
 end
 
 function Overview:SetDevice(device)
 	self.Splash:SetTexture(env:GetSplashTexture(device))
-	self.Device = device;
-	self.buttonPool:ReleaseAll()
 
 	if not device.Layout then
 		return error('Device theme or layout not found for: ' .. (device.Name or 'Unknown Device'))
@@ -1022,18 +1285,21 @@ function Overview:SetDevice(device)
 
 	table.sort(left, SortEntriesByLastY)
 	table.sort(right, SortEntriesByLastY)
-
-	local activeModifiers = env:GetActiveModifiers()
-	self:DrawButtons(left, true, activeModifiers)
-	self:DrawButtons(right, false, activeModifiers)
+	self.left, self.right = left, right;
 end
 
-function Overview:DrawButtons(buttons, isLeft, activeMods)
+function Overview:DrawDevice(columns)
+	self.buttonPool:ReleaseAll()
+	self:DrawButtons(self.left, true, columns)
+	self:DrawButtons(self.right, false, columns)
+end
+
+function Overview:DrawButtons(buttons, isLeft, columns)
 	local numButtons = #buttons;
 	for i, data in ipairs(buttons) do
-		local button = self:AcquireComboButton(data.button)
+		local button = self:AcquireComboButton()
 		button:SetColor(self:GetColor())
-		button:SetData(i, numButtons, data, isLeft, activeMods)
+		button:SetData(i, numButtons, data, isLeft, columns)
 		button:Show()
 	end
 end
@@ -1041,31 +1307,13 @@ end
 ---------------------------------------------------------------
 do -- Add overview to guide content
 ---------------------------------------------------------------
-	local function Initialize(canvas, GetCanvas)
-		if not canvas.Overview then
-			canvas.Overview = CreateFrame('Frame', nil, canvas)
-			canvas.Overview.GetCanvas = GetCanvas;
-			CPAPI.SpecializeOnce(canvas.Overview, Overview)
-		end
-		canvas.Overview:Show()
-	end
-
-	local function Reset(canvas)
-		if not canvas.Overview then return end;
-		canvas.Overview:Hide()
-	end
-
 	local function OnDefaults()
-		local activeDevice = env:GetActiveDevice()
-		if not activeDevice then return end;
-		for combination, binding in pairs(activeDevice:GetPresetBindings()) do
-			env:SetBinding(combination, binding)
+		if env:ApplyLayout() then
+			CPAPI.Log('Preset %s has been applied.', env:GetActiveDevice().Name)
 		end
-		CPAPI.Log('Preset %s has been applied.', activeDevice.Name)
 	end
 
 	local Predicate = env.HasActiveDevice();
 
-	Guide:AddContent('Overview',
-		Predicate, Initialize, Reset, Predicate, OnDefaults)
+	Guide:AddPanel('Overview', { 8 }, nil, Overview, Predicate, Predicate, OnDefaults)
 end

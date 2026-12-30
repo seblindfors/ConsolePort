@@ -48,7 +48,7 @@
 						<Anchor point="BOTTOMRIGHT" x="2" y="-2"/>
 					</Anchors>
 				</Texture>
-				<FontString parentKey="Note" inherits="GameFontDisableTiny"/>
+				<FontString parentKey="Note" inherits="GameFontHighlightMedium"/>
 			</Layer>
 			<Layer level="HIGHLIGHT">
 				<Texture parentKey="BorderHilite" file="Interface\AddOns\ConsolePort_Bar\Assets\Textures\Button\Hilite2x.png" alphaMode="ADD">
@@ -82,32 +82,30 @@
 		</Layers>
 	</Button>
 
-	<Button name="CPOverviewModifierIndicator" inherits="CPToolbarSixSliceInverterFrame" virtual="true">
+	<Button name="CPOverviewStateButton" inherits="CPToolbarSixSliceInverterFrame" virtual="true">
 		<Size x="56" y="40"/>
 		<KeyValues>
 			<KeyValue key="align" value="bottom" type="string"/>
 		</KeyValues>
 		<Layers>
 			<Layer level="ARTWORK" textureSubLevel="1">
-				<Texture parentKey="Icon">
-					<Size x="32" y="32"/>
+				<FontString parentKey="Label" inherits="GameFontHighlightMedium">
 					<Anchors>
 						<Anchor point="CENTER" x="0"/>
 					</Anchors>
-				</Texture>
+				</FontString>
 			</Layer>
 		</Layers>
 	</Button>
 
-	<Frame name="CPOverviewModifierTray" inherits="HorizontalButtonTrayTemplate" virtual="true">
+	<Frame name="CPOverviewStateStrip" inherits="HorizontalButtonTrayTemplate" virtual="true">
 		<Size x="1" y="1"/>
 		<KeyValues>
 			<KeyValue key="expand" value="true" type="boolean"/>
 			<KeyValue key="widthPadding" value="4" type="number"/>
 			<KeyValue key="spacing" value="4" type="number"/>
 			<KeyValue key="templateType" value="BUTTON" type="string"/>
-			<KeyValue key="childLayoutDirection" value="rightToLeft" type="string"/>
-			<KeyValue key="buttonTemplate" value="CPOverviewModifierIndicator" type="string"/>
+			<KeyValue key="buttonTemplate" value="CPOverviewStateButton" type="string"/>
 		</KeyValues>
 	</Frame>
 

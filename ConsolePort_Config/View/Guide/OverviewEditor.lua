@@ -90,7 +90,7 @@ function BindingSlotter:UpdateChildren(data)
 
 	local binding = self.Binding;
 	binding:SetShown(not hasAction)
-	binding:SetText(hasAction and '' or db.Hotkeys:GetButtonSlugForChord(data.chord, false, true, ' '))
+	binding:SetText(hasAction and '' or data.element:GetKeySlug(' '))
 
 	local bindingIcon = self.BindingIcon;
 	bindingIcon:SetShown(not hasAction and data.bindingID)
@@ -199,7 +199,9 @@ function Editor:EditBinding(data)
 
 	if self:SetEditType(EditType.Binding) then
 		dataProvider:Flush()
-		self:Render(dataProvider, GENERAL, bindings[GENERAL], false, false, true, true)
+		if not self.chord.lent then
+			self:Render(dataProvider, GENERAL, bindings[GENERAL], false, false, true, true)
+		end
 		self:Render(dataProvider, ACTIONBARS_LABEL, bindings[ACTIONBARS_LABEL], true)
 		self:Render(dataProvider, KEY_BINDINGS_MAC, bindings[KEY_BINDINGS_MAC], true)
 	end
@@ -219,7 +221,7 @@ function Editor:EditBinding(data)
 			text  = REMOVE;
 			atlas = 'common-icon-redx';
 			callback = function()
-				env:SetBinding(data.chord, nil)
+				self.chord:SetBinding(nil)
 				self:EditBinding(self.chord:GetData())
 			end;
 		});
@@ -325,33 +327,6 @@ do -- Initializer
 		})
 	end
 
-	local function BindingsProvider(AddSetting, GetSortIndex)
-		local main, head = SETTING_GROUP_GAMEPLAY, KEY_BINDINGS_MAC;
-		local sort = GetSortIndex(main, head);
-		local bindings = env.BindingInfo:RefreshDictionary()
-
-		for category, set in env.table.spairs(bindings) do
-			local list = category:trim();
-			head = env.BindingInfo:IsActionbarCategory(list) and ACTIONBARS_LABEL or KEY_BINDINGS_MAC;
-			sort = GetSortIndex(main, head);
-			for i, info in ipairs(set) do
-				AddSetting(main, head, {
-					sort     = sort + i;
-					type     = env.Elements.Binding;
-					binding  = info.binding;
-					readonly = info.readonly or nop;
-					pair     = true;
-					event    = 'Overview.OnBindingClicked';
-					field = {
-						name = info.name;
-						list = list;
-						xtra = true;
-					};
-				})
-			end
-		end
-	end
-
 	local function ActionBarProvider(AddSetting, GetSortIndex)
 		local main, head = SETTING_GROUP_GAMEPLAY, ACTIONBARS_LABEL;
 		local sort = GetSortIndex(main, head);
@@ -404,7 +379,7 @@ do -- Initializer
 
 		editor:AddProvider(GeneralSettingsProvider)
 		editor:AddProvider(ActionBarProvider)
-		editor:AddProvider(BindingsProvider)
+		editor:AddProvider(GenerateClosure(env.BindingsProvider, { pair = true; event = 'Overview.OnBindingClicked' }))
 
 		editor:EditInput(input, container)
 		container.Editor = editor;
