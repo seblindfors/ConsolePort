@@ -56,6 +56,14 @@ function Panel:OnDefaults()
 	-- reset to defaults
 end
 
+function Panel:OnDefaultClosures()
+	-- catch the panel's own buttons again
+end
+
+function Panel:OnMouseEmulationChanged(key, value)
+	-- return true when the panel reports the change itself
+end
+
 ---------------------------------------------------------------
 local Canvas = CreateFromMixins(CPIndexPoolMixin)
 ---------------------------------------------------------------
@@ -286,6 +294,10 @@ function Config:SetDefaultClosures()
 	for button, delta in pairs(self.PanelSelectDelta) do
 		self:CatchButton(button, self.SetPanelByDelta, self, delta)
 	end
+	local panel = self:GetCurrentPanel()
+	if panel then
+		panel:OnDefaultClosures()
+	end
 end
 
 function Config:FreeButton(button, closure)
@@ -396,6 +408,8 @@ end
 
 function Config:OnMouseEmulationChanged(key, value)
 	if db.Gamepad:IsMirroringMouse() or not value or value == 'none' then return end;
+	local panel = self:GetCurrentPanel()
+	if panel and panel:OnMouseEmulationChanged(key, value) then return end;
 	local slug = db.Hotkeys:GetButtonSlugForChord(value, false, true)
 	local name = BLUE_FONT_COLOR:WrapTextInColorCode(env:GetBindingName(db.Gamepad.Mouse.Binding[key]))
 	ShowMousePrompt(L(L.PROMPT_MOUSE_EMULATION, slug, MOUSE_CLICK_NAMES[key], name))
