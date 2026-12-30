@@ -161,8 +161,12 @@ function Cursor:ShowAfterCombat(enabled)
 	self.showAfterCombat = enabled
 end
 
+function Cursor:IsUnlimited()
+	return db('UIaccessUnlimited') and not Stack:IsModalShown()
+end
+
 function Cursor:ScanUI()
-	if db('UIaccessUnlimited') then
+	if self:IsUnlimited() then
 		Node(unpack(env.UnlimitedFrameStack))
 	else
 		Node(Stack:GetVisibleCursorFrames())
@@ -420,7 +424,7 @@ function Cursor:Navigate(key)
 	local current = self:GetCurrentNode();
 	if Hooks:IsContainerSlot(current) then
 		target, changed = self:SetCurrent(self:FlatScanStack(key))
-	elseif db('UIaccessUnlimited') then
+	elseif self:IsUnlimited() then
 		target, changed = self:SetCurrent(self:ReverseScanUI(current, key))
 	elseif db('UIalgoOptimize') then
 		target, changed = self:SetCurrent(self:ReverseScanStack(current, key))
