@@ -67,6 +67,12 @@ function Manager:OnNewBindings(bindings)
 	self:UpdateOverrides()
 end
 
+function Manager:OnBarWiringChanged()
+	if self.bindingSnapshot then
+		self:OnNewBindings(self.bindingSnapshot)
+	end
+end
+
 function Manager:OnBindingIconChanged()
 	-- Don't expect this to happen very often, but there are
 	-- obviously better ways to handle this than a full refresh.
@@ -267,5 +273,6 @@ db:RegisterCallback('OnHintsFocus', Manager.OnHintsFocus, Manager)
 db:RegisterCallback('OnHintsClear', Manager.OnHintsClear, Manager)
 db:RegisterSafeCallback('OnNewBindings', Manager.OnNewBindings, Manager)
 db:RegisterSafeCallback('OnBindingIconChanged', Manager.OnBindingIconChanged, Manager)
+db:RegisterSafeCallback('OnBarWiringChanged', Manager.OnBarWiringChanged, Manager)
 env:RegisterSafeCallback('OnDataLoaded', Manager.OnDataLoaded, Manager)
 env:RegisterSafeCallback('OnLayoutChanged', Manager.OnPropsChanged, Manager)
