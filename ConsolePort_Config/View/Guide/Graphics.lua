@@ -5,9 +5,12 @@ local Guide = env:GetContextPanel();
 -- Helpers
 ---------------------------------------------------------------
 local SWITCH_SPLASH_TIME = 0.5;
-local SPLASH_DEVICE_SIZE = 450;
-local SPLASH_DEVICE_NONE = 128;
-local LAYOUT_FRAME_WIDTH = 325;
+local SPLASH_DEVICE_SIZE  = 440;
+local SPLASH_DEVICE_NONE  = 128;
+local ICON_HEADER_WIDTH   = 420;
+local LAYOUT_COLUMN_WIDTH = 455;
+local DEVICE_ROW_HEIGHT   = 42;
+local TEXT_LINE_SPACING   = 3;
 
 local function GetFirstDeviceStyle()
 	for _, i in ipairs(C_GamePad.GetAllDeviceIDs()) do
@@ -17,6 +20,20 @@ local function GetFirstDeviceStyle()
 		end
 	end
 end
+
+local function IsRecommendedDevice(device)
+	local connectedStyle, connectedName = GetFirstDeviceStyle()
+	if not connectedStyle or device.LabelStyle ~= connectedStyle then return false end;
+	if not device.StyleNameSubStrs then return false end;
+	for _, subStr in ipairs(device.StyleNameSubStrs) do
+		if connectedName:find(subStr) then
+			return true;
+		end
+	end
+	return false;
+end
+
+local defaultDevice;
 
 ---------------------------------------------------------------
 local DeviceProfile = {};
@@ -39,6 +56,16 @@ function DeviceProfile:OnEnter()
 	env:TriggerEvent('Graphics.FocusDevice', device)
 end
 
+function DeviceProfile:OnActivate()
+	local device = self:GetDevice()
+	if not device then return end;
+	if device.Active then
+		return env:TriggerEvent('Graphics.Continue')
+	end
+	device:Activate()
+	env:TriggerEvent('Graphics.FocusDevice', device)
+end
+
 function DeviceProfile:OnLeave()
 	env:TriggerEvent('Graphics.FocusDevice', nil)
 end
@@ -46,45 +73,13 @@ end
 function DeviceProfile:Update()
 	local device = self:GetDevice()
 	if not device then return end;
+	self.tooltipText   = nil;
+	self.UpdateTooltip = nop;
+	self:SetAttribute('nodepriority', device == defaultDevice and 1 or nil)
+	if IsRecommendedDevice(device) then
+		return self:SetText(('%s  %s'):format(device.Name, GREEN_FONT_COLOR:WrapTextInColorCode(L'Detected')))
+	end
 	self:SetText(device.Name)
-	if not device.StyleNameSubStrs then return end;
-
-	local connectedStyle, connectedName = GetFirstDeviceStyle()
-	if not connectedStyle or device.LabelStyle ~= connectedStyle then return end;
-
-	local isRecommended = not device.StyleNameSubStrs;
-	if not isRecommended then
-		for _, subStr in ipairs(device.StyleNameSubStrs) do
-			if connectedName:find(subStr) then
-				isRecommended = true;
-				break
-			end
-		end
-	end
-	if not isRecommended then return end;
-	self:SetText(('%s |cFF757575(%s)|r'):format(device.Name, RECOMMENDED))
-end
-
----------------------------------------------------------------
-local DeviceInfo = {};
----------------------------------------------------------------
-
-function DeviceInfo:OnLoad()
-	self.Header = Guide.CreateHeader(self, LAYOUT_FRAME_WIDTH)
-	self.Header.layoutIndex = 1;
-
-	self.Body = Guide.CreateText(self, LAYOUT_FRAME_WIDTH)
-	self.Body.layoutIndex = 2;
-end
-
-function DeviceInfo:SetDevice(device)
-	if not device or not device.Description then
-		return self:Hide()
-	end
-	self.Header.Text:SetText(device.Name)
-	self.Body:SetText(CPAPI.FormatLongText(device.Description))
-	self:Show()
-	self:Layout()
 end
 
 ---------------------------------------------------------------
@@ -92,8 +87,8 @@ local Icons = {};
 ---------------------------------------------------------------
 
 function Icons:OnLoad()
-	self.Header = Guide.CreateHeader(self, LAYOUT_FRAME_WIDTH)
-	self.Header.Text:SetText(self.text)
+	self.Header = Guide.CreateHeader(self, ICON_HEADER_WIDTH)
+	self.Header:SetText(L'Your buttons will look like this')
 	self.Header.layoutIndex = 1;
 	self.iconPool = CreateTexturePool(self.Grid, 'ARTWORK')
 	self.Grid.stride = self.stride;
@@ -108,11 +103,7 @@ function Icons:SetDevice(device)
 		local path, isAtlas = device:GetIconForButton(btnID, self.iconStyle)
 		if path then
 			local icon = self.iconPool:Acquire()
-			if isAtlas then
-				icon:SetAtlas(path, true)
-			else
-				icon:SetTexture(path)
-			end
+			CPAPI.SetTextureOrAtlas(icon, { path, isAtlas, true })
 			icon:SetSize(self.iconSize, self.iconSize)
 			icon.layoutIndex = layoutIndex();
 			icon:Show()
@@ -120,6 +111,7 @@ function Icons:SetDevice(device)
 		end
 	end
 	self.Grid:Layout()
+	self.Header:SetWidth(math.max(self.Grid:GetWidth(), 1))
 	self:Layout()
 	self:Show()
 end
@@ -128,27 +120,14 @@ end
 local Continue = {};
 ---------------------------------------------------------------
 
-function Continue:OnShow()
-	db:RegisterCallback('Gamepad/Active', self.OnActiveDeviceChanged, self)
-	self:OnActiveDeviceChanged()
-end
-
-function Continue:OnHide()
-	db:UnregisterCallback('Gamepad/Active', self)
-end
-
-function Continue:OnActiveDeviceChanged()
-	local hasActiveDevice = not not db.Gamepad.Active;
-	self:SetEnabled(hasActiveDevice)
-	if hasActiveDevice then
-		ConsolePort:SetCursorNodeIfActive(self)
-	end
-end
-
 function Continue:OnClick()
 	self:SetChecked(false)
-	CPAPI.SetTutorialComplete('GamepadGraphics')
-	Guide:AutoSelectContent()
+	self:GetParent():Advance()
+end
+
+function Continue:OnEnter()
+	CPCardSmallMixin.OnEnter(self)
+	Guide:SetHints(Guide:GetClickButton(), CONTINUE)
 end
 
 ---------------------------------------------------------------
@@ -166,114 +145,80 @@ function Graphics:OnLoad()
 	DeviceProfile = CreateFromMixins(env.Elements.DeviceProfile, DeviceProfile);
 
 	env:RegisterCallback('Graphics.FocusDevice', self.OnFocusDevice, self)
+	env:RegisterCallback('Graphics.Continue', self.Advance, self)
 
-	CPAPI.SpecializeOnce(self.DeviceInfo, DeviceInfo)
 	CPAPI.SpecializeOnce(self.Continue, Continue)
-	CPAPI.Specialize(self.SmallIcons, Icons)
-	CPAPI.Specialize(self.LargeIcons, Icons)
+	CPAPI.Specialize(self.Icons, Icons)
 
-	-- Setup animations
-	self.deviceFocusedAnim  = CPAPI.CreateAnimationQueue()
-	self.noDeviceActiveAnim = CPAPI.CreateAnimationQueue()
+	Guide.StyleTitle(self.Title, L'Pick your gamepad')
+	self.Body = Guide.CreateText(self, LAYOUT_COLUMN_WIDTH)
+	self.Body:SetSpacing(TEXT_LINE_SPACING)
+	self.Body:SetText(L'This sets the button icons on screen. It does not change how your gamepad works.')
+	self.Body:SetPoint('TOPLEFT', self.Title, 'BOTTOMLEFT', 0, -12)
 
-	local GeneralInfoSpline = CreateCatmullRomSpline(2)
-	GeneralInfoSpline:AddPoint(20, -50)
-	GeneralInfoSpline:AddPoint(150, -150)
-	GeneralInfoSpline:AddPoint(468, -160)
-
-	local SplashSpline = CreateCatmullRomSpline(2)
-	SplashSpline:AddPoint(0, 150)
-	SplashSpline:AddPoint(0, 250)
-
-	local MoveInfoToLeft = self.deviceFocusedAnim:CreateAnimation(0.5, function(self, fraction)
-		self:SetPoint('TOPLEFT', GeneralInfoSpline:CalculatePointOnGlobalCurve(1 - fraction))
-	end, self.deviceFocusedAnim.Fraction, EasingUtil.OutCubic)
-
-	local MoveSplashDown = self.deviceFocusedAnim:CreateAnimation(1, function(self, fraction)
-		self:SetPoint('CENTER', SplashSpline:CalculatePointOnGlobalCurve(1 - fraction))
-	end, self.deviceFocusedAnim.Fraction, EasingUtil.OutCubic)
-
-	local MoveInfoToCenter = self.noDeviceActiveAnim:CreateAnimation(0.5, function(self, fraction)
-		self:SetPoint('TOPLEFT', GeneralInfoSpline:CalculatePointOnGlobalCurve(fraction))
-	end, self.noDeviceActiveAnim.Fraction, EasingUtil.OutCubic)
-
-	local MoveSplashUp = self.noDeviceActiveAnim:CreateAnimation(1, function(self, fraction)
-		self:SetPoint('CENTER', SplashSpline:CalculatePointOnGlobalCurve(fraction))
-	end, self.noDeviceActiveAnim.Fraction, EasingUtil.OutCubic)
-
-	self.deviceFocusedAnim:AddAnimations(
-		{self.GeneralInfo, MoveInfoToLeft},
-		{self.Splash, MoveSplashDown}
-	);
-	self.noDeviceActiveAnim:AddAnimations(
-		{self.GeneralInfo, MoveInfoToCenter},
-		{self.Splash, MoveSplashUp}
-	);
-
-	-- Setup general info
-	local info = self.GeneralInfo;
-	local texts, layoutIndex = {
-		{
-			text = Guide.CreateInfoMarkup(INFO);
-			element = Guide.CreateHeader(info, LAYOUT_FRAME_WIDTH);
-		};
-		{
-			text = CPAPI.FormatLongText(L.GFX_GENERAL_INFO);
-			element = Guide.CreateText(info, LAYOUT_FRAME_WIDTH);
-		};
-	}, CreateCounter();
-
-	for _, setup in ipairs(texts) do
-		local element = setup.element;
-		local string = element.Text or element;
-		element:Show()
-		element.layoutIndex = layoutIndex();
-		string:SetText(setup.text)
-	end
-	info:Layout()
+	self.Settings:SetPoint('TOPLEFT', self.Body, 'BOTTOMLEFT', 0, -16)
+	self.Icons:SetPoint('TOP', self.Splash, 'BOTTOM', 0, -8)
 end
 
 function Graphics:OnShow()
-	self:OnFocusDevice(nil)
+	Guide:SetBack(nil)
+	Guide:AnchorToFooter(self.Continue)
 
 	local dataProvider = self.Settings:GetDataProvider()
 	dataProvider:Flush()
-	dataProvider:Insert(env.Elements.Title:New(GRAPHICS_LABEL))
 
-	local numAddedDevices = 0;
+	local devices, recommended = {};
 	for name, device in db.Gamepad:EnumerateDevices() do
 		if device.Layout then
-			numAddedDevices = numAddedDevices + 1;
-			dataProvider:Insert(DeviceProfile:New({
-				device = device;
-				varID  = ('Gamepad/Template/Gamepads/%s'):format(name);
-			}));
+			devices[#devices + 1] = { name = name; device = device };
+			recommended = recommended or IsRecommendedDevice(device) and device;
 		end
 	end
+	defaultDevice = db.Gamepad.Active or recommended or devices[1] and devices[1].device;
+
+	local numAddedDevices = #devices;
+	for _, entry in ipairs(devices) do
+		dataProvider:Insert(DeviceProfile:New({
+			device = entry.device;
+			varID  = ('Gamepad/Template/Gamepads/%s'):format(entry.name);
+		}));
+	end
+	self:OnFocusDevice(nil)
+	self.Settings:SetHeight(numAddedDevices * DEVICE_ROW_HEIGHT + 8)
+	CPAPI.Next(self.FocusDefaultDevice, self)
 end
 
-function Graphics:SetCurrentAnimation(animToPlay, animToStop)
-	if self.animToPlay == animToPlay then return end;
-	self.animToPlay = animToPlay;
-	animToStop:Cancel()
-	animToPlay:Play()
+function Graphics:Advance()
+	if not db.Gamepad.Active and defaultDevice then
+		defaultDevice:Activate()
+	end
+	if not db.Gamepad.Active then return end;
+	CPAPI.SetTutorialComplete('GamepadGraphics')
+	Guide:StepContent(1)
+end
+
+function Graphics:FocusDefaultDevice()
+	self.Settings:GetScrollView():ForEachFrame(function(frame)
+		if frame.GetDevice and frame:GetDevice() == defaultDevice then
+			Guide.FocusNode(frame)
+		end
+	end)
 end
 
 function Graphics:OnFocusDevice(device)
-	device = device or db.Gamepad.Active;
-	if self.currentDevice == device then return end;
+	if not self:IsVisible() then return end;
+	local isPicked = device and device.Active;
+	device = device or db.Gamepad.Active or defaultDevice;
+	Guide:SetHintDevice(device)
+	Guide:SetHints(Guide:GetClickButton(), isPicked and CONTINUE or L'Use this gamepad')
+	if self.currentDevice == device and self.hasDrawnDevice then return end;
+	self.hasDrawnDevice = true;
 
 	db.Alpha.FadeOut(self.Splash, SWITCH_SPLASH_TIME, self.Splash:GetAlpha(), 0)
 	self:SetUpdateStateTimer(function()
 		db.Alpha.FadeIn(self.Splash, SWITCH_SPLASH_TIME, self.Splash:GetAlpha(), 1)
 
-		self.DeviceInfo:SetDevice(device)
-		self.SmallIcons:SetDevice(device)
-		self.LargeIcons:SetDevice(device)
-
-		local animToPlay = device and self.deviceFocusedAnim or self.noDeviceActiveAnim;
-		local animToStop = device and self.noDeviceActiveAnim or self.deviceFocusedAnim;
-		self:SetCurrentAnimation(animToPlay, animToStop)
+		self.Icons:SetDevice(device)
 
 		if not device then
 			self.Splash:SetSize(SPLASH_DEVICE_NONE, SPLASH_DEVICE_NONE)
@@ -285,14 +230,6 @@ function Graphics:OnFocusDevice(device)
 	self.currentDevice = device;
 end
 
-function Graphics:OnActiveDeviceChanged()
-	local hasActiveDevice = not not db.Gamepad.Active;
-	self.Continue:SetEnabled(hasActiveDevice)
-	if hasActiveDevice then
-		ConsolePort:SetCursorNodeIfActive(self.Continue)
-	end
-end
-
 ---------------------------------------------------------------
 -- Add graphics to guide content
 ---------------------------------------------------------------
@@ -302,16 +239,5 @@ do local TutorialIncomplete, HasActiveDevice = env.TutorialPredicate('GamepadGra
 		return not HasActiveDevice() or TutorialIncomplete();
 	end
 
-	Guide:AddContent('Graphics', ShowGraphicsPredicate,
-	function(canvas, GetCanvas)
-		if not canvas.Graphics then
-			canvas.Graphics = CreateFrame('Frame', nil, canvas, 'CPGraphicsPanel')
-			canvas.Graphics.GetCanvas = GetCanvas;
-			CPAPI.SpecializeOnce(canvas.Graphics, Graphics)
-		end
-		canvas.Graphics:Show()
-	end, function(canvas)
-		if not canvas.Graphics then return end;
-		canvas.Graphics:Hide()
-	end)
+	Guide:AddPanel('Graphics', { 1 }, 'CPGraphicsPanel', Graphics, ShowGraphicsPredicate)
 end
