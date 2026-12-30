@@ -6,11 +6,11 @@ local ActionButton = LibStub('ConsolePortActionButton')
 
 function Petring:UpdateButtons()
 	self:ReleaseAll()
-	local _, itemSize = self:SetDynamicRadius(NUM_PET_ACTION_SLOTS)
+	local radius, itemSize = self:SetDynamicRadius(NUM_PET_ACTION_SLOTS)
 	local itemScale = itemSize / 64;
 	for i=1, NUM_PET_ACTION_SLOTS do
 		local button, newObj = self:Acquire(i)
-		local p, x, y = self:GetPointForIndex(i, NUM_PET_ACTION_SLOTS)
+		local p, x, y = self:GetPointForIndex(i, NUM_PET_ACTION_SLOTS, radius)
 		if newObj then
 			button:SetID(i)
 			button:RegisterForDrag('LeftButton')
@@ -88,6 +88,7 @@ db:RegisterSafeCallbacks(Petring.OnPrimaryStickChanged, Petring,
 	'Settings/petRingPrimaryStick'
 );
 db:RegisterSafeCallback('Settings/petRingPosition', Petring.OnPositionChanged, Petring)
+db:RegisterSafeCallback('Settings/radialTheme', Petring.UpdateButtons, Petring)
 
 Petring:SetAttribute(CPAPI.ActionPressAndHold, true)
 Petring:WrapScript(Petring, 'PreClick', (([[

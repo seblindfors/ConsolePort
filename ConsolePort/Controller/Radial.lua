@@ -256,12 +256,28 @@ RadialMixin.Env = {
 		local size = self:GetAttribute('preferSize')
 		self:SetWidth(size)
 		self:SetHeight(size)
-		return self::GetRadius(), self::GetItemSize(numItems, itemSize, padding);
+		return self::GetItemRadius(numItems, itemSize), self::GetItemSize(numItems, itemSize, padding);
 	]];
+	GetItemRadius = ([[
+		local numItems, itemSize = ...;
+		itemSize = itemSize or %d;
+		local radius, gutter = self:GetAttribute('preferSize') / 2, self:GetAttribute('itemGutter');
+		if not gutter then
+			return radius;
+		end
+		local crowded = (itemSize + gutter * radius) / (2 * math.sin(math.pi / math.max(numItems or 1, 2)));
+		local reach   = radius * self:GetAttribute('itemReach') - itemSize / 2;
+		return math.max(radius, math.min(crowded, reach));
+	]]):format(DEFAULT_ITEM_SIZE);
 	GetItemSize = ([[
 		local numItems, itemSize, padding = ...;
 		itemSize, padding = itemSize or %d, padding or %d;
-		local available = (math.pi * self:GetAttribute('preferSize')) / math.max(numItems or 1, 1) - padding;
+		local count, size, gutter = math.max(numItems or 1, 1), self:GetAttribute('preferSize'), self:GetAttribute('itemGutter');
+		local available = (math.pi * size) / count - padding;
+		if gutter then
+			local radius = self::GetItemRadius(numItems, itemSize);
+			available = 2 * radius * math.sin(math.pi / math.max(count, 2)) - gutter * size / 2;
+		end
 		return math.max(math.min(available, itemSize), itemSize * 0.35);
 	]]):format(DEFAULT_ITEM_SIZE, DEFAULT_ITEM_PADDING);
 	SpaceEvenly = [[
@@ -362,18 +378,35 @@ function RadialCalc:SetDynamicRadius(numItems, itemSize, padding)
 		self:Execute(([[
 			self:RunAttribute('SetDynamicRadius', %d, %d, %d)
 		]]):format(numItems, itemSize or DEFAULT_ITEM_SIZE, padding or DEFAULT_ITEM_PADDING))
-		return self:GetRadius(), self:GetItemSizeForCount(numItems, itemSize, padding);
+		return self:GetItemRadiusForCount(numItems, itemSize), self:GetItemSizeForCount(numItems, itemSize, padding);
 	end
 
 	local preferSize = self:GetAttribute('preferSize')
 	assert(preferSize, 'Prefer size not set.')
 	self:SetSize(preferSize, preferSize)
-	return self:GetRadius(), self:GetItemSizeForCount(numItems, itemSize, padding);
+	return self:GetItemRadiusForCount(numItems, itemSize), self:GetItemSizeForCount(numItems, itemSize, padding);
+end
+
+-- @return radius : distance of items from the center, moved out toward the reach
+--                  when an item and its gutter are wider than the slot
+function RadialCalc:GetItemRadiusForCount(numItems, itemSize)
+	itemSize = itemSize or DEFAULT_ITEM_SIZE;
+	local radius, reach, gutter = self:GetAttribute('preferSize') / 2, self:GetItemReach()
+	if not gutter then
+		return radius;
+	end
+	local crowded = (itemSize + gutter * radius) / (2 * math.sin(math.pi / math.max(numItems or 1, 2)))
+	return math.max(radius, math.min(crowded, radius * reach - itemSize / 2))
 end
 
 function RadialCalc:GetItemSizeForCount(numItems, itemSize, padding)
 	itemSize, padding = itemSize or DEFAULT_ITEM_SIZE, padding or DEFAULT_ITEM_PADDING;
-	local available = (math.pi * self:GetAttribute('preferSize')) / math.max(numItems or 1, 1) - padding;
+	local count, size, _, gutter = math.max(numItems or 1, 1), self:GetAttribute('preferSize'), self:GetItemReach()
+	local available = (math.pi * size) / count - padding;
+	if gutter then
+		local radius = self:GetItemRadiusForCount(numItems, itemSize)
+		available = 2 * radius * math.sin(math.pi / math.max(count, 2)) - gutter * size / 2;
+	end
 	return math.max(math.min(available, itemSize), itemSize * 0.35);
 end
 
@@ -594,6 +627,7 @@ Radial:CreateEnvironment({
 -- Radial handler API
 ---------------------------------------------------------------
 function Radial:Register(header, name, ...)
+	local data = ...;
 	header:SetFrameRef('radial', self)
 	header:SetFrameRef('layers', db.Layers)
 	header:Execute('radial, layers = self:GetFrameRef("radial"), self:GetFrameRef("layers")')
@@ -609,9 +643,17 @@ function Radial:Register(header, name, ...)
 	if OnInput then header.OnInput = OnInput; end
 	if OnBindingSet then header.OnBindingSet = OnBindingSet; end;
 
-	header:SetScale(db('radialScale'))
+	local scaleVariable = data.scale or 'radialScale';
+	local function UpdateTheme()
+		header:SetScale(db(scaleVariable) * header:GetThemeFit())
+		local reach, gutter = header:GetItemReach()
+		header:SetAttribute('itemReach', reach)
+		header:SetAttribute('itemGutter', gutter)
+	end
+
+	UpdateTheme()
 	header:SetRadialSize(db('radialPreferredSize'))
-	db:RegisterSafeCallback('Settings/radialScale', header.SetScale, header)
+	db:RegisterSafeCallbacks(UpdateTheme, header, 'Settings/'..scaleVariable, 'Settings/radialTheme')
 	db:RegisterSafeCallback('Settings/radialPreferredSize', header.SetRadialSize, header)
 
 	return header:OnLoad(...)

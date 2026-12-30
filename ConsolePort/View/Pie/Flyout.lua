@@ -207,7 +207,7 @@ end
 
 function Selector:AddButton(i, size)
 	local button, newObj = self:Acquire(i)
-	local p, x, y = self:GetPointForIndex(i, size)
+	local p, x, y = self:GetPointForIndex(i, size, self:GetItemRadiusForCount(size, 64))
 	if newObj then
 		button:RegisterForDrag('LeftButton')
 		CPAPI.Start(button)

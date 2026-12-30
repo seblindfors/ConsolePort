@@ -7,6 +7,7 @@ local Selector = Mixin(CPAPI.EventHandler(ConsolePortMenuRing), CPAPI.SecureEnvi
 ---------------------------------------------------------------
 local GAMEMENUBINDING  = 'TOGGLEGAMEMENU';
 local BTN_NAME_PREFIX  = 'CPM%s';
+local BUTTON_SIZE      = 60;
 
 ---------------------------------------------------------------
 -- ¯\_(ツ)_/¯
@@ -176,6 +177,7 @@ function Selector:OnDataLoaded(...)
 	local secondary = (self.Configuration[primary] or self.Configuration.Left).Secondary;
 
 	db.Radial:Register(self, 'GameMenu', {
+		scale  = 'gameMenuScale';
 		sticks = { primary, secondary };
 		sizer  = ([[
 			local size = %d;
@@ -187,7 +189,7 @@ function Selector:OnDataLoaded(...)
 	self:UpdateColorSettings()
 	self:OnAxisInversionChanged()
 	self:OnControlsChanged()
-	self:OnSizingChanged()
+	self:OnFontSizeChanged()
 	self:OnEnabledChanged()
 	self.ActiveSlice:SetAlpha(0)
 
@@ -210,8 +212,7 @@ function Selector:OnEnabledChanged()
 	end
 end
 
-function Selector:OnSizingChanged()
-	self:SetScale(db('gameMenuScale'))
+function Selector:OnFontSizeChanged()
 	self:SetSliceTextSize(db('gameMenuFontSize'))
 end
 
@@ -278,17 +279,28 @@ function Selector:OnInput(x, y, len)
 	end
 end
 
+function Selector:PlaceButton(button, i, size)
+	local p, x, y = self:GetPointForIndex(i, size, self:GetItemRadiusForCount(size, BUTTON_SIZE))
+	button:SetPoint(p, x, self.axisInversion * y)
+	button:SetRotation(self:GetRotation(x, y))
+end
+
+function Selector:PlaceButtons()
+	local size = self:GetAttribute('numbuttons')
+	for button in self:EnumerateActive() do
+		self:PlaceButton(button, button:GetID(), size)
+	end
+end
+
 function Selector:AddButton(i, data, size)
 	local button, newObj = self:Acquire(i)
-	local p, x, y = self:GetPointForIndex(i, size)
 	if newObj then
-		button:SetSize(60, 60)
+		button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
 		button:RegisterForClicks('AnyUp')
 		button:SetAttribute(CPAPI.ActionPressAndHold, true)
 		button.Name:Hide()
 	end
-	button:SetPoint(p, x, self.axisInversion * y)
-	button:SetRotation(self:GetRotation(x, y))
+	self:PlaceButton(button, i, size)
 	button:SetID(i)
 	button:Show()
 	button:SetData(data)
@@ -426,6 +438,7 @@ function GameMenuButtonMixin:OnClear()
 end
 
 db:RegisterSafeCallback('Settings/radialCosineDelta', Selector.OnAxisInversionChanged, Selector)
+db:RegisterSafeCallback('Settings/radialTheme', Selector.PlaceButtons, Selector)
 db:RegisterSafeCallbacks(Selector.OnEnabledChanged, Selector,
 	'Settings/gameMenuEnable',
 	'OnNativeNavigationChanged'
@@ -439,7 +452,4 @@ db:RegisterSafeCallbacks(Selector.OnControlsChanged, Selector,
 	'Settings/gameMenuReturn',
 	'Settings/gameMenuSwitch'
 );
-db:RegisterSafeCallbacks(Selector.OnSizingChanged, Selector,
-	'Settings/gameMenuScale',
-	'Settings/gameMenuFontSize'
-);
+db:RegisterSafeCallback('Settings/gameMenuFontSize', Selector.OnFontSizeChanged, Selector)
