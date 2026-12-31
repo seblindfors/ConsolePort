@@ -104,6 +104,7 @@ Ring:Wrap('PreClick', [[
 local HOLE_FRACTION = 0.72;
 local RIM_FRACTION  = 1.25;
 local COMPACT_THRESHOLD = 32;
+local UNIT_BUTTON_SIZE  = 56;
 local CAST_SLICE_ALPHA  = 0.35;
 local FLASH_SLICE_ALPHA = 0.5;
 local MIN_HEALTH_FRACTION = 0.05;
@@ -267,6 +268,9 @@ end
 function Unitbutton:OnEvent(event)
 	if ( event == 'UNIT_PORTRAIT_UPDATE' ) then
 		SetPortraitTexture(self.Portrait, self.unit)
+		if ( Ring.hubUnit == self.unit ) then
+			Ring:SetHubUnit(self.unit)
+		end
 	else
 		Ring:UpdateHealthSlice(self:GetID())
 	end
@@ -292,6 +296,7 @@ function Unitbutton:OnFocus()
 	local unitframe = Ring.Unitframe;
 	if ( self.unit and unitframe.unit == self.unit and unitframe:IsShown() ) then return end;
 	Ring:SetActiveSliceText(self.unit and UnitName(self.unit) or nil)
+	Ring:SetHubUnit(self.unit)
 	if self.unit then
 		unitframe:SetUnit(self.unit)
 	else
@@ -301,6 +306,7 @@ end
 
 function Unitbutton:OnClear()
 	Ring:SetActiveSliceText(nil)
+	Ring:SetHubUnit(nil)
 	Ring.Unitframe:ClearUnit()
 end
 
@@ -308,6 +314,18 @@ end
 -- Ring management
 ---------------------------------------------------------------
 local ACTIVE_LEVEL, ACTIVE_LEVEL_THEMED = 2, 4;
+
+-- @param unit : unit to draw in the center of a crowded ring; nil to clear
+function Ring:SetHubUnit(unit)
+	local isShown = unit and self:IsCrowded(#self.Units, UNIT_BUTTON_SIZE)
+	self.hubUnit = isShown and unit or nil;
+	if not isShown then
+		return self:SetHubIcon(nil)
+	end
+	self:SetHubIcon(function(portrait)
+		SetPortraitTexture(portrait, unit)
+	end, self:GetUnitColor(unit))
+end
 
 function Ring:LayoutSlice(slice)
 	local width, height = self:GetSize()
@@ -332,7 +350,7 @@ function Ring:UpdateButtons()
 	wipe(self.Slices)
 
 	local num = #self.Units;
-	local radius, buttonSize = self:GetItemRadiusForCount(num, 56), self:GetItemSizeForCount(num, 56)
+	local radius, buttonSize = self:GetItemRadiusForCount(num, UNIT_BUTTON_SIZE), self:GetItemSizeForCount(num, UNIT_BUTTON_SIZE)
 	self.ActiveSlice:SetFrameLevel(self:IsThemed() and ACTIVE_LEVEL_THEMED or ACTIVE_LEVEL)
 	self:LayoutSlice(self.CastSlice)
 	self:LayoutSlice(self.FlashSlice)
@@ -366,6 +384,7 @@ function Ring:UpdateButtons()
 		self:UpdateHealthSlice(index)
 	end
 	self:ReseatCastSlices()
+	self:SetHubUnit(self.Units[self:GetFocusIndex()])
 end
 
 function Ring:ReseatCastSlices()

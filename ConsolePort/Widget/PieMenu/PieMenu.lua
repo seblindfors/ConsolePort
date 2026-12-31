@@ -248,14 +248,15 @@ end
 
 -- @param texture : icon to draw in the center of the pie, as an action
 --                  button takes it; nil to clear
-function CPPieMenuMixin:SetHubIcon(texture)
+-- @param color   : border color, the accent color when omitted
+function CPPieMenuMixin:SetHubIcon(texture, color)
 	local isShown = texture ~= nil;
 	local hub = isShown and self:GetHubIcon() or self.HubIcon;
 	if not hub then return end;
 	hub:SetTexture(texture)
 	hub:SetShown(isShown)
 	hub.Border:SetShown(isShown)
-	hub.Border:SetVertexColor(self.SliceColors.Accent:GetRGB())
+	hub.Border:SetVertexColor((color or self.SliceColors.Accent):GetRGB())
 end
 
 ---------------------------------------------------------------

@@ -1,7 +1,6 @@
 local env, db = CPAPI.GetEnv(...)
 ---------------------------------------------------------------
 local Ring = ConsolePortUtilityToggle; env.Frame = Ring;
-local CROWDED_ITEM_SIZE = 48;
 ---------------------------------------------------------------
 
 function Ring:OnSizeChanged()
@@ -60,10 +59,6 @@ function Ring:OnInput(x, y, len)
 	if self.stickyIndex then
 		self.StickySlice:SetAlpha(Clamp(1 - len, 0, 1))
 	end
-end
-
-function Ring:IsCrowded()
-	return self:GetItemSizeForCount(self:GetAttribute('size')) < CROWDED_ITEM_SIZE;
 end
 
 function Ring:GetTooltipRemovePrompt()
@@ -153,7 +148,7 @@ env:RegisterCallback('OnButtonFocus', function(self, button, focused)
 		else
 			self:SetActiveSliceText(button:GetActiveText())
 		end
-		self:SetHubIcon(self:IsCrowded() and button:GetTexture() or nil)
+		self:SetHubIcon(self:IsCrowded(self:GetAttribute('size')) and button:GetTexture() or nil)
 	else
 		self:SetActiveSliceText(nil)
 		self:SetSliceTextAlpha(1)

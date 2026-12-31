@@ -24,6 +24,7 @@ local DEFAULT_ANGLE_OFFSET = 90;
 local DEFAULT_ITEM_SIZE    = 64;
 local DEFAULT_ITEM_PADDING = 32;
 local ITEM_SLOT_SHARE      = 0.6;
+local CROWDED_ITEM_SIZE    = 48;
 local RAW_ORDER     = { 'Left', 'Right', 'Gyro' };
 local VIRTUAL_STICK = { Left = 'Movement', Right = 'Camera', Gyro = 'Look' };
 local RAW_STICK     = tInvert(VIRTUAL_STICK);
@@ -409,6 +410,11 @@ function RadialCalc:GetItemSizeForCount(numItems, itemSize, padding)
 		available = slot - gutter * size / 2;
 	end
 	return math.max(math.min(math.max(available, slot * ITEM_SLOT_SHARE), itemSize), itemSize * 0.35);
+end
+
+-- @return crowded : true when items are drawn too small to read
+function RadialCalc:IsCrowded(numItems, itemSize)
+	return self:GetItemSizeForCount(numItems, itemSize) < CROWDED_ITEM_SIZE;
 end
 
 function RadialCalc:GetRadius()
