@@ -1,6 +1,7 @@
 local Clamp, atan2, sqrt, _, db = Clamp, math.atan2, math.sqrt, ...;
 local cos, sin, PI = math.cos, math.sin, math.pi;
 local ARROW_SIZE_W_FRACTION, ARROW_SIZE_H_FRACTION, BG_POINT_INSET = 0.1, 0.8, 422/500;
+local HUB_ICON_SIZE, HUB_ICON_BORDER = 64, 110/64;
 ---------------------------------------------------------------
 -- Theme
 ---------------------------------------------------------------
@@ -68,6 +69,7 @@ function CPPieMenuMixin:OnPostHide()
 	self.Arrow:SetAlpha(0)
 	self.BG:SetVertexColor(1, 1, 1, 0)
 	self:UpdatePieSlices(false)
+	self:SetHubIcon(nil)
 end
 
 function CPPieMenuMixin:OnPostSizeChanged()
@@ -217,6 +219,43 @@ end
 
 function CPPieMenuMixin:SetActiveSliceText(text)
 	self.ActiveSlice:SetText(text)
+end
+
+---------------------------------------------------------------
+-- Hub icon
+---------------------------------------------------------------
+function CPPieMenuMixin:GetHubIcon()
+	local hub = self.HubIcon;
+	if not hub then
+		hub = self:CreateTexture(nil, 'ARTWORK')
+		hub:SetPoint('CENTER')
+		hub:SetSize(HUB_ICON_SIZE, HUB_ICON_SIZE)
+		hub.SetTexture = LibStub('ConsolePortActionButton').SkinUtility.SetTexture;
+
+		hub.Mask = self:CreateMaskTexture(nil, 'ARTWORK')
+		hub.Mask:SetTexture(CPAPI.GetAsset([[Textures\Button\Mask]]), 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE')
+		hub.Mask:SetAllPoints(hub)
+		hub:AddMaskTexture(hub.Mask)
+
+		hub.Border = self:CreateTexture(nil, 'OVERLAY')
+		hub.Border:SetPoint('CENTER', hub, 'CENTER', -1, 0)
+		hub.Border:SetSize(HUB_ICON_SIZE * HUB_ICON_BORDER, HUB_ICON_SIZE * HUB_ICON_BORDER)
+		CPAPI.SetAtlas(hub.Border, 'ring-metallight')
+		self.HubIcon = hub;
+	end
+	return hub;
+end
+
+-- @param texture : icon to draw in the center of the pie, as an action
+--                  button takes it; nil to clear
+function CPPieMenuMixin:SetHubIcon(texture)
+	local isShown = texture ~= nil;
+	local hub = isShown and self:GetHubIcon() or self.HubIcon;
+	if not hub then return end;
+	hub:SetTexture(texture)
+	hub:SetShown(isShown)
+	hub.Border:SetShown(isShown)
+	hub.Border:SetVertexColor(self.SliceColors.Accent:GetRGB())
 end
 
 ---------------------------------------------------------------
