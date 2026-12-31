@@ -23,6 +23,7 @@ db:Register('Radial', Radial):Execute([[
 local DEFAULT_ANGLE_OFFSET = 90;
 local DEFAULT_ITEM_SIZE    = 64;
 local DEFAULT_ITEM_PADDING = 32;
+local ITEM_SLOT_SHARE      = 0.6;
 local RAW_ORDER     = { 'Left', 'Right', 'Gyro' };
 local VIRTUAL_STICK = { Left = 'Movement', Right = 'Camera', Gyro = 'Look' };
 local RAW_STICK     = tInvert(VIRTUAL_STICK);
@@ -273,13 +274,13 @@ RadialMixin.Env = {
 		local numItems, itemSize, padding = ...;
 		itemSize, padding = itemSize or %d, padding or %d;
 		local count, size, gutter = math.max(numItems or 1, 1), self:GetAttribute('preferSize'), self:GetAttribute('itemGutter');
+		local slot = 2 * self::GetItemRadius(numItems, itemSize) * math.sin(math.pi / math.max(count, 2));
 		local available = (math.pi * size) / count - padding;
 		if gutter then
-			local radius = self::GetItemRadius(numItems, itemSize);
-			available = 2 * radius * math.sin(math.pi / math.max(count, 2)) - gutter * size / 2;
+			available = slot - gutter * size / 2;
 		end
-		return math.max(math.min(available, itemSize), itemSize * 0.35);
-	]]):format(DEFAULT_ITEM_SIZE, DEFAULT_ITEM_PADDING);
+		return math.max(math.min(math.max(available, slot * %s), itemSize), itemSize * 0.35);
+	]]):format(DEFAULT_ITEM_SIZE, DEFAULT_ITEM_PADDING, ITEM_SLOT_SHARE);
 	SpaceEvenly = [[
 		local children = { self:GetChildren() };
 		local radius = math.sqrt(self:GetWidth() * self:GetHeight()) / 2
@@ -402,12 +403,12 @@ end
 function RadialCalc:GetItemSizeForCount(numItems, itemSize, padding)
 	itemSize, padding = itemSize or DEFAULT_ITEM_SIZE, padding or DEFAULT_ITEM_PADDING;
 	local count, size, _, gutter = math.max(numItems or 1, 1), self:GetAttribute('preferSize'), self:GetItemReach()
+	local slot = 2 * self:GetItemRadiusForCount(numItems, itemSize) * math.sin(math.pi / math.max(count, 2))
 	local available = (math.pi * size) / count - padding;
 	if gutter then
-		local radius = self:GetItemRadiusForCount(numItems, itemSize)
-		available = 2 * radius * math.sin(math.pi / math.max(count, 2)) - gutter * size / 2;
+		available = slot - gutter * size / 2;
 	end
-	return math.max(math.min(available, itemSize), itemSize * 0.35);
+	return math.max(math.min(math.max(available, slot * ITEM_SLOT_SHARE), itemSize), itemSize * 0.35);
 end
 
 function RadialCalc:GetRadius()

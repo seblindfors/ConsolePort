@@ -24,7 +24,7 @@ function MockButton:SetData(data)
 end
 
 ---------------------------------------------------------------
-local MockRingButton = CreateFromMixins(env.DisplayButton, MockButton)
+local MockRingButton, ITEM_SIZE = CreateFromMixins(env.DisplayButton, MockButton), 64;
 ---------------------------------------------------------------
 function MockRingButton:SetData(data)
 	MockButton.SetData(self, data)
@@ -34,7 +34,7 @@ end
 function MockRingButton:OnLoad()
 	env.DisplayButton.OnLoad(self)
 	MockButton.OnLoad(self)
-	self:SetSize(64, 64)
+	self:SetSize(ITEM_SIZE, ITEM_SIZE)
 	self.disableHints = true;
 end
 
@@ -65,7 +65,8 @@ end
 function MockRing:Mock(data)
 	if not data then return end;
 	self:ReleaseAll()
-	self.radius = self:SetDynamicRadius(#data)
+	local radius, itemSize = self:SetDynamicRadius(#data, ITEM_SIZE)
+	self.radius, self.itemScale = radius, itemSize / ITEM_SIZE;
 	for idx, action in ipairs(data) do
 		local button, newObj = self:TryAcquireRegistered(idx)
 		if newObj then
@@ -73,12 +74,23 @@ function MockRing:Mock(data)
 		end
 		button:SetID(idx)
 		button:SetFrameLevel(self:GetFrameLevel() + idx + 1)
-		button:SetPoint('CENTER', db.Radial:GetPointForIndex(idx, #data, self.radius))
+		self:PlaceButton(button, idx, #data)
 		button:SetData(action)
 		button:Show()
 	end
 	self:UpdatePieSlices(true)
 	return true;
+end
+
+function MockRing:PlaceButton(button, index, count)
+	local itemScale = self.itemScale;
+	local x, y = db.Radial:GetPointForIndex(index, count, self.radius)
+	button:SetScale(itemScale)
+	button:SetPoint('CENTER', x / itemScale, y / itemScale)
+end
+
+function MockRing:GetItemScale()
+	return self.itemScale;
 end
 
 env.MockRingMixins = {

@@ -99,8 +99,9 @@ function RingButton:OnDragStop()
 end
 
 function RingButton:OnUpdateDrag()
-	local x, y = self:GetParent():GetDragPosition()
-	self:SetPoint('CENTER', x, y)
+	local ring = self:GetParent()
+	local x, y, itemScale = ring:GetDragPosition()
+	self:SetPoint('CENTER', x / itemScale, y / itemScale)
 end
 
 ---------------------------------------------------------------
@@ -206,7 +207,7 @@ function Ring:GetDragPosition()
 	local angle  = math.atan2(dy, dx)
 	local radius = self:GetCurrentRadius()
 	local x, y   = radius * math.cos(angle), radius * math.sin(angle)
-	return x, y;
+	return x, y, self:GetItemScale();
 end
 
 function Ring:SetDragEntry(button)
@@ -243,7 +244,6 @@ end
 function Ring:OnUpdateDrag()
 	local numActive   = self:GetNumActive()
 	local x, y        = self:GetDragPosition()
-	local radius      = self:GetCurrentRadius()
 	local targetIndex = self:GetIndexForPos(x, y, 1, numActive)
 
 	tswap(self.dragData, self.dragIndex, targetIndex)
@@ -256,7 +256,7 @@ function Ring:OnUpdateDrag()
 		end
 		button:SetID(i)
 		button:SetData(self.dragData[i])
-		button:SetPoint(self:GetPointForIndex(i, numActive, radius))
+		self:PlaceButton(button, i, numActive)
 		i = i + 1;
 	end
 	self:SetSliceText(self.dragIndex, self.dragButton:GetActiveText())
